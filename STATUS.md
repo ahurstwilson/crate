@@ -66,7 +66,15 @@ Tonight without cables: the hub charging the phone with the 2i2 connected; the 2
 - Try the Push 2 test when the Push 2 is available.
 - Results note and plan changes after the tests.
 
-## Decisions still open, needed for Session 3 (Records)
+## Next: Session 3, Records (the user said go on 10 Dec 2026)
+Started early, alongside Session 2: the Session 2 tests left need the cables, the Push 2 or somewhere sound can be played, and Records needs no audio. Session 2 stays open for those test results; Session 3 runs in its own session.
+- Straight into the app. Discogs personal token entered in the app's settings and stored encrypted (never in the repo or chat).
+- Import the whole collection (the user has no Discogs folders, notes or BPMs), with tracklists per side.
+- Tap BPM, pitch guide for the AT-LP140XPs (±8/16/24), 33/45 tricks, beatmatching trainer.
+- Key help: "works with / clashes" plus suggestions such as "these 5 records go well next". Keys come later from recordings; until then suggestions can only use BPM.
+- Everything in Records is silent, so it can be tested in the office.
+
+## Decisions for Session 3 (Records)
 1. Records: decided 10 Dec, straight into the app (no web tool first).
 2. Discogs folders and notes: answered 10 Dec. The user has no folders, notes or BPMs in Discogs, so Records starts from scratch: import the whole collection and tap BPMs in the app.
 3. Key help: answered 10 Dec. Yes to suggestions, such as "these 5 records go well next", as well as works / clashes.
