@@ -1,0 +1,15 @@
+# Build output
+build/
+.gradle/
+.cxx/
+.kotlin/
+local.properties
+.idea/
+*.iml
+captures/
+# Signing: never commit keys or passwords
+*.jks
+*.keystore
+*.p12
+*.b64
+keystore.properties
