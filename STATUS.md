@@ -62,13 +62,13 @@ Push 2 isn't available yet; the hub and 2i2 are available on the evening of 10 D
 - Results note and plan changes after the tests.
 
 ## Decisions still open, needed for Session 3 (Records)
-1. Records as a web tool first, or straight into the app?
-2. Discogs folders and notes: does the user use them?
-3. How much key help: just "works / clashes", or suggestions too?
+1. Records as a web tool first, or straight into the app? (Benefits of each explained on 10 Dec; waiting for the user.)
+2. Discogs folders and notes: answered 10 Dec. The user has no folders, notes or BPMs in Discogs, so Records starts from scratch: import the whole collection and tap BPMs in the app.
+3. Key help: answered 10 Dec. Yes to suggestions, such as "these 5 records go well next", as well as works / clashes.
 
 ## Checks the user is doing
 - Spotify screen-recording test
-- WARM2 manual, page 14 (is the FX loop parallel or an insert?) and channel switching
+- WARM2 manual, page 14 (Claude couldn't open the manual: ecler.com and manualslib.com are blocked by this cloud session's network. From search snippets only: per-channel send level with a PRE/POST switch, RCA send and return at 0 dBV, and the return can go into RETURN or any LINE input, which suggests it's mixed in alongside the dry sound rather than replacing it. Confirm on the mixer tonight.) (is the FX loop parallel or an insert?) and channel switching
 - Trying Crate Chopper
 - Discogs personal access token: done (the user keeps it; it goes into the app's settings, never the repo)
 - Signed in to GitHub in Chrome on the Pixel: done
