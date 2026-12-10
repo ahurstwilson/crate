@@ -79,7 +79,7 @@ Built in its own session, alongside the open Session 2 tests. The gear-test scre
 - Trainer (silent): picks two tracks with BPMs within ±8%, gives deck 1 a fader setting, hides the BPMs; you match deck 2 by ear, enter where its fader ended up, and get a score and "the beats slip by a beat every N seconds". Rounds are saved.
 - Unit tests for the tempo maths and Discogs parsing (17), run in every cloud build.
 
-### Fix after the first import (10 Dec)
+### Fix after the first import (10 Dec, v0.1.15)
 The import stopped with "No internet connection" when the phone locked (Android cuts background apps off the internet), and "tap Import again" pointed at a button hidden in the Discogs pop-up. Now: the import runs as a foreground service with a progress notification, so it stays online when locked; a dropped connection waits and retries for up to 10 minutes instead of stopping; the Records screen keeps the screen on while importing and shows Stop / Carry on next to the progress line. Android may ask once to allow notifications.
 
 ### Not in this version
