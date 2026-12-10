@@ -5,7 +5,8 @@
 //      * input meters, and the 30-second audio memory for bug reports (fed from the input)
 //      * recording: the callback pushes input into a lock-free FIFO that a Kotlin thread drains
 //      * round-trip delay test: plays noise bursts out, finds them in the input afterwards
-//      * pads: four built-in drum sounds, with touch-to-sound timing
+//      * pads: four built-in drum sounds with velocity, played from the screen or Push 2,
+//        with hit-to-sound timing kept separately for each
 //  The audio callback never locks, allocates or logs.
 
 #include <jni.h>
@@ -199,7 +200,8 @@ public:
         }
         makePadSounds();
         fifo_.init(static_cast<size_t>(kRate) * 2 * 6);  // 6 s of stereo
-        for (auto &t : padTrigger_) t.store(0);
+        for (int p = 0; p < kPads; ++p) { padTrigger_[p].store(0); padVelocity_[p].store(1.f); padSource_[p].store(0); }
+        resetPadStats();
     }
 
     // Returns an empty string when started, else a reason.
@@ -285,12 +287,13 @@ public:
     // Status layout, shared with AudioEngine.kt:
     // 0 running, 1 inputRunning, 2 sampleRate, 3 outBurst, 4 outBufferSize, 5 peakL (0..1),
     // 6 peakR (0..1), 7 outLatencyMs (-1), 8 inLatencyMs (-1), 9 xruns, 10 latency test state
-    // (0 idle, 1 running, 2 ready to analyse), 11 pad hits, 12 pad avg ms (touch to buffer),
-    // 13 pad max ms, 14 disconnected, 15 inChannels, 16 outDeviceId, 17 inDeviceId,
-    // 18 exclusive out, 19 recording dropped samples, 20 input underflow frames
+    // (0 idle, 1 running, 2 ready to analyse), 11 screen pad hits, 12 screen avg ms (touch to
+    // buffer), 13 screen max ms, 14 disconnected, 15 inChannels, 16 outDeviceId, 17 inDeviceId,
+    // 18 exclusive out, 19 recording dropped samples, 20 input underflow frames,
+    // 21 Push 2 pad hits, 22 Push 2 avg ms (MIDI arrival to buffer), 23 Push 2 max ms
     std::vector<double> status() {
         std::lock_guard<std::mutex> lock(control_);
-        std::vector<double> s(21, 0.0);
+        std::vector<double> s(24, 0.0);
         s[0] = running_.load() && output_ ? 1 : 0;
         s[1] = input_ ? 1 : 0;
         s[7] = -1;
@@ -314,10 +317,13 @@ public:
         s[5] = peakL_.exchange(0.f);
         s[6] = peakR_.exchange(0.f);
         s[10] = latState_.load();
-        const int hits = padHits_.load();
-        s[11] = hits;
-        s[12] = hits > 0 ? (padSumNs_.load() / 1e6) / hits : 0;
-        s[13] = padMaxNs_.load() / 1e6;
+        for (int src = 0; src < 2; ++src) {
+            const int hits = padHits_[src].load();
+            const int at = src == 0 ? 11 : 21;
+            s[at] = hits;
+            s[at + 1] = hits > 0 ? (padSumNs_[src].load() / 1e6) / hits : 0;
+            s[at + 2] = padMaxNs_[src].load() / 1e6;
+        }
         s[14] = disconnected_.load() ? 1 : 0;
         s[15] = inChannels_;
         s[19] = recDropped_.load();
@@ -390,12 +396,17 @@ public:
         return res;
     }
 
-    void padHit(int pad, int64_t eventNanos) {
+    // source: 0 screen, 1 Push 2. velocity 0..1.
+    void padHit(int pad, int64_t eventNanos, float velocity, int source) {
         if (pad < 0 || pad >= kPads) return;
+        padVelocity_[pad].store(std::clamp(velocity, 0.05f, 1.f));
+        padSource_[pad].store(source == 1 ? 1 : 0);
         padTrigger_[pad].store(eventNanos > 0 ? eventNanos : nowNanos());
     }
 
-    void resetPadStats() { padHits_.store(0); padSumNs_.store(0); padMaxNs_.store(0); }
+    void resetPadStats() {
+        for (int src = 0; src < 2; ++src) { padHits_[src].store(0); padSumNs_[src].store(0); padMaxNs_[src].store(0); }
+    }
 
     void recordStart() { fifo_.clear(); recDropped_.store(0); recording_.store(true); }
     void recordStop() { recording_.store(false); }
@@ -431,10 +442,12 @@ public:
             const int64_t t = padTrigger_[p].exchange(0);
             if (t != 0) {
                 voicePos_[p] = 0;
+                voiceGain_[p] = padVelocity_[p].load();
+                const int src = padSource_[p].load();
                 const int64_t d = std::max<int64_t>(0, callbackNs - t);
-                padHits_.fetch_add(1);
-                padSumNs_.fetch_add(d);
-                if (d > padMaxNs_.load()) padMaxNs_.store(d);
+                padHits_[src].fetch_add(1);
+                padSumNs_[src].fetch_add(d);
+                if (d > padMaxNs_[src].load()) padMaxNs_[src].store(d);
             }
         }
 
@@ -457,7 +470,7 @@ public:
             float o = 0;
             for (int p = 0; p < kPads; ++p) {
                 if (voicePos_[p] >= 0) {
-                    o += padSound_[p][voicePos_[p]];
+                    o += voiceGain_[p] * padSound_[p][voicePos_[p]];
                     if (++voicePos_[p] >= (int) padSound_[p].size()) voicePos_[p] = -1;
                 }
             }
@@ -577,10 +590,13 @@ private:
 
     std::vector<float> padSound_[kPads];
     int voicePos_[kPads] = {-1, -1, -1, -1};
+    float voiceGain_[kPads] = {1, 1, 1, 1};
     std::atomic<int64_t> padTrigger_[kPads];
-    std::atomic<int> padHits_{0};
-    std::atomic<int64_t> padSumNs_{0};
-    std::atomic<int64_t> padMaxNs_{0};
+    std::atomic<float> padVelocity_[kPads];
+    std::atomic<int> padSource_[kPads];
+    std::atomic<int> padHits_[2];
+    std::atomic<int64_t> padSumNs_[2];
+    std::atomic<int64_t> padMaxNs_[2];
 };
 
 Engine &engine() {
@@ -655,8 +671,9 @@ Java_app_crate_core_audio_AudioEngine_nativeAnalyseLatency(JNIEnv *env, jobject)
 }
 
 JNIEXPORT void JNICALL
-Java_app_crate_core_audio_AudioEngine_nativePadHit(JNIEnv *, jobject, jint pad, jlong eventNanos) {
-    crate::engine().padHit(pad, eventNanos);
+Java_app_crate_core_audio_AudioEngine_nativePadHit(JNIEnv *, jobject, jint pad, jlong eventNanos,
+                                                    jfloat velocity, jint source) {
+    crate::engine().padHit(pad, eventNanos, velocity, source);
 }
 
 JNIEXPORT void JNICALL

@@ -86,6 +86,9 @@ object AudioEngine {
             exclusive = s[18] == 1.0,
             recordingDropped = s[19].toLong(),
             inputGapFrames = s[20].toLong(),
+            pushHits = s[21].toInt(),
+            pushAverageMs = s[22],
+            pushMaxMs = s[23],
         )
     }
 
@@ -107,8 +110,13 @@ object AudioEngine {
         ).also { if (it.found > 0) lastRoundTrip = it }
     }
 
-    /** [eventTimeNanos] from MotionEvent.eventTimeNanos (same clock as the engine). */
-    fun padHit(pad: Int, eventTimeNanos: Long) = nativePadHit(pad, eventTimeNanos)
+    /**
+     * Plays pad sound [pad] (0 kick, 1 snare, 2 hat, 3 rim). [eventTimeNanos] is when the hit
+     * happened, on the System.nanoTime() clock (MotionEvent and MIDI timestamps both use it).
+     * Timing is kept separately for the screen and for Push 2.
+     */
+    fun padHit(pad: Int, eventTimeNanos: Long, velocity: Float = 1f, fromPush: Boolean = false) =
+        nativePadHit(pad, eventTimeNanos, velocity, if (fromPush) 1 else 0)
     fun resetPadStats() = nativeResetPadStats()
 
     fun recordStart() = nativeRecordStart()
@@ -152,6 +160,9 @@ object AudioEngine {
         val exclusive: Boolean,
         val recordingDropped: Long,
         val inputGapFrames: Long,
+        val pushHits: Int,
+        val pushAverageMs: Double,
+        val pushMaxMs: Double,
     )
 
     data class RoundTrip(
@@ -184,7 +195,7 @@ object AudioEngine {
     private external fun nativeStatus(): DoubleArray
     private external fun nativeStartLatencyTest(): Boolean
     private external fun nativeAnalyseLatency(): DoubleArray
-    private external fun nativePadHit(pad: Int, eventNanos: Long)
+    private external fun nativePadHit(pad: Int, eventNanos: Long, velocity: Float, source: Int)
     private external fun nativeResetPadStats()
     private external fun nativeRecordStart()
     private external fun nativeRecordStop()

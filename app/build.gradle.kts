@@ -55,6 +55,7 @@ dependencies {
     implementation(project(":core:audio"))
     implementation(project(":core:storage"))
     implementation(project(":core:bugreport"))
+    implementation(project(":core:push"))
     implementation(project(":feature:records"))
     implementation(project(":feature:recorder"))
     implementation(project(":feature:sampler"))

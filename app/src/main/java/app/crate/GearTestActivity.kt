@@ -27,6 +27,7 @@ import app.crate.core.audio.AudioDevices
 import app.crate.core.audio.AudioEngine
 import app.crate.core.bugreport.AppInfo
 import app.crate.core.bugreport.CrateActivity
+import app.crate.core.push.Push2
 import app.crate.core.storage.SafeFiles
 import app.crate.core.storage.StorageFolder
 import java.io.File
@@ -38,7 +39,7 @@ import kotlin.math.log10
 
 /**
  * Session 2: the gear checks. Listens to the 2i2, measures the round-trip delay, records a
- * test file, times the pads, and tries recording other apps. Results are kept in a list that
+ * test file, times the pads (screen and Push 2), and tries recording other apps. Results are kept in a list that
  * can be saved to the user's folder (Tests/), and every result also goes into the log.
  */
 class GearTestActivity : CrateActivity() {
@@ -57,13 +58,20 @@ class GearTestActivity : CrateActivity() {
     private lateinit var captureText: TextView
     private lateinit var captureButton: Button
     private lateinit var resultsText: TextView
+    private lateinit var pushText: TextView
+    private lateinit var pushPadsText: TextView
+    private var push: Push2? = null
+    @Volatile private var pushHits = 0
+    @Volatile private var lastPushVelocity = 0
+    @Volatile private var lastPushOther = ""
 
     @Volatile private var running = false
+    private var afterStart: (() -> Unit)? = null
     @Volatile private var recordingTest = false
     private var analysing = false
 
     private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) startEngine() else note("Microphone permission refused: the input tests need it.")
+        if (granted) startEngine() else { afterStart = null; note("Microphone permission refused: the input tests need it.") }
     }
     private var afterMicPermission: (() -> Unit)? = null
     private val askMicForCapture = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -107,6 +115,7 @@ class GearTestActivity : CrateActivity() {
 
     override fun onDestroy() {
         CaptureService.listener = null
+        push?.stop()
         recordingTest = false
         if (running) thread { AudioEngine.stopStreams() }
         super.onDestroy()
@@ -131,7 +140,7 @@ class GearTestActivity : CrateActivity() {
         })
 
         deviceText = TextView(this)
-        startButton = button("Start listening") { if (running) stopEngine() else ensureMicThen() }
+        startButton = button("Start listening") { if (running) stopEngine() else ensureRunning() }
         meterText = mono("Not running.")
         column.addView(card("1 · Listen to the 2i2", deviceText, startButton, meterText,
             hint("Play a record or talk into a mic. Both meters should move. The last 30 seconds now go into bug reports too.")))
@@ -145,12 +154,18 @@ class GearTestActivity : CrateActivity() {
         recordText = TextView(this)
         recordButton = button("Record 20 seconds") { recordTwentySeconds() }
         column.addView(card("3 · Recording test",
-            hint("Records 20 seconds from the 2i2 to your folder as Tests/recording-….wav (24-bit). Play a record, then listen back on the laptop: is it clean, no clicks or gaps?"),
+            hint("Records 20 seconds from the 2i2 (or the phone's mic) to your folder as Tests/recording-….wav (24-bit). Starts listening by itself. It plays nothing. Afterwards, listen back on the laptop: is it clean, no clicks or gaps?"),
             recordButton, recordText))
 
         padText = mono("No hits yet.")
         column.addView(card("4 · Pad timing", hint("Tap the pads in time with a record or a metronome. Does the sound feel instant?"),
             pads(), padText, button("Reset pad timing") { AudioEngine.resetPadStats() }))
+
+        pushText = TextView(this).apply { text = "Not connected." }
+        pushPadsText = mono("")
+        column.addView(card("6 · Push 2",
+            hint("Plug the Push 2 into the hub with its own power supply on, then tap Connect. The pads light in four colours: bottom left kick, bottom right snare, top left hat, top right rim. Hit softly and hard: the sound follows how hard you hit. Pads flash white while held."),
+            button("Connect Push 2") { connectPush() }, pushText, pushPadsText))
 
         captureText = TextView(this)
         captureButton = button("Record other apps for 10 seconds") { startCapture() }
@@ -211,7 +226,10 @@ class GearTestActivity : CrateActivity() {
         deviceText.text = AudioDevices.pick(this).describe()
     }
 
-    private fun ensureMicThen() {
+    /** Starts listening if it isn't already, then runs [then]. */
+    private fun ensureRunning(then: (() -> Unit)? = null) {
+        if (running) { then?.invoke(); return }
+        afterStart = then
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startEngine()
         else askMic.launch(Manifest.permission.RECORD_AUDIO)
     }
@@ -230,9 +248,12 @@ class GearTestActivity : CrateActivity() {
                     val s = AudioEngine.status()
                     note("Started: ${choice.describe()}. ${s.sampleRate} Hz, buffer ${s.bufferSize} frames (burst ${s.framesPerBurst}), " +
                         "input ${s.inputChannels} ch, " + (if (s.exclusive) "exclusive" else "shared (not the fastest path)"))
+                    afterStart?.invoke()
                 } else {
                     note("Couldn't start: $error")
+                    recordText.text = "Couldn't start listening: $error"
                 }
+                afterStart = null
             }
         }
     }
@@ -264,6 +285,15 @@ class GearTestActivity : CrateActivity() {
             append("Glitches: ${s.glitches} · input gaps: ${s.inputGapFrames} frames")
             if (s.recordingDropped > 0) append(" · recording dropped ${s.recordingDropped}")
         }
+        if (s.pushHits > 0 || pushHits > 0) {
+            val out = s.outputDelayMs ?: 0.0
+            pushPadsText.text = buildString {
+                appendLine("Pad hits: $pushHits · last velocity $lastPushVelocity of 127")
+                if (s.pushHits > 0) appendLine("Push 2 → sound starts in the app: avg %.1f ms, worst %.1f ms".format(s.pushAverageMs, s.pushMaxMs))
+                if (s.pushHits > 0) appendLine("About %.0f ms in total, plus the output".format(s.pushAverageMs + out))
+                if (lastPushOther.isNotEmpty()) append("Last button/encoder: $lastPushOther")
+            }.trimEnd()
+        }
         if (s.padHits > 0) {
             val out = s.outputDelayMs ?: 0.0
             padText.text = "Hits: ${s.padHits}\nTouch → sound starts in the app: avg %.1f ms, worst %.1f ms\nPlus the output: %.1f ms\nAbout %.0f ms in total after the screen sees your finger (the screen itself adds a little more)"
@@ -285,7 +315,7 @@ class GearTestActivity : CrateActivity() {
     }
 
     private fun startDelayTest() {
-        if (!running) return note("Tap Start listening first.")
+        if (!running) return ensureRunning { startDelayTest() }
         if (AudioEngine.startDelayTest()) {
             delayButton.isEnabled = false
             delayText.text = "Listening… (about 6 seconds)"
@@ -293,8 +323,14 @@ class GearTestActivity : CrateActivity() {
     }
 
     private fun recordTwentySeconds() {
-        if (!running) return note("Tap Start listening first.")
-        val root = storage.root() ?: return note("Choose your folder on the first screen first.")
+        val root = storage.root() ?: run {
+            recordText.text = "No folder chosen yet: choose one on the first screen."
+            return note("Recording test: no folder chosen.")
+        }
+        if (!running) {
+            recordText.text = "Starting to listen…"
+            return ensureRunning { recordTwentySeconds() }
+        }
         recordButton.isEnabled = false
         recordingTest = true
         recordText.text = "Recording 20 seconds…"
@@ -307,14 +343,26 @@ class GearTestActivity : CrateActivity() {
                 AudioEngine.recordStart()
                 val target = rate.toLong() * 2 * 20
                 var total = 0L
+                var lastData = System.currentTimeMillis()
+                var shownSecond = -1
                 try {
                     while (total < target && recordingTest) {
                         val n = AudioEngine.recordRead(buf)
-                        if (n == 0) { Thread.sleep(20); continue }
+                        if (n == 0) {
+                            if (System.currentTimeMillis() - lastData > 3000) error("no audio arrived for 3 seconds")
+                            Thread.sleep(20); continue
+                        }
+                        lastData = System.currentTimeMillis()
                         val keep = minOf(n.toLong(), target - total).toInt()
                         wav.write(buf, keep)
                         total += keep
+                        val second = (total / 2 / rate).toInt()
+                        if (second != shownSecond) {
+                            shownSecond = second
+                            runOnUiThread { recordText.text = "Recording… $second of 20 seconds" }
+                        }
                     }
+                    if (total < target) error("stopped early (listening was stopped)")
                 } finally {
                     AudioEngine.recordStop()
                     wav.finish()
@@ -329,6 +377,46 @@ class GearTestActivity : CrateActivity() {
                 recordText.text = message
                 note("Recording test: $message")
             }
+        }
+    }
+
+    // ---------------------------------------------------------------- Push 2
+
+    private val padColours = intArrayOf(Push2.Colour.RED, Push2.Colour.BLUE, Push2.Colour.GREEN, Push2.Colour.GREY)
+
+    /** Which test sound a pad plays: one quarter of the grid each. */
+    private fun soundFor(row: Int, col: Int) = (if (row >= 4) 2 else 0) + (if (col >= 4) 1 else 0)
+
+    private fun connectPush() {
+        ensureRunning {
+            push?.stop()
+            pushText.text = "Looking for Push 2…"
+            push = Push2(this, object : Push2.Listener {
+                override fun onPadDown(row: Int, col: Int, velocity: Int, timeNanos: Long) {
+                    AudioEngine.padHit(soundFor(row, col), timeNanos, velocity / 127f, fromPush = true)
+                    push?.setPad(row, col, Push2.Colour.WHITE)
+                    pushHits++
+                    lastPushVelocity = velocity
+                }
+
+                override fun onPadUp(row: Int, col: Int) {
+                    push?.setPad(row, col, padColours[soundFor(row, col)])
+                }
+
+                override fun onOtherMessage(hex: String) { lastPushOther = hex }
+
+                override fun onState(text: String, connected: Boolean) {
+                    runOnUiThread {
+                        pushText.text = text
+                        note("Push 2: $text")
+                        if (connected) {
+                            AudioEngine.resetPadStats()
+                            for (r in 0..7) for (c in 0..7) push?.setPad(r, c, padColours[soundFor(r, c)])
+                        }
+                    }
+                }
+            })
+            push?.start()
         }
     }
 
