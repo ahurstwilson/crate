@@ -91,6 +91,13 @@ class MainActivity : CrateActivity() {
             text = "Version ${AppInfo.version(this@MainActivity)}"
             alpha = 0.7f
         })
+        column.addView(TextView(this).apply {
+            val info = packageManager.getPackageInfo(packageName, 0)
+            val format = SimpleDateFormat("d MMM yyyy, HH:mm", Locale.UK)
+            text = "First installed ${format.format(Date(info.firstInstallTime))} · last updated ${format.format(Date(info.lastUpdateTime))}"
+            alpha = 0.6f
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        })
 
         // Gear
         gearText = monoText("Checking…")
