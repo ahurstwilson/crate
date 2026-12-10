@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Discogs import -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application>
+        <activity android:name=".RecordsActivity" android:exported="false" />
+        <activity android:name=".RecordActivity" android:exported="false" />
+        <activity android:name=".TrackActivity" android:exported="false" />
+        <activity android:name=".PitchGuideActivity" android:exported="false" />
+        <activity android:name=".TrainerActivity" android:exported="false" />
+    </application>
+</manifest>

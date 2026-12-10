@@ -56,7 +56,7 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Build the APK
-        run: ./gradlew --no-daemon --stacktrace :app:assembleRelease
+        run: ./gradlew --no-daemon --stacktrace :feature:records:testDebugUnitTest :app:assembleRelease
 
       - name: Check the signature
         id: apk

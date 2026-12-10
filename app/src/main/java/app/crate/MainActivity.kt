@@ -46,6 +46,7 @@ class MainActivity : CrateActivity() {
         if (uri != null) {
             runCatching { storage.remember(uri) }
                 .onFailure { Log.e(TAG, "Couldn't keep folder access", it) }
+            RecordsTool.folderChanged()
         }
         showFolder()
     }
@@ -122,6 +123,7 @@ class MainActivity : CrateActivity() {
             StudioTool.NAME to StudioTool.SUMMARY, LiveTool.NAME to LiveTool.SUMMARY,
         )
         column.addView(card("Tools (coming one at a time)",
+            button("Open Records") { RecordsTool.open(this) },
             TextView(this).apply { text = tools.joinToString("\n") { (n, s) -> "• $n: $s" } }))
 
         column.addView(TextView(this).apply {

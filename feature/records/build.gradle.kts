@@ -15,4 +15,9 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:storage"))
+    implementation(project(":core:bugreport"))
+    implementation(libs.androidx.core.ktx)
+    testImplementation(libs.junit)
+    testImplementation(libs.json) // the real org.json, since Android's is only a stub in unit tests
 }
