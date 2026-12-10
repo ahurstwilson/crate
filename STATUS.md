@@ -62,13 +62,13 @@ Push 2 isn't available yet; the hub and 2i2 are available on the evening of 10 D
 - Results note and plan changes after the tests.
 
 ## Decisions still open, needed for Session 3 (Records)
-1. Records as a web tool first, or straight into the app? (Benefits of each explained on 10 Dec; waiting for the user.)
+1. Records: decided 10 Dec, straight into the app (no web tool first).
 2. Discogs folders and notes: answered 10 Dec. The user has no folders, notes or BPMs in Discogs, so Records starts from scratch: import the whole collection and tap BPMs in the app.
 3. Key help: answered 10 Dec. Yes to suggestions, such as "these 5 records go well next", as well as works / clashes.
 
 ## Checks the user is doing
 - Spotify screen-recording test
-- WARM2 manual, page 14 (Claude couldn't open the manual: ecler.com and manualslib.com are blocked by this cloud session's network. From search snippets only: per-channel send level with a PRE/POST switch, RCA send and return at 0 dBV, and the return can go into RETURN or any LINE input, which suggests it's mixed in alongside the dry sound rather than replacing it. Confirm on the mixer tonight.) (is the FX loop parallel or an insert?) and channel switching
+- WARM2 manual, page 14 (Claude couldn't open the manual: ecler.com and manualslib.com are blocked by this cloud session's network. From search snippets only: per-channel send level with a PRE/POST switch, RCA send and return at 0 dBV, and the return can go into RETURN or any LINE input, which suggests it's mixed in alongside the dry sound rather than replacing it. Confirm on the mixer tonight. User confirmed 10 Dec: each channel has its own send level dial and its own return level dial. So the return is set per channel. Still to check tonight: whether the dry sound stays when the send is fully up, i.e. whether the effect is added in parallel.) (is the FX loop parallel or an insert?) and channel switching
 - Trying Crate Chopper
 - Discogs personal access token: done (the user keeps it; it goes into the app's settings, never the repo)
 - Signed in to GitHub in Chrome on the Pixel: done
