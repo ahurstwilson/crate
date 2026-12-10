@@ -67,7 +67,7 @@ Tonight without cables: the hub charging the phone with the 2i2 connected; the 2
 - Results note and plan changes after the tests.
 
 ## Session 3, Records: first version built (10 Dec 2026)
-Built in its own session, alongside the open Session 2 tests. The gear-test screen wasn't touched.
+Built in its own session, alongside the open Session 2 tests. The gear-test screen wasn't touched. Release v0.1.13 is the first with Records.
 
 ### Built
 - `feature/records`: first screen has "Open Records".
