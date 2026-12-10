@@ -10,7 +10,7 @@ import java.net.URLEncoder
  * Discogs, read only, with the user's personal access token. No server in between.
  * Discogs allows 60 requests a minute with a token; [get] keeps under that.
  */
-class DiscogsClient(private val token: String) {
+class DiscogsClient(private val token: String, private val onWaiting: (String) -> Unit = {}) {
     class DiscogsError(message: String, val code: Int = 0) : IOException(message)
 
     private var lastRequest = 0L
@@ -26,6 +26,7 @@ class DiscogsClient(private val token: String) {
 
     private fun get(path: String): JSONObject {
         var attempt = 0
+        var offline = 0
         while (true) {
             attempt++
             val wait = MIN_GAP_MS - (System.currentTimeMillis() - lastRequest)
@@ -39,7 +40,17 @@ class DiscogsClient(private val token: String) {
                 setRequestProperty("Accept", "application/json")
             }
             try {
-                val code = conn.responseCode
+                val code = try {
+                    conn.responseCode
+                } catch (e: IOException) {
+                    // No connection (phone locked, Wi-Fi dropped, a tunnel…): wait and try again for up to 10 minutes.
+                    offline++
+                    if (offline > MAX_OFFLINE_TRIES) throw e
+                    onWaiting("Waiting for the internet to come back…")
+                    Thread.sleep(OFFLINE_WAIT_MS)
+                    attempt = 0
+                    continue
+                }
                 if (code == 429 && attempt < 6) {
                     Thread.sleep(30_000) // over the limit: wait for the minute to roll over
                     continue
@@ -52,7 +63,15 @@ class DiscogsClient(private val token: String) {
                 if (code == 404) throw DiscogsError("Discogs couldn't find $path", code)
                 if (code !in 200..299) throw DiscogsError("Discogs answered with error $code", code)
                 val remaining = conn.getHeaderField("X-Discogs-Ratelimit-Remaining")?.toIntOrNull()
-                val body = conn.inputStream.use { it.readBytes().decodeToString() }
+                val body = try {
+                    conn.inputStream.use { it.readBytes().decodeToString() }
+                } catch (e: IOException) {
+                    offline++ // cut off half way through: same as above
+                    if (offline > MAX_OFFLINE_TRIES) throw e
+                    onWaiting("Waiting for the internet to come back…")
+                    Thread.sleep(OFFLINE_WAIT_MS)
+                    continue
+                }
                 if (remaining != null && remaining < 3) Thread.sleep(15_000)
                 return JSONObject(body)
             } finally {
@@ -64,6 +83,8 @@ class DiscogsClient(private val token: String) {
     private companion object {
         const val BASE = "https://api.discogs.com"
         const val MIN_GAP_MS = 1100L
+        const val OFFLINE_WAIT_MS = 15_000L
+        const val MAX_OFFLINE_TRIES = 40
     }
 }
 

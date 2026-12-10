@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Discogs import -->
+    <!-- Discogs import, kept online while the phone is locked -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application>
         <activity android:name=".RecordsActivity" android:exported="false" />
@@ -10,5 +13,9 @@
         <activity android:name=".TrackActivity" android:exported="false" />
         <activity android:name=".PitchGuideActivity" android:exported="false" />
         <activity android:name=".TrainerActivity" android:exported="false" />
+        <service
+            android:name=".ImportService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
     </application>
 </manifest>

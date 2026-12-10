@@ -27,6 +27,9 @@ object DiscogsImport {
     var total: Int = 0
         private set
 
+    /** True when the last import ended early, so the screen offers "Carry on". */
+    val canCarryOn: Boolean get() = !running && status.startsWith("Import ")
+
     fun stop() { stopAsked = true }
 
     /** Starts the import (main thread, after the collection is loaded). [refreshAll] re-reads every tracklist. */
@@ -42,8 +45,11 @@ object DiscogsImport {
         done = 0
         total = 0
         update("Connecting to Discogs…")
+        // Keeps the import online while the phone is locked or Crate is in the background.
+        runCatching { context.startForegroundService(android.content.Intent(context, ImportService::class.java)) }
+            .onFailure { Log.w(TAG, "Couldn't start the import service: ${it.message}") }
         thread(name = "discogs-import") {
-            val result = runCatching { run(DiscogsClient(token), refreshAll) }
+            val result = runCatching { run(DiscogsClient(token) { update(it) }, refreshAll) }
             result.exceptionOrNull()?.let { Log.e(TAG, "Discogs import stopped", it) }
             main.post {
                 running = false
@@ -56,7 +62,7 @@ object DiscogsImport {
                             is java.io.IOException -> "Connection problem: ${e.message}"
                             else -> e.message ?: e.toString()
                         }
-                        "Import stopped: $why Tap Import again to carry on where it left off."
+                        "Import stopped: $why Tap Carry on to pick up where it left off."
                     },
                 )
                 RecordsRepo.saveNow()
@@ -74,7 +80,7 @@ object DiscogsImport {
         var page = 1
         var pages: Int
         do {
-            if (stopAsked) return "Import paused."
+            if (stopAsked) return "Import paused. Tap Carry on to pick up where it left off."
             update("Reading your collection list, page $page…")
             val json = client.collectionPage(user, page)
             pages = json.optJSONObject("pagination")?.optInt("pages", 1) ?: 1
@@ -106,7 +112,7 @@ object DiscogsImport {
         total = needTracks.size
         var failed = 0
         for ((instanceId, releaseId) in needTracks) {
-            if (stopAsked) return "Import paused with $done of $total tracklists. Tap Import to carry on."
+            if (stopAsked) return "Import paused with $done of $total tracklists. Tap Carry on to pick up where it left off."
             val minutes = ((total - done) * 1.1 / 60).toInt()
             update("Fetching tracklists: $done of $total" + if (minutes >= 1) " (about $minutes min left)" else "")
             val tracks = runCatching { DiscogsParse.tracks(client.release(releaseId)) }

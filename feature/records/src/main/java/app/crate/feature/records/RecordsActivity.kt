@@ -22,7 +22,7 @@ class RecordsActivity : RecordsScreen() {
 
     private lateinit var summary: TextView
     private lateinit var importLine: TextView
-    private lateinit var stopButton: View
+    private lateinit var importButton: android.widget.Button
     private lateinit var modeButton: android.widget.Button
     private lateinit var bpmRow: View
     private lateinit var list: ListView
@@ -46,7 +46,10 @@ class RecordsActivity : RecordsScreen() {
     override fun build(): View {
         summary = text(alpha = 0.75f)
         importLine = text(size = 14f)
-        stopButton = button("Stop") { DiscogsImport.stop() }
+        importButton = button("Stop") {
+            if (DiscogsImport.running) DiscogsImport.stop() else startImport(refreshAll = false)
+            refresh()
+        }
         modeButton = button("") {
             mode = if (mode == View2.RECORDS) View2.TRACKS_BY_BPM else View2.RECORDS
             refresh()
@@ -80,7 +83,7 @@ class RecordsActivity : RecordsScreen() {
             row(weighted(button("Pitch guide") { startActivity(Intent(this, PitchGuideActivity::class.java)) }),
                 weighted(button("Trainer") { startActivity(Intent(this, TrainerActivity::class.java)) }),
                 weighted(button("Discogs") { discogsDialog() })),
-            row(weighted(importLine, 3f), stopButton),
+            row(weighted(importLine, 3f), importButton),
             row(weighted(search, 2f), modeButton),
             bpmRow,
         )
@@ -112,7 +115,11 @@ class RecordsActivity : RecordsScreen() {
             else -> ""
         }
         importLine.visibility = if (importLine.text.isBlank()) View.GONE else View.VISIBLE
-        stopButton.visibility = if (DiscogsImport.running) View.VISIBLE else View.GONE
+        importButton.text = if (DiscogsImport.running) "Stop" else "Carry on"
+        importButton.visibility = if (DiscogsImport.running || DiscogsImport.canCarryOn) View.VISIBLE else View.GONE
+        // Keep the screen on while importing, as a second safeguard.
+        if (DiscogsImport.running) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         modeButton.text = if (mode == View2.RECORDS) "Tracks by BPM" else "Records A–Z"
         bpmRow.visibility = if (mode == View2.TRACKS_BY_BPM) View.VISIBLE else View.GONE
@@ -171,12 +178,20 @@ class RecordsActivity : RecordsScreen() {
                 val token = field.text.toString().trim()
                 if (token.isNotEmpty()) vault.save(token)
                 if (!vault.hasToken) return@setPositiveButton
-                DiscogsImport.start(this)
-                refresh()
+                startImport(refreshAll = false)
             }
             .setNeutralButton("More") { _, _ -> moreDialog(vault) }
             .setNegativeButton("Close", null)
             .show()
+    }
+
+    /** Starts the import, first asking to show its progress notification (Android 13 and later ask once). */
+    private fun startImport(refreshAll: Boolean) {
+        if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
+        DiscogsImport.start(this, refreshAll)
+        refresh()
     }
 
     private fun moreDialog(vault: TokenVault) {
@@ -184,7 +199,7 @@ class RecordsActivity : RecordsScreen() {
             .setTitle("Discogs: more")
             .setItems(arrayOf("Re-read every tracklist (keeps your BPMs)", "Forget the saved token")) { _, which ->
                 when (which) {
-                    0 -> if (vault.hasToken) DiscogsImport.start(this, refreshAll = true)
+                    0 -> if (vault.hasToken) startImport(refreshAll = true)
                     1 -> { vault.clear(); android.widget.Toast.makeText(this, "Token forgotten", android.widget.Toast.LENGTH_SHORT).show() }
                 }
                 refresh()
