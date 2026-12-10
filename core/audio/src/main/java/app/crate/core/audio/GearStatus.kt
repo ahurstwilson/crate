@@ -61,7 +61,7 @@ private val HIDDEN_TYPES = setOf(
     AudioDeviceInfo.TYPE_BUILTIN_EARPIECE,
     AudioDeviceInfo.TYPE_BUILTIN_SPEAKER_SAFE, // 24
     AudioDeviceInfo.TYPE_REMOTE_SUBMIX,        // 25
-    AudioDeviceInfo.TYPE_ECHO_REFERENCE,       // 28
+    28,                                        // echo reference (not public in the SDK)
     AudioDeviceInfo.TYPE_FM_TUNER,
     AudioDeviceInfo.TYPE_TV_TUNER,
     AudioDeviceInfo.TYPE_BUS,
