@@ -61,7 +61,8 @@ class RecordActivity : RecordsScreen() {
                 tracksBox.addView(text("Side ${t.side}", size = 13f, alpha = 0.6f).apply { setPadding(0, dp(10), 0, 0) })
                 lastSide = t.side
             }
-            val bpm = if (t.bpm > 0) "${bpmText(t.bpm)} BPM" else "tap BPM"
+            val bpm = (if (t.bpm > 0) "${bpmText(t.bpm)} BPM" + (if (t.bpmFrom == "lookup") "?" else "") else "no BPM") +
+                (if (t.key >= 0) " · key" else "")
             val speed = t.speed?.let { " · ${it.label}" } ?: ""
             val artist = if (t.artist.isNotBlank()) "${t.artist} – " else ""
             tracksBox.addView(row(

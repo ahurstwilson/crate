@@ -82,8 +82,13 @@ Built in its own session, alongside the open Session 2 tests. The gear-test scre
 ### Fix after the first import (10 Dec, v0.1.15)
 The import stopped with "No internet connection" when the phone locked (Android cuts background apps off the internet), and "tap Import again" pointed at a button hidden in the Discogs pop-up. Now: the import runs as a foreground service with a progress notification, so it stays online when locked; a dropped connection waits and retries for up to 10 minutes instead of stopping; the Records screen keeps the screen on while importing and shows Stop / Carry on next to the progress line. Android may ask once to allow notifications.
 
+### Listen and online lookup (10 Dec, user said both)
+- Track screen → **Listen**: 30 s from the 2i2 (or the phone mic if no USB input), analysed on the phone: BPM to 0.01 (tempo by beat-strength search over the whole clip) and key (note-profile match). Nothing is saved but the result. Tested on made-up audio (within 0.05 BPM); real records still to test.
+- Keys are never shown by name: "found", "works with ✓", "clashes ✗", "between keys". Key wheel rules: same, next door, or relative major/minor; pitch changes move the key (rounded to a step; more than ⅓ step off → "between keys"). Used in "Goes well next" (clashes drop down) and the pitch guide.
+- Track screen → **Look up online**: Deezer (no key, BPM only) and GetSongBPM (free key, BPM and key; they ask for a credit link, shown as "BPM data from GetSongBPM.com"). Records → Discogs → More: GetSongBPM key, and "Look up BPMs online for tracks without one" (background, same notification as the import). Looked-up BPMs/keys are marked "looked up" and never overwrite tapped or listened ones. The GetSongBPM address (api.getsong.co) and fields couldn't be checked from the cloud session: check on the phone.
+- Track fields added (bpmSource, key, keySure, keySource); format still 1, older files read fine.
+
 ### Not in this version
-- Keys: suggestions are by tempo only and say so; keys come from recordings later.
 - Tap BPM on a Push 2 pad (after the Push 2 test), cover pictures, writing BPMs back to Discogs notes, exact BPM and tempo maps (need recordings).
 
 ### Records test round 1 (office, no sound needed, 15–30 min)

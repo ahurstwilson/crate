@@ -139,7 +139,16 @@ class PitchGuideActivity : RecordsScreen() {
                 abs(semi) < 0.5 -> "Small enough that it won't change whether records work together."
                 abs(semi) < 1.0 -> "Noticeable side by side; records that worked together might start to clash."
                 else -> "Big enough to change how they sit together: listen for a clash."
-            } + " Keys of your records come later, from recordings."
+            }
+        val k1 = Decks.one.recordTrack(c)?.second?.key ?: -1
+        val k2 = Decks.two.recordTrack(c)?.second?.key ?: -1
+        val fit = Keys.fit(k1, Decks.one.fader, k2, m.percent)
+        pitchText.text = "Keys: " + when (fit) {
+            Keys.Fit.WORKS -> "work together ✓"
+            Keys.Fit.CLASHES -> "clash ✗ (try meet halfway, or another record)"
+            Keys.Fit.BETWEEN -> "this move leaves them between keys, so they may sound a bit off together"
+            Keys.Fit.UNKNOWN -> "not known for " + listOfNotNull(if (k1 < 0) "deck 1" else null, if (k2 < 0) "deck 2" else null).joinToString(" and ") + " yet (Listen on the track finds it)"
+        } + "\n" + pitchText.text
 
         // Meet halfway: from scratch, both decks move about the same amount.
         val tf = when (m.timing) { Match.Timing.SAME -> 1.0; Match.Timing.HALF -> 0.5; Match.Timing.DOUBLE -> 2.0 }

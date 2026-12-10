@@ -34,7 +34,7 @@ object DiscogsImport {
 
     /** Starts the import (main thread, after the collection is loaded). [refreshAll] re-reads every tracklist. */
     fun start(context: Context, refreshAll: Boolean = false) {
-        if (running) return
+        if (running || BulkLookup.running) return
         val token = TokenVault(context).read()
         if (token == null) {
             update("No Discogs token saved yet.")

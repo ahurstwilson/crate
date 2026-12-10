@@ -47,7 +47,11 @@ class RecordsActivity : RecordsScreen() {
         summary = text(alpha = 0.75f)
         importLine = text(size = 14f)
         importButton = button("Stop") {
-            if (DiscogsImport.running) DiscogsImport.stop() else startImport(refreshAll = false)
+            when {
+                BulkLookup.running -> BulkLookup.stop()
+                DiscogsImport.running -> DiscogsImport.stop()
+                else -> startImport(refreshAll = false)
+            }
             refresh()
         }
         modeButton = button("") {
@@ -110,15 +114,17 @@ class RecordsActivity : RecordsScreen() {
         }
         val status = DiscogsImport.status
         importLine.text = when {
+            BulkLookup.running || (BulkLookup.status.isNotBlank() && !DiscogsImport.running) -> BulkLookup.status
             status.isNotBlank() -> status
             c.records.isEmpty() -> "Tap Discogs to bring in your collection."
             else -> ""
         }
         importLine.visibility = if (importLine.text.isBlank()) View.GONE else View.VISIBLE
-        importButton.text = if (DiscogsImport.running) "Stop" else "Carry on"
-        importButton.visibility = if (DiscogsImport.running || DiscogsImport.canCarryOn) View.VISIBLE else View.GONE
+        val busy = DiscogsImport.running || BulkLookup.running
+        importButton.text = if (busy) "Stop" else "Carry on"
+        importButton.visibility = if (busy || (DiscogsImport.canCarryOn && !BulkLookup.running && BulkLookup.status.isBlank())) View.VISIBLE else View.GONE
         // Keep the screen on while importing, as a second safeguard.
-        if (DiscogsImport.running) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (busy) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         modeButton.text = if (mode == View2.RECORDS) "Tracks by BPM" else "Records A–Z"
@@ -194,13 +200,57 @@ class RecordsActivity : RecordsScreen() {
         refresh()
     }
 
+    private fun startLookup() {
+        if (DiscogsImport.running) {
+            android.widget.Toast.makeText(this, "Wait for the Discogs import to finish first", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
+        BulkLookup.start(this)
+        refresh()
+    }
+
+    private fun getSongDialog() {
+        val vault = TokenVault(this, TokenVault.GETSONGBPM)
+        val field = EditText(this).apply {
+            hint = if (vault.hasToken) "New key (leave empty to keep the saved one)" else "API key"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine()
+        }
+        val info = text(
+            (if (vault.hasToken) "Your GetSongBPM key is saved on this phone (encrypted).\n\n" else "") +
+                "GetSongBPM gives BPMs and keys for many tracks. Get a free key at getsongbpm.com/api: it asks for an email and a web address where you credit them; " +
+                "use a link to getsongbpm.com itself if you have no site. Crate shows \"BPM data from GetSongBPM.com\" where it uses them.",
+            size = 14f,
+        )
+        AlertDialog.Builder(this)
+            .setTitle("GetSongBPM")
+            .setView(column(20, info, field))
+            .setPositiveButton("Save") { _, _ ->
+                val k = field.text.toString().trim()
+                if (k.isNotEmpty()) vault.save(k)
+            }
+            .setNeutralButton("Forget key") { _, _ -> vault.clear() }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     private fun moreDialog(vault: TokenVault) {
         AlertDialog.Builder(this)
             .setTitle("Discogs: more")
-            .setItems(arrayOf("Re-read every tracklist (keeps your BPMs)", "Forget the saved token")) { _, which ->
+            .setItems(arrayOf(
+                "Look up BPMs online for tracks without one",
+                "GetSongBPM key (finds more BPMs, and keys)",
+                "Re-read every tracklist (keeps your BPMs)",
+                "Forget the saved Discogs token",
+            )) { _, which ->
                 when (which) {
-                    0 -> if (vault.hasToken) startImport(refreshAll = true)
-                    1 -> { vault.clear(); android.widget.Toast.makeText(this, "Token forgotten", android.widget.Toast.LENGTH_SHORT).show() }
+                    0 -> startLookup()
+                    1 -> getSongDialog()
+                    2 -> if (vault.hasToken) startImport(refreshAll = true)
+                    3 -> { vault.clear(); android.widget.Toast.makeText(this, "Token forgotten", android.widget.Toast.LENGTH_SHORT).show() }
                 }
                 refresh()
             }

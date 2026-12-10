@@ -113,7 +113,17 @@ class Track(
     var bpmAt: Long = 0,
     /** A different speed for this track's side, if the user set one. */
     var speed: Speed? = null,
+    /** Where the BPM came from: "tap", "typed", "listen" or "lookup" (looked up online, not yet confirmed). */
+    var bpmSource: String = "",
+    /** Key, kept behind the scenes (see [Keys]): -1 = not known. */
+    var key: Int = -1,
+    /** How sure the key is, 0–1. */
+    var keySure: Double = 0.0,
+    /** "listen" or "lookup". */
+    var keySource: String = "",
 ) {
+    /** Where the BPM came from, for older saves that didn't say. */
+    val bpmFrom: String get() = bpmSource.ifBlank { if (bpmTaps > 0) "tap" else "typed" }
     /** The side letter(s) from the position: "A1" → "A", "AA" → "AA", "1" → "". */
     val side: String get() = position.takeWhile { it.isLetter() }.uppercase()
 
@@ -128,6 +138,10 @@ class Track(
         .put("bpmTaps", bpmTaps)
         .put("bpmAt", bpmAt)
         .put("speed", speed?.label ?: "")
+        .put("bpmSource", bpmSource)
+        .put("key", key)
+        .put("keySure", keySure)
+        .put("keySource", keySource)
 
     companion object {
         fun fromJson(o: JSONObject) = Track(
@@ -139,6 +153,10 @@ class Track(
             bpmTaps = o.optInt("bpmTaps"),
             bpmAt = o.optLong("bpmAt"),
             speed = Speed.parse(o.optString("speed")),
+            bpmSource = o.optString("bpmSource"),
+            key = o.optInt("key", -1),
+            keySure = o.optDouble("keySure", 0.0).takeIf { !it.isNaN() } ?: 0.0,
+            keySource = o.optString("keySource"),
         )
     }
 }

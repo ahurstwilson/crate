@@ -179,6 +179,10 @@ object DiscogsParse {
                 t.bpmTaps = same.bpmTaps
                 t.bpmAt = same.bpmAt
                 t.speed = same.speed
+                t.bpmSource = same.bpmSource
+                t.key = same.key
+                t.keySure = same.keySure
+                t.keySource = same.keySource
             }
         }
         record.tracks.clear()

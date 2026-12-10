@@ -33,16 +33,19 @@ class ImportService : Service() {
     }
 
     private fun notification(): Notification {
-        val progress = if (DiscogsImport.total > 0) " (${DiscogsImport.done} of ${DiscogsImport.total})" else ""
+        val lookup = BulkLookup.running
+        val done = if (lookup) BulkLookup.done else DiscogsImport.done
+        val total = if (lookup) BulkLookup.total else DiscogsImport.total
+        val progress = if (total > 0) " ($done of $total)" else ""
         val open = packageManager.getLaunchIntentForPackage(packageName)
         return Notification.Builder(this, CHANNEL)
-            .setContentTitle("Crate is importing your Discogs records$progress")
-            .setContentText(DiscogsImport.status)
+            .setContentTitle((if (lookup) "Crate is looking up BPMs" else "Crate is importing your Discogs records") + progress)
+            .setContentText(if (lookup) BulkLookup.status else DiscogsImport.status)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .apply {
-                if (DiscogsImport.total > 0) setProgress(DiscogsImport.total, DiscogsImport.done, false)
+                if (total > 0) setProgress(total, done, false)
                 if (open != null) setContentIntent(android.app.PendingIntent.getActivity(
                     this@ImportService, 0, open, android.app.PendingIntent.FLAG_IMMUTABLE,
                 ))
@@ -51,7 +54,7 @@ class ImportService : Service() {
     }
 
     private fun update() {
-        if (!DiscogsImport.running) {
+        if (!DiscogsImport.running && !BulkLookup.running) {
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return
