@@ -24,13 +24,17 @@ Brave or Chrome on the Pixel â†’ github.com/ahurstwilson/crate/releases/latest â
 - Gear list is cluttered (phone-internal "type 25/28/24" entries, repeats). Tidy it after real use with the gear.
 - User first picked "Music" itself as the folder; suggested switching to Music/Crate.
 
-### First test round for the user (not yet reported back)
-- Hub with 2i2 and Push 2: do both show in the gear panel?
-- Create test project in the chosen folder.
-- Bug report by button and by shake; send one to Drive.
+### First test round results (10 Dec 2026)
+- Bug reports work by button: two zips saved to the user's Drive folder "Crate bug reports", each complete (note, info, log, screenshot, 30 s WAV at 48 kHz stereo). No errors in the logs. Shake not confirmed separately.
+- Folder switched to Music/Crate. User tapped Create test project (result not reported; check the folder or ask).
+- How the user sends reports: Drive folder "Crate bug reports", then downloads the zip on the laptop and attaches it to the session.
+- Not yet tested: hub + 2i2 (available this evening), Push 2 (not in the studio today; available on a later day).
 
-## Next: Session 2
-See plan.html for the build order. Start only when the user says go.
+## Next: Session 2, Test app (the user has said go)
+From plan.html: the gear checks: 2i2, Push 2, pad timing, screen capture, FX loop delay. Ends with a results note: what works, what needs changing in the plan.
+- Start with what works without the Push 2 (it isn't available yet): the 2i2 in and out, measured delay (round trip, to replace the output estimate), screen capture, FX loop delay.
+- Real input should start filling the 30 s audio memory used by bug reports.
+- Tidy the gear list (hide phone-internal entries and repeats).
 
 ## Decisions still open, needed for Session 3 (Records)
 1. Records as a web tool first, or straight into the app?
