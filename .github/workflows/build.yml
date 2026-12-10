@@ -5,6 +5,7 @@ name: Build and release
 on:
   push:
     branches: ["**"]
+    paths-ignore: ["**.md", "plan.html"]   # notes alone don't need a new build
   workflow_dispatch:
 
 permissions:

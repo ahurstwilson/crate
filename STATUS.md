@@ -3,7 +3,7 @@
 Update this at the end of every session.
 
 ## Where we are
-Session 1 (Setup) is built and the cloud build is green. Waiting on the user to finish the install test.
+Session 1 (Setup) is done. Release v0.1.4 installed on the Pixel on 10 Dec 2026, and v0.1.6 installed over it as an update (same key works).
 
 ### Done in Session 1
 - Android project: Kotlin app, C++ audio engine on Oboe 1.11 (Prefab). Android Gradle Plugin 9.5, Gradle 9.9, target/compile SDK 37 (Android 17), min SDK 34. 64-bit ARM only (the Pixel 10).
@@ -15,10 +15,19 @@ Session 1 (Setup) is built and the cloud build is green. Waiting on the user to 
 - Signing key made in the cloud session, given to the user to add as 4 repository secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD) and to keep a backup. SHA-256 fingerprint: 77:0B:76:6B:AB:3E:D1:C8:CD:85:FA:48:C3:CD:1E:1E:34:AD:36:BB:70:EF:39:92:F7:AD:52:11:3B:2E:67:56. The build log prints the fingerprint so a key change is easy to spot.
 - Google developer verification: not enforced in the UK yet (only Brazil, Indonesia, Singapore, Thailand from 30 Sep 2026, and only for apps from certain stores). Global in 2027. Before then, decide: free "limited distribution" developer account (no ID, up to 50 devices) or the phone's one-time "advanced flow" (24 h wait).
 
-### Still to finish Session 1
-- User adds the 4 secrets, the work goes onto `main`, a Release appears.
-- User installs it, then installs a second build over it.
-- First test round: gear panel with 2i2 and Push 2 plugged in, test project, bug report by button and by shake.
+### Install route that worked
+Brave or Chrome on the Pixel → github.com/ahurstwilson/crate/releases/latest → Assets → crate-0.1.x.apk → open from the download notification or the Files app → Update. Build numbers count every cloud build, so versions skip numbers; that's fine.
+
+### Seen on the phone (first look, Bluetooth headphones, no hub)
+- Gear panel works: 48000 Hz, buffer 192 frames (burst 96), AAudio low latency exclusive.
+- Output delay estimate said 5.8 ms through Bluetooth LinkBuds: Android doesn't report Bluetooth delay, so this number is wrong for Bluetooth. Real measured delay comes later.
+- Gear list is cluttered (phone-internal "type 25/28/24" entries, repeats). Tidy it after real use with the gear.
+- User first picked "Music" itself as the folder; suggested switching to Music/Crate.
+
+### First test round for the user (not yet reported back)
+- Hub with 2i2 and Push 2: do both show in the gear panel?
+- Create test project in the chosen folder.
+- Bug report by button and by shake; send one to Drive.
 
 ## Next: Session 2
 See plan.html for the build order. Start only when the user says go.
