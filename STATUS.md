@@ -3,7 +3,7 @@
 Update this at the end of every session.
 
 ## Where we are
-Session 2 (Test app) is in progress. Session 1 (Setup) is done. Release v0.1.4 installed on the Pixel on 10 Dec 2026, and v0.1.6 installed over it as an update (same key works).
+Session 2 (Test app) is in progress. Session 3 (Records) first version built, waiting for its first test round. Session 1 (Setup) is done. Release v0.1.4 installed on the Pixel on 10 Dec 2026, and v0.1.6 installed over it as an update (same key works).
 
 ### Done in Session 1
 - Android project: Kotlin app, C++ audio engine on Oboe 1.11 (Prefab). Android Gradle Plugin 9.5, Gradle 9.9, target/compile SDK 37 (Android 17), min SDK 34. 64-bit ARM only (the Pixel 10).
@@ -66,7 +66,35 @@ Tonight without cables: the hub charging the phone with the 2i2 connected; the 2
 - Try the Push 2 test when the Push 2 is available.
 - Results note and plan changes after the tests.
 
-## Next: Session 3, Records (the user said go on 10 Dec 2026)
+## Session 3, Records: first version built (10 Dec 2026)
+Built in its own session, alongside the open Session 2 tests. The gear-test screen wasn't touched.
+
+### Built
+- `feature/records`: first screen has "Open Records".
+- Discogs: "Discogs" button → paste the personal token → Import. The token is encrypted with a key in the phone's secure key store (`TokenVault`), never logged, never in the repo. Import reads the whole collection, then each record's tracklist at about one a second (Discogs' limit), so ~10 min per 500 records the first time. It runs while the app is open; Stop/close and Import again carries on where it left off. Re-import never overwrites BPMs; records gone from Discogs are kept and marked.
+- Saved to `Records/records.json` in the user's folder (safe save, last 20 in `Records/versions/`).
+- Record screen: details, speed (33/45/not sure), tracks by side. Track screen: tap pad (uses the touch's own time, straight-line fit, ± shown), type a BPM, halve/double, per-side speed, "Goes well next" (5 closest by tempo, allowing half/double time and 33/45), send to deck 1/2.
+- Pitch guide: deck 1 (playing, with its current fader), deck 2 (cueing). Shows the % for deck 2, smallest range (±8/16/24), a fader picture and words ("about a third of the way from the middle towards +"), how far that moves the pitch, meet halfway, other ways (half/double time, 33↔45). Tap either deck there, and save the tap to the track. Swap decks.
+- Records list: search, "Tracks by BPM" with a from/to filter for planning sets.
+- Trainer (silent): picks two tracks with BPMs within ±8%, gives deck 1 a fader setting, hides the BPMs; you match deck 2 by ear, enter where its fader ended up, and get a score and "the beats slip by a beat every N seconds". Rounds are saved.
+- Unit tests for the tempo maths and Discogs parsing (17), run in every cloud build.
+
+### Not in this version
+- Keys: suggestions are by tempo only and say so; keys come from recordings later.
+- Tap BPM on a Push 2 pad (after the Push 2 test), cover pictures, writing BPMs back to Discogs notes, exact BPM and tempo maps (need recordings).
+
+### Records test round 1 (office, no sound needed, 15–30 min)
+1. Install the new version. First screen → Open Records.
+2. Discogs → paste the token → Import. Watch the count; carry on with the steps below while it runs.
+3. Open a record you know. Is the tracklist right, with sides? Is the speed right?
+4. Tap along to a track you can hear in your head or on headphones (8+ taps), Save. Try Halve/Double.
+5. Tap a few more tracks on different records, then open one and look at "Goes well next".
+6. Pitch guide: one track on each deck. Does the % and the fader position make sense? Try deck 1's fader buttons and Swap.
+7. Records list → Tracks by BPM, with a from/to range.
+8. Trainer → New round (needs 2+ tapped tracks). Later, at the decks, try a round for real.
+9. Tell me: anything confusing, wrong, or missing; send a bug report if something breaks.
+
+## Session 3 brief (the user said go on 10 Dec 2026)
 Started early, alongside Session 2: the Session 2 tests left need the cables, the Push 2 or somewhere sound can be played, and Records needs no audio. Session 2 stays open for those test results; Session 3 runs in its own session.
 - Straight into the app. Discogs personal token entered in the app's settings and stored encrypted (never in the repo or chat).
 - Import the whole collection (the user has no Discogs folders, notes or BPMs), with tracklists per side.
