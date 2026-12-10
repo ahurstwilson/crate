@@ -3,14 +3,25 @@
 Update this at the end of every session.
 
 ## Where we are
-Planning is done. No app code exists yet.
+Session 1 (Setup) is built and the cloud build is green. Waiting on the user to finish the install test.
 
-## Next: Session 1, Setup
-Start only when the user says go.
-- GitHub repository (the user has an account) and a GitHub Actions build that produces a signed APK as a release.
-- Signing key stored as GitHub secrets.
-- A near-empty app with the bug report button and the saving foundations (see CLAUDE.md).
-- Installed on the Pixel, then a second build installed over it to prove updates work.
+### Done in Session 1
+- Android project: Kotlin app, C++ audio engine on Oboe 1.11 (Prefab). Android Gradle Plugin 9.5, Gradle 9.9, target/compile SDK 37 (Android 17), min SDK 34. 64-bit ARM only (the Pixel 10).
+- Modules: `app` (shell + first screen), `core:audio` (engine, gear status, 30 s audio memory), `core:storage` (folder, project files, safe saving), `core:bugreport` (button, shake, crash capture), and empty `feature:records`, `recorder`, `sampler`, `editor`, `studio`, `live`.
+- First screen: name, version, gear panel (USB devices, audio devices, sample rate, buffer size, estimated output delay; refreshes when USB devices change), folder picker, "Create test project", list of the six tools.
+- Bug report: red Bug button on every screen (base class `CrateActivity`) and three firm shakes. Zip has note, info + gear, log, screenshot, last 30 s of audio (silence for now: C++ ring buffer exists, nothing writes to it yet), and crash details. Shared through the share sheet. Kotlin crashes, native crashes and freezes are offered as a report on the next launch.
+- Saving: folder picked with Android's folder picker on first run. Projects in `Projects/<name>/` with `project.json` (format version 1, migration hook with a backup first), `audio/`, `versions/` (last 20), `backups/`. Saves go temp file, check, rename; a cut-short save is recovered on open.
+- Cloud build: `.github/workflows/build.yml`. Every push builds; pushes to `main` make a signed APK and a Release `v0.1.<build>`. Other branches build a check only (signed if the secrets exist).
+- Signing key made in the cloud session, given to the user to add as 4 repository secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD) and to keep a backup. SHA-256 fingerprint: 77:0B:76:6B:AB:3E:D1:C8:CD:85:FA:48:C3:CD:1E:1E:34:AD:36:BB:70:EF:39:92:F7:AD:52:11:3B:2E:67:56. The build log prints the fingerprint so a key change is easy to spot.
+- Google developer verification: not enforced in the UK yet (only Brazil, Indonesia, Singapore, Thailand from 30 Sep 2026, and only for apps from certain stores). Global in 2027. Before then, decide: free "limited distribution" developer account (no ID, up to 50 devices) or the phone's one-time "advanced flow" (24 h wait).
+
+### Still to finish Session 1
+- User adds the 4 secrets, the work goes onto `main`, a Release appears.
+- User installs it, then installs a second build over it.
+- First test round: gear panel with 2i2 and Push 2 plugged in, test project, bug report by button and by shake.
+
+## Next: Session 2
+See plan.html for the build order. Start only when the user says go.
 
 ## Decisions still open, needed for Session 3 (Records)
 1. Records as a web tool first, or straight into the app?
@@ -23,6 +34,7 @@ Start only when the user says go.
 - Trying Crate Chopper
 - Discogs personal access token: done (the user keeps it; it goes into the app's settings, never the repo)
 - Signed in to GitHub in Chrome on the Pixel: done
+- Repository is public (noticed in Session 1). Fine for installs; make it private if the plan and code shouldn't be visible.
 
 ## Note for Session 1
 The work laptop has no git or GitHub CLI. Preferred route: run the build sessions in Claude Code on the web, working on a private GitHub repo, so nothing is installed on the laptop.
