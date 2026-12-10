@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crate App Plan</title>
+<meta name="claude:search" content="A plan for a personal Android music app made of six small tools that share one library: Records (vinyl collection, tap BPM, pitch fader guide, beatmatching trainer), Recorder (sets, tracklists, video clips), Sampler (chop on pads), Editor (beat-grid re-edits), Studio (layering, composing with sample packs, instruments and a synth, multitrack recording of instruments and radio shows) and Live (DJ decks, effects loop, live radio). Phone mock-ups, a home studio wiring table, Push 2 controller layout, build order and open options. Like a product spec for a mobile vinyl, sampler, DJ and radio app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday product plan: clear, concrete, a little hardware-flavoured
+   IDEA the app's own spec sheet: six tools on one shared base, each screen shown as a real phone
+   PICTURE the six tool cards sitting on the shared base, with the links between them, then a phone per tool
+   COLOUR warm grey page as in Crate Chopper, near-black phone screens, LCD green waveforms, signal red
+   TYPE Archivo 800 display + Inter text
+   LAYOUT laptop: phone left, features right, landscape screens full width; phone: stacked, wide mock-ups scroll sideways */
+:root{color-scheme:light dark;--bg:light-dark(#e4e1da,#18181a);--card:light-dark(#f2f0eb,#222225);--ink:light-dark(#1c1b19,#ecebe6);--soft:light-dark(#5b5851,#a8a6a0);--line:light-dark(#c9c4b9,#38383d);--red:#e5432d;--lcd:#b6d6a2;--scr:#19191c;--scr2:#26262a;--sink:#ecebe6;--ssoft:#9c9a95}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+html{scroll-padding-top:24px}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+h1{font:800 clamp(34px,5vw,52px)/1.05 Archivo,Inter,sans-serif;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h2{font:800 clamp(26px,3vw,34px)/1.1 Archivo,Inter,sans-serif;letter-spacing:-.01em;margin:0 0 6px;text-wrap:balance}
+h3{font:600 17px/1.3 Inter,sans-serif;margin:18px 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.lead{font-size:18px;color:var(--soft);margin-top:12px}
+header{padding-top:clamp(24px,4vw,56px);padding-bottom:20px}
+.decided{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 16px}
+.decided span{font-size:14px;font-weight:500;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 10px}
+.decided b{color:var(--red);font-weight:600}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:4px 0 2px;margin-top:18px}
+nav a{flex:none;color:var(--ink);text-decoration:none;font-weight:500;font-size:15px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:var(--card)}
+nav a:hover{border-color:var(--ink)}
+.kit{background:var(--scr);color:var(--sink);border-radius:20px;padding:clamp(14px,2.2vw,26px)}
+.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tool{background:var(--scr2);border:1px solid #3a3a40;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:4px;text-decoration:none;color:inherit}
+.tool:hover{border-color:var(--lcd)}
+.tool .h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.tool b{font:800 21px/1.1 Archivo,Inter,sans-serif}
+.tool em{font-style:normal;font-size:12px;font-weight:600;color:var(--lcd);white-space:nowrap}
+.tool em.na{color:var(--ssoft)}
+.tool span{font-size:14px;color:var(--ssoft)}
+.tool .wv{display:block;width:100%;height:28px;margin-top:6px;color:var(--lcd)}
+.tool.first{border-color:var(--red)}
+.base{margin-top:10px;border-radius:14px;padding:12px 14px;background:#1f2a20;color:var(--lcd);display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:14px}
+.base b{font:800 16px Archivo,Inter,sans-serif;color:var(--sink);margin-right:4px}
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:8px 20px;margin-top:14px;font-size:14px;color:var(--ssoft)}
+.links div{border-top:1px solid #3a3a40;padding-top:8px}
+.links strong{color:var(--sink);font-weight:600}
+.links i{font-style:normal;color:var(--red);font-weight:800;margin:0 4px}
+@media(max-width:820px){.tools{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.tools{grid-template-columns:minmax(0,1fr)}}
+section.screen{padding-top:clamp(36px,5vw,72px)}
+.toolhead{padding-top:clamp(44px,6vw,84px);border-bottom:2px solid var(--ink);padding-bottom:10px;margin-bottom:6px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:6px 20px}
+.toolhead h2{margin:0;font-size:clamp(30px,4vw,42px)}
+.toolhead span{color:var(--soft);font-size:15px}
+.tag{display:inline-block;font-size:13px;font-weight:600;color:#fff;background:var(--red);border-radius:6px;padding:2px 8px;margin-bottom:10px}
+.tag.new{background:var(--ink);color:var(--bg)}
+.pair{display:grid;grid-template-columns:320px minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
+.pair.land{grid-template-columns:minmax(0,1fr)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:0 32px}
+ul.f{margin:0;padding:0;list-style:none}
+ul.f li{padding:8px 0 8px 22px;border-top:1px solid var(--line);position:relative}
+ul.f li::before{content:"";position:absolute;left:2px;top:17px;width:9px;height:9px;border-radius:2px;background:var(--red)}
+ul.f li.later::before{background:transparent;border:2px solid var(--soft)}
+ul.f li.warn::before{background:#e8c547;border-radius:50%}
+.key{font-size:14px;color:var(--soft);display:flex;flex-wrap:wrap;gap:4px 18px;margin:10px 0 0}
+.key i{display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--red);margin-right:6px}
+.key i.o{background:transparent;border:2px solid var(--soft)}
+.key i.w{background:#e8c547;border-radius:50%}
+@media(max-width:820px){.pair{grid-template-columns:minmax(0,1fr)}.pair .ph{margin:0 auto}}
+.ph{width:300px;max-width:100%;background:#0c0c0e;border-radius:38px;padding:9px;box-shadow:0 18px 40px -18px rgba(0,0,0,.45)}
+.wide{overflow-x:auto;padding-bottom:6px}
+.ph.land{width:100%;max-width:780px;min-width:640px;border-radius:30px}
+.scr{background:var(--scr);color:var(--sink);border-radius:30px;height:600px;overflow:hidden;display:flex;flex-direction:column;font-size:13px;line-height:1.35}
+.land .scr{height:auto;border-radius:22px}
+.sb{display:flex;justify-content:space-between;gap:10px;padding:10px 20px 4px;font-size:12px;font-weight:600;color:var(--ssoft)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 16px 10px}
+.top b{font:800 21px/1 Archivo,Inter,sans-serif}
+.top small{color:var(--ssoft);font-size:12px;text-align:right}
+.bdy{flex:1;padding:0 12px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.tabs{display:grid;grid-template-columns:repeat(6,1fr);border-top:1px solid #333338;padding:8px 2px 12px;font-size:11px;text-align:center;color:var(--ssoft)}
+.tabs span.on{color:var(--sink);font-weight:600}
+.tabs span::before{content:"";display:block;width:20px;height:3px;border-radius:2px;margin:0 auto 5px}
+.tabs span.on::before{background:var(--red)}
+.srch{background:var(--scr2);border-radius:10px;padding:9px 12px;color:var(--ssoft)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips span{border:1px solid #3c3c42;border-radius:999px;padding:3px 10px;font-size:12px;color:var(--ssoft)}
+.chips span.on{background:var(--sink);color:var(--scr);border-color:var(--sink)}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:8px 10px;background:var(--scr2);border-radius:10px}
+.it b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it em{font-style:normal;font-size:12px;color:var(--ssoft);white-space:nowrap;text-align:right}
+.it .wv{grid-column:1/-1;height:20px;color:var(--lcd);width:100%;display:block}
+.it .t{font-size:12px;color:var(--ssoft)}
+.t .c{color:var(--lcd)}
+.lcdb{background:#1f2a20;border-radius:10px;padding:8px;color:var(--lcd)}
+.lcdb .wv{display:block;width:100%;height:80px}
+.lcdb small{display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px}
+.pads{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.pads span{aspect-ratio:1;border-radius:8px;background:#303035;box-shadow:inset 0 -3px 0 rgba(0,0,0,.35);font:800 13px Archivo,sans-serif;padding:5px 6px;color:var(--ssoft)}
+.pads span.hot{background:var(--red);color:#fff}
+.pads span.sel{outline:2px solid var(--lcd)}
+.knobs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;font-size:12px;color:var(--ssoft)}
+.knobs i{display:block;width:30px;height:30px;margin:0 auto 3px;border-radius:50%;border:3px solid #3c3c42;border-top-color:var(--lcd);border-right-color:var(--lcd)}
+.meter{display:grid;grid-template-columns:18px minmax(0,1fr);gap:6px;align-items:center;font-size:12px;color:var(--ssoft)}
+.meter div{height:12px;border-radius:3px;background:linear-gradient(90deg,var(--lcd) 0 70%,#e8c547 70% 88%,var(--red) 88%);position:relative}
+.meter div::after{content:"";position:absolute;inset:0 0 0 auto;width:var(--w);background:#333338;border-radius:0 3px 3px 0}
+.time{font:800 40px/1 Archivo,sans-serif;text-align:center;letter-spacing:-.01em;font-variant-numeric:tabular-nums;margin:4px 0 0}
+.rec{width:62px;height:62px;border-radius:50%;border:4px solid var(--sink);margin:2px auto;display:grid;place-items:center}
+.rec i{width:24px;height:24px;border-radius:6px;background:var(--red)}
+.opt{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;background:var(--scr2);border-radius:10px}
+.opt span{color:var(--ssoft);text-align:right}
+.opt .ok{color:var(--lcd)}
+.sw{width:30px;height:18px;border-radius:9px;background:var(--lcd);position:relative;flex:none}
+.sw::after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:var(--scr)}
+.sw.off{background:#3c3c42}.sw.off::after{right:auto;left:2px;background:var(--ssoft)}
+.tl{padding:0 12px 12px;display:flex;flex-direction:column;gap:6px}
+.ruler{display:grid;grid-template-columns:repeat(16,1fr);font-size:11px;color:var(--ssoft);border-bottom:1px solid #333338;padding-bottom:2px}
+.lane{display:flex;gap:3px;height:46px}
+.lane span{border-radius:6px;padding:4px 6px;font-size:12px;font-weight:600;color:#111;overflow:hidden;white-space:nowrap;display:flex;flex-direction:column;justify-content:space-between}
+.lane span .wv{height:18px;width:100%;color:rgba(0,0,0,.45)}
+.lbl{font-size:12px;color:var(--ssoft);display:flex;justify-content:space-between;gap:8px}
+.s1{background:#b6d6a2}.s2{background:#8fc1e3}.s3{background:#e8c547}.s4{background:#f08a75}.s5{background:#c9b3e6}
+.trk{display:grid;grid-template-columns:96px minmax(0,1fr);gap:6px;align-items:center}
+.trk>b{font-size:12px;font-weight:600;background:var(--scr2);border-radius:6px;padding:6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.trk .lane{height:32px}
+.trk .lane span{font-size:11px;justify-content:center}
+.gap{background:transparent!important}
+.duck{height:22px;position:relative;border-bottom:1px dashed #44444a}
+.duck svg{position:absolute;inset:0;width:100%;height:100%;color:var(--lcd)}
+.bar{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px 12px;border-top:1px solid #333338;margin-top:6px}
+.bar span{background:var(--scr2);border-radius:8px;padding:5px 10px;font-size:12px}
+.bar span.r{background:var(--red);color:#fff}
+.dj{display:grid;grid-template-columns:minmax(0,1fr) 150px minmax(0,1fr);gap:10px;padding:0 12px}
+.deck{background:var(--scr2);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:7px}
+.deck .hd{display:flex;justify-content:space-between;gap:6px;font-size:12px}
+.deck .hd b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.deck .hd em{font-style:normal;color:var(--lcd);white-space:nowrap}
+.deck .wv{display:block;width:100%;height:44px;color:var(--lcd);background:#1f2a20;border-radius:6px}
+.row4{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.row4 span{background:#303035;border-radius:6px;text-align:center;padding:5px 0;font-size:11px;font-weight:600;color:var(--ssoft)}
+.row4 span.a{background:var(--red);color:#fff}
+.row4 span.g{background:#2f3a2f;color:var(--lcd)}
+.row4 span.x{text-decoration:line-through;opacity:.6}
+.mix{background:var(--scr2);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;text-align:center;font-size:11px;color:var(--ssoft)}
+.mix .knobs{grid-template-columns:repeat(2,1fr)}
+.mix .knobs i{width:24px;height:24px}
+.xf{height:10px;border-radius:5px;background:#303035;position:relative;margin:4px 6px}
+.xf::after{content:"";position:absolute;left:42%;top:-5px;width:18px;height:20px;border-radius:4px;background:var(--sink)}
+.xy{aspect-ratio:1.6;border-radius:12px;background:#1f2a20;position:relative;color:var(--lcd);font-size:12px;padding:8px}
+.xy::after{content:"";position:absolute;left:62%;top:38%;width:26px;height:26px;border-radius:50%;border:3px solid var(--red);box-shadow:0 0 0 8px rgba(229,67,45,.18)}
+.xy span{position:absolute;bottom:6px;right:8px}
+.cover{aspect-ratio:1;border-radius:12px;overflow:hidden;position:relative;background:#141c16}
+.cover svg{position:absolute;inset:0;width:100%;height:100%}
+.cover b{position:absolute;left:12px;bottom:10px;font:800 20px/1.05 Archivo,sans-serif;color:#fff}
+.cover small{position:absolute;left:12px;top:10px;font-size:11px;color:var(--lcd);font-weight:600}
+.trl{font-size:12px;color:var(--ssoft);display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px}
+.trl i{font-style:normal;font-variant-numeric:tabular-nums;color:var(--lcd)}
+.trl span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tapr{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tap{background:var(--scr2);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px}
+.tap small{font-size:12px;color:var(--ssoft)}
+.tap .rn{font-size:12px;font-weight:600;color:var(--sink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tap b{font:800 30px/1 Archivo,sans-serif;font-variant-numeric:tabular-nums;color:var(--lcd)}
+.tap span{font-size:11px;color:var(--ssoft)}
+.tap i{font-style:normal;margin-top:6px;border-radius:10px;background:#303035;text-align:center;padding:13px 0;font-weight:600;box-shadow:inset 0 -3px 0 rgba(0,0,0,.35)}
+.tap.on i{background:var(--red);color:#fff}
+.res{background:#1f2a20;border-radius:12px;padding:10px 12px;color:var(--lcd)}
+.res small{font-size:12px;display:block}
+.res b{font:800 38px/1.05 Archivo,sans-serif;display:block}
+.res span{font-size:12px;color:var(--sink)}
+.res em{font-style:normal;color:var(--lcd);font-weight:600}
+.fad{height:10px;border-radius:5px;background:#33443a;position:relative;margin:12px 4px 4px}
+.fad::before{content:"";position:absolute;left:50%;top:-4px;width:2px;height:18px;background:var(--ssoft)}
+.fad span{position:absolute;top:-6px;width:12px;height:22px;margin-left:-6px;border-radius:3px;background:var(--red)}
+.fl{display:flex;justify-content:space-between;font-size:11px;color:var(--ssoft)}
+.fl i{font-style:normal}
+.roll{display:grid;grid-template-columns:40px minmax(0,1fr);height:150px;border-radius:8px;overflow:hidden;background:#1f2a20}
+.roll .keys{display:grid;grid-template-rows:repeat(6,1fr);background:#26262a;border-right:1px solid #3c4a40}
+.roll .keys i{font-style:normal;font-size:10px;color:var(--ssoft);display:flex;align-items:center;padding-left:6px;border-bottom:1px solid #303035}
+.roll .grid{position:relative;background-image:linear-gradient(90deg,rgba(182,214,162,.16) 1px,transparent 1px),linear-gradient(rgba(182,214,162,.08) 1px,transparent 1px);background-size:12.5% 100%,100% 16.666%}
+.roll .grid span{position:absolute;height:14%;margin-top:1%;border-radius:3px;background:#f08a75;box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)}
+.drift{height:90px;position:relative;background:#1f2a20;border-radius:8px}
+.drift svg{position:absolute;inset:0;width:100%;height:100%}
+.band{padding-top:clamp(40px,5vw,72px)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:11px 10px;border-top:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--soft);font-weight:600}
+td.n{font:800 22px/1 Archivo,sans-serif;color:var(--red);width:2em}
+td.w{white-space:nowrap}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(18em,1fr));gap:20px 28px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.box h3{margin-top:0}
+.box p:last-child{margin-bottom:0}
+.box ul{margin:0;padding-left:1.1em}.box li{margin:0 0 6px}
+ol.q{margin:0;padding-left:1.3em}ol.q li{margin:0 0 12px;max-width:76ch}
+ol.q li span{color:var(--soft)}
+.rig{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0 18px}
+.dev{background:var(--scr);color:var(--sink);border-radius:12px;padding:12px 14px}
+.dev b{display:block;font:800 17px/1.15 Archivo,Inter,sans-serif}
+.dev span{font-size:13px;color:var(--ssoft)}
+.dev.buy{background:var(--card);color:var(--ink);border:1px dashed var(--soft)}
+.dev.buy span{color:var(--soft)}
+.note{color:var(--soft);font-size:14px;margin-top:10px}
+footer{padding:48px 0 56px;color:var(--soft);font-size:14px}
+@media(max-width:600px){table{font-size:14px}th,td{padding:8px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-top:1px solid var(--line)}.stack td{border:0;padding:3px 0}td.n{width:auto}td.w{white-space:normal}.stack td[data-l]::before{content:attr(data-l) ": ";color:var(--soft);font-size:13px}}
+</style></head><body>
+<header class="wrap">
+  <h1>Crate: six small tools in one app, for vinyl, sampling, DJing and radio</h1>
+  <p class="lead">Each tool does one job on one simple screen and can be used on its own. Underneath, they share one library, one audio engine and your Push 2, so what you make in one tool is ready in the others.</p>
+  <div class="decided" aria-label="Decided so far">
+    <span><b>Phone:</b> Pixel 10</span><span><b>App:</b> native Android</span><span><b>Built:</b> in the cloud on GitHub</span><span><b>Server:</b> none, works offline</span><span><b>Controller:</b> Push 2</span><span><b>Audio:</b> Scarlett 2i2 + WARM2</span><span><b>Records:</b> from Discogs</span>
+  </div>
+  <div class="kit" aria-label="The six tools and how they connect">
+    <div class="tools">
+      <a class="tool first" href="#records"><div class="h"><b>Records</b><em class="na">no audio</em></div><span>Your Discogs collection, tap BPM, pitch fader guide, key check, beatmatching trainer</span></a>
+      <a class="tool" href="#recorder"><div class="h"><b>Recorder</b><em>audio</em></div><span>Record sets, vinyl and other apps; automatic tracklists; video clips</span><svg class="wv" data-w="200,28,3,flat"></svg></a>
+      <a class="tool" href="#sampler"><div class="h"><b>Sampler</b><em>audio</em></div><span>Chop anything onto pads and play it</span><svg class="wv" data-w="200,28,7,hits"></svg></a>
+      <a class="tool" href="#editor"><div class="h"><b>Editor</b><em>audio</em></div><span>Rearrange a track on the beat for your own edits</span><svg class="wv" data-w="200,28,12,flat"></svg></a>
+      <a class="tool" href="#studio"><div class="h"><b>Studio</b><em>audio</em></div><span>Layer samples, compose with horns, pads and synths, record instruments, build radio shows</span><svg class="wv" data-w="200,28,15,flat"></svg></a>
+      <a class="tool" href="#live"><div class="h"><b>Live</b><em>audio</em></div><span>DJ decks, your phone as the mixer's effects unit, live radio</span><svg class="wv" data-w="200,28,19,flat"></svg></a>
+    </div>
+    <div class="base"><b>Shared by every tool</b><span>Crate library</span><span>Audio engine</span><span>Push 2</span><span>Record list</span><span>Publish to Mixcloud</span><span>Backup to Google Drive</span><span>Ableton Link</span></div>
+    <div class="links">
+      <div><strong>Records</strong><i>→</i><strong>Recorder</strong><br>Tap what's playing during a vinyl set, and the recording gets a timestamped tracklist</div>
+      <div><strong>Recorder</strong><i>→</i><strong>Sampler, Editor</strong><br>A recorded set or rip lands in the Crate, ready to chop or re-edit</div>
+      <div><strong>Sampler</strong><i>→</i><strong>Studio, Live</strong><br>Your kits play in Studio projects and on the DJ sample deck</div>
+      <div><strong>Any tool</strong><i>→</i><strong>Publish</strong><br>Mixes and shows go to Mixcloud with artwork and tracklist</div>
+    </div>
+  </div>
+  <nav class="scroll" aria-label="Sections"><a href="#setup">Your setup</a><a href="#records">Records</a><a href="#recorder">Recorder</a><a href="#sampler">Sampler</a><a href="#editor">Editor</a><a href="#studio">Studio</a><a href="#live">Live</a><a href="#shared">Shared parts</a><a href="#stages">Build order</a><a href="#options">Options to decide</a></nav>
+  <p class="key"><span><i></i>Planned</span><span><i class="o"></i>Later, or optional</span><span><i class="w"></i>Limit to know about</span></p>
+</header>
+<main class="wrap">
+
+<section class="band" id="setup" style="padding-top:clamp(24px,3vw,40px)">
+  <h2>Your setup: one hub, two boxes, your mixer</h2>
+  <p>Everything runs through a powered USB-C hub into the phone. The Scarlett 2i2 converts sound in and out; the WARM2 stays at the centre, as it does now.</p>
+  <div class="rig">
+    <div class="dev"><b>Pixel 10</b><span>Runs the app</span></div>
+    <div class="dev"><b>2 × AT-LP140XP</b><span>Turntables, pitch ±8, ±16 or ±24%</span></div>
+    <div class="dev"><b>Ecler WARM2</b><span>2 channels, record out, line inputs, mic, FX send and return. No USB.</span></div>
+    <div class="dev"><b>Scarlett 2i2</b><span>2 inputs, 2 outputs, mic preamp, Direct Monitor</span></div>
+    <div class="dev"><b>Push 2</b><span>Pads and encoders. Own power supply, makes no sound.</span></div>
+    <div class="dev buy"><b>To buy</b><span>Powered USB-C hub that charges the phone; 2 pairs of RCA↔6.35mm jack cables; wired USB-C headphones or adapter</span></div>
+  </div>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>For</th><th>Connect</th><th>Cable</th></tr></thead>
+    <tbody>
+      <tr><td data-l="For"><b>Recording sets and vinyl</b></td><td data-l="Connect">WARM2 record out → 2i2 inputs 1 and 2 (line setting, low gain)</td><td data-l="Cable">RCA → 6.35mm jack</td></tr>
+      <tr><td data-l="For"><b>Hearing the app</b></td><td data-l="Connect">2i2 outputs → a WARM2 line input, so the phone plays like a third source</td><td data-l="Cable">6.35mm jack → RCA</td></tr>
+      <tr><td data-l="For"><b>Phone as effects unit</b></td><td data-l="Connect">WARM2 FX send → 2i2 inputs; 2i2 outputs → WARM2 FX return</td><td data-l="Cable">The same two pairs</td></tr>
+      <tr><td data-l="For"><b>Voice</b></td><td data-l="Connect">Mic → WARM2 mic input for live radio, or → 2i2 input 1 for overdubs (Direct Monitor on)</td><td data-l="Cable">Mic cable</td></tr>
+      <tr><td data-l="For"><b>Phone</b></td><td data-l="Connect">2i2 + Push 2 + charger → powered hub → Pixel 10</td><td data-l="Cable">USB</td></tr>
+      <tr><td data-l="For"><b>Listening</b></td><td data-l="Connect">Headphones on the WARM2; master → speakers. Wired, never Bluetooth, for playing or overdubbing.</td><td data-l="Cable">As now</td></tr>
+    </tbody>
+  </table></div>
+  <div class="cols" style="margin-top:14px">
+    <ul class="f">
+      <li class="warn">The 2i2's two inputs are shared: recording the mixer, the FX loop and a mic can't run at the same time</li>
+      <li class="warn">The WARM2 has 2 channels. If both are on turntables, check whether a channel can switch to line for the phone.</li>
+    </ul>
+    <ul class="f">
+      <li class="warn">Feedback loop: the app keeps input monitoring off, so recording the mixer while the app plays into it is safe</li>
+      <li class="later">A 4-input interface (such as a Scarlett 4i4) later would remove most of these limits</li>
+    </ul>
+  </div>
+</section>
+
+<div class="toolhead" id="records"><h2>1 · Records</h2><span>For DJing your vinyl. No audio needed, so it can come first.</span></div>
+<section class="screen" style="padding-top:20px">
+  <div class="pair">
+    <div class="ph"><div class="scr">
+      <div class="sb"><span>22:48</span><span>72%</span></div>
+      <div class="top"><b>Pitch guide</b><small>AT-LP140XP × 2</small></div>
+      <div class="bdy">
+        <div class="tapr">
+          <div class="tap"><small>Deck 1 · playing</small><span class="rn">Boogie 12", A1</span><b>122.0</b><span>saved BPM · fader 0%</span><i>Tap</i></div>
+          <div class="tap on"><small>Deck 2 · cueing</small><span class="rn">Disco LP, B2</span><b>118.0</b><span>12 taps</span><i>Tap</i></div>
+        </div>
+        <div class="res"><small>Match deck 2 to deck 1</small><b>+3.4%</b><span>Set deck 2 to the <em>±8%</em> range</span>
+          <div class="fad"><span style="left:71%"></span></div><div class="fl"><i>−8</i><i>0</i><i>+8</i></div></div>
+        <div class="opt">Keys <span class="ok">works together ✓</span></div>
+        <div class="opt">Or meet halfway <span>D1 −1.7% · D2 +1.7%</span></div>
+        <div class="opt">Save 118.0 to Disco LP, B2 <span class="ok">Saved</span></div>
+      </div>
+      <div class="tabs"><span class="on">Records</span><span>Recorder</span><span>Sampler</span><span>Editor</span><span>Studio</span><span>Live</span></div>
+    </div></div>
+    <div>
+      <span class="tag">Records</span>
+      <h2>Know every record's tempo, and how far to move the pitch</h2>
+      <p>Your Discogs collection becomes your record list. Tap along to a record once, the BPM is saved against that track, and the pitch guide tells you how far to move each fader on your AT-LP140XPs to match.</p>
+      <div class="cols">
+        <ul class="f">
+          <li>Imports your collection from Discogs with a personal token (no server), including tracklists per side</li>
+          <li>Tap BPM on the phone or a Push 2 pad; averages your taps to within about half a BPM</li>
+          <li>Pitch guide: the % to move, the smallest range that covers it (±8, ±16, ±24) and roughly where to set the fader</li>
+          <li>"Meet halfway" option; corrects for a deck that's already pitched</li>
+          <li>33 and 45 rpm tricks, for example "play this 45 at 33, then +2%"</li>
+        </ul>
+        <ul class="f">
+          <li>Exact BPM and tempo map: once a record has been recorded (a rip, or in any set), the app measures its BPM to about 0.05 instead of ±0.5 from tapping, and shows whether it drifts, for example older records with live drums</li>
+          <li>Warnings and pitch plans: "deck 2 speeds up after the breakdown, so expect to ease it back around 3:10", or for blends you do often, "start at +2.1%, nudge to +2.4% after a minute"</li>
+          <li>Spots half and double time instead of suggesting huge changes</li>
+          <li>Key check in plain terms, "works together" or "clashes", including how much a pitch change moves the key (+3.4% ≈ +0.6 semitones)</li>
+          <li>Sort and filter your collection by BPM to plan a set</li>
+          <li>Beatmatching trainer: BPMs hidden, you match by ear, and it scores how close you got</li>
+          <li class="warn">Discogs has no BPM or key. BPMs come from your taps; keys come from recordings the app hears through the 2i2.</li>
+          <li class="later">Write BPMs back into your Discogs collection notes</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="toolhead" id="recorder"><h2>2 · Recorder</h2><span>Getting sound in, and keeping a record of your sets</span></div>
+<section class="screen" style="padding-top:20px">
+  <div class="pair">
+    <div class="ph"><div class="scr">
+      <div class="sb"><span>21:42</span><span>78%</span></div>
+      <div class="top"><b>Recorder</b><small>WAV · 24-bit · 48 kHz</small></div>
+      <div class="bdy">
+        <div class="chips"><span class="on">Vinyl set</span><span>Other apps</span><span>Mic</span></div>
+        <div class="time">42:18</div>
+        <div class="meter"><span>L</span><div style="--w:34%"></div></div>
+        <div class="meter"><span>R</span><div style="--w:38%"></div></div>
+        <div class="lcdb"><small><span>Last 30 seconds</span><span>Peak −6.2 dB</span></small><svg class="wv" data-w="260,60,21,flat" style="height:60px"></svg></div>
+        <div class="opt">Now playing <span class="ok">Boogie 12", A1 · tap to change</span></div>
+        <div class="opt">Level vs last track <span class="ok">−3 dB · gain up a little</span></div>
+        <div class="opt">Tracklist so far <span>7 tracks</span></div>
+        <div class="rec"><i></i></div>
+      </div>
+      <div class="tabs"><span>Records</span><span class="on">Recorder</span><span>Sampler</span><span>Editor</span><span>Studio</span><span>Live</span></div>
+    </div></div>
+    <div>
+      <span class="tag">Recorder</span>
+      <h2>Record your sets, with the tracklist written for you</h2>
+      <p>Record the WARM2 through the 2i2, other apps' audio, or the mic. During a vinyl set you pick each record from your list as it goes on, and the recording ends up with a timestamped tracklist, ready for Mixcloud.</p>
+      <div class="cols">
+        <ul class="f">
+          <li>Records from the 2i2 or any standard USB interface; recording continues with the screen off</li>
+          <li>Crash-safe: saves in small chunks, so a crash loses seconds, not the set</li>
+          <li>"Now playing" from your Records list, or a marker from a Push 2 button</li>
+          <li>Records other apps' audio (Android 10 and later; apps such as Spotify may block it)</li>
+          <li>Import audio and video files and screen recordings; the app takes the sound out</li>
+        </ul>
+        <ul class="f">
+          <li>Level guide while you play: a loudness meter with a target band, and a nudge such as "this record is 3 dB quieter than the last, bring the channel gain up"</li>
+          <li>Even out levels afterwards: using the tracklist, each track is measured and gently raised or lowered, with smooth changes across the blends, then the whole set is levelled for streaming. Your original recording is kept.</li>
+          <li>Records remembers how loud each record ran, so next time it tells you the gain to start at</li>
+          <li class="warn">Record with headroom (peaks around −6 dB at 24-bit). Quiet parts can be raised later, but clipping can't be undone.</li>
+          <li>Splits a vinyl side into tracks at the silent gaps</li>
+          <li>Finished recordings go into the Crate, and to Publish</li>
+          <li>Video: the phone films while the 2i2 captures the sound, then you export short clips with proper audio for Instagram or TikTok</li>
+          <li class="later">Click and crackle reduction for vinyl rips</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="screen">
+  <div class="pair land">
+    <div>
+      <span class="tag new">New · Recorder, set review</span>
+      <h2>After the set: which record was which, and where each blend drifted</h2>
+      <p>The review screen lines up the set as a row of records with the blends between them, then shows each blend's drift: green where the beats sat together, amber then red as they slipped apart, with how far out they were and the fader change that would have held it. It's for learning your corrections, not for judging the set.</p>
+    </div>
+    <div class="wide"><div class="ph land"><div class="scr">
+      <div class="sb"><span>00:14</span><span>Saturday set, vinyl · 1:02:14 · 14 records · review</span><span>69%</span></div>
+      <div class="tl">
+        <div class="lbl"><span>Records in the set (✓ tapped live · ? suggested, tap to confirm)</span><span>Blend 3 selected</span></div>
+        <div class="lane" style="height:40px"><span class="s1" style="flex:9">✓ Boogie 12" A1</span><span class="s3" style="flex:2"></span><span class="s2" style="flex:10">✓ Disco LP B2</span><span class="s3" style="flex:2"></span><span class="s1" style="flex:8">? 118 BPM: Soul 45 A</span><span class="s3" style="flex:3;outline:2px solid #fff"></span><span class="s2" style="flex:9">✓ Funk 12" B1</span><span class="s3" style="flex:2"></span><span class="s1" style="flex:7">✓ Edit 12"</span></div>
+        <div class="lbl" style="margin-top:4px"><span>Blend 3: Soul 45 A → Funk 12" B1 · 1:12 long</span><span>beats apart, ms</span></div>
+        <div class="drift"><svg id="drift" aria-hidden="true"></svg></div>
+        <div class="lbl"><span>0:00</span><span>Drifted after 0:41 · deck 2 slightly fast · about −0.3% would have held it</span><span>1:12</span></div>
+      </div>
+      <div class="bar"><span>Play blend</span><span>Previous blend</span><span>Next blend</span><span>Fix tracklist</span><span class="r">Save fader note to Records</span></div>
+    </div></div></div>
+    <div class="cols">
+      <ul class="f">
+        <li><b>Which record is which, 1:</b> you tap "now playing" when you drop each record. One tap, always right, and the main method.</li>
+        <li><b>2 (safety net):</b> the app finds where the set changes (tempo, beat, key, sound) and suggests records from your collection by BPM and key, which you confirm in a minute after the set</li>
+        <li class="later"><b>3:</b> recognising records it has analysed before, like Shazam for your own collection, on the phone. Needs testing, since most methods struggle when records are pitched up or down.</li>
+        <li class="later"><b>4:</b> an online recognition service for records never ripped. Costs per use, needs internet, and misses rare pressings, so only if 1 to 3 leave gaps.</li>
+      </ul>
+      <ul class="f">
+        <li>Drift timeline for every blend, with the offset in milliseconds and when it started slipping</li>
+        <li>Works out which deck drifted by comparing against each record's saved tempo map</li>
+        <li>Suggests the fader correction, and can save it as a note on that pairing in Records for next time</li>
+        <li class="warn">From one combined recording, the app can always see that the beats slipped, but needs both records' tempo maps to be sure which deck did it</li>
+      </ul>
+      <ul class="f">
+        <li class="later">Live drift meter while mixing ("deck 2 ahead by 20 ms"). Needs each turntable heard separately: split before the WARM2 and a 4-input interface.</li>
+        <li>Every one of these is a first version to try in real sets and then change. Expect to adjust how it works once you've used it.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<div class="toolhead" id="sampler"><h2>3 · Sampler</h2><span>Crate Chopper, made native</span></div>
+<section class="screen" style="padding-top:20px">
+  <div class="pair">
+    <div class="ph"><div class="scr">
+      <div class="sb"><span>21:47</span><span>77%</span></div>
+      <div class="top"><b>Sampler</b><small>Soul 45 drum break · 96 BPM</small></div>
+      <div class="bdy">
+        <div class="lcdb"><small><span>11 slices · bank A</span><span>Zoom 2×</span></small><svg class="wv" data-w="260,90,7,hits" data-m="0,.09,.18,.27,.36,.45,.55,.64,.73,.82,.91"></svg></div>
+        <div class="chips"><span class="on">Auto</span><span>Equal</span><span>On beat</span><span>By hand</span></div>
+        <div class="pads"><span>1</span><span class="hot">2</span><span>3</span><span>4</span><span class="sel">5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span><span>11</span><span>12</span><span>13</span><span>14</span><span>15</span><span>16</span></div>
+        <div class="knobs"><span><i></i>Pitch +2</span><span><i></i>Filter</span><span><i></i>Attack</span><span><i></i>Release</span></div>
+      </div>
+      <div class="tabs"><span>Records</span><span>Recorder</span><span class="on">Sampler</span><span>Editor</span><span>Studio</span><span>Live</span></div>
+    </div></div>
+    <div>
+      <span class="tag">Sampler</span>
+      <h2>Slice and play on pads</h2>
+      <p>Pick anything from the Crate, slice it, and play it on 16 pads on screen or all 64 on Push 2.</p>
+      <div class="cols">
+        <ul class="f">
+          <li>Slice automatically on hits, into equal parts, on the beat grid, or by hand</li>
+          <li>Chops snap to quiet points so slices don't click</li>
+          <li>For each pad: pitch, volume, pan, reverse, attack and release, filter</li>
+          <li>One-shot, hold-to-play and loop modes; choke groups</li>
+        </ul>
+        <ul class="f">
+          <li>Note repeat, and a 16-step pattern sequencer with swing</li>
+          <li>Resample your pad playing as a new sample</li>
+          <li>Kits export as WAVs, and play in Studio and on the DJ sample deck</li>
+          <li>Sample pack import: drop in a zip of WAVs (free packs from SampleRadar, 99Sounds or Bandcamp, or paid ones from Splice or Loopmasters) and it's sorted into kits and categories, with drum kits mapped straight onto the pads like a drum rack</li>
+          <li>Push 2 note mode: the 64 pads as a keyboard-style grid with scale lock, so every pad is in key, and chord mode for whole chords on single pads. The scale can follow the key of the record you're building around.</li>
+          <li class="warn">Check each pack's licence: "royalty-free" usually lets you release music with the sounds, but not resell the samples</li>
+          <li class="later">Velocity layers and round-robin variations</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="toolhead" id="editor"><h2>4 · Editor</h2><span>Your own edits of tracks</span></div>
+<section class="screen" style="padding-top:20px">
+  <div class="pair land">
+    <div class="wide"><div class="ph land"><div class="scr">
+      <div class="sb"><span>21:52</span><span>Disco edit v3 · 122.0 BPM · snap 1 bar</span><span>76%</span></div>
+      <div class="tl">
+        <div class="lbl"><span>Original track, sections found</span><span>6:12</span></div>
+        <div class="lane"><span class="s1" style="flex:16">Intro 16<svg class="wv" data-w="200,18,31,flat"></svg></span><span class="s2" style="flex:32">Verse 32<svg class="wv" data-w="300,18,32,flat"></svg></span><span class="s3" style="flex:16">Break 16<svg class="wv" data-w="200,18,33,flat"></svg></span><span class="s4" style="flex:32">Drop 32<svg class="wv" data-w="300,18,34,flat"></svg></span><span class="s5" style="flex:16">Outro 16<svg class="wv" data-w="200,18,35,flat"></svg></span></div>
+        <div class="lbl" style="margin-top:6px"><span>Your edit, drag blocks to rearrange</span><span>6:48</span></div>
+        <div class="lane"><span class="s1" style="flex:16">Intro</span><span class="s1" style="flex:16">Intro ×2</span><span class="s3" style="flex:16">Break</span><span class="s4" style="flex:32">Drop</span><span class="s3" style="flex:8">½ Break</span><span class="s4" style="flex:32">Drop</span><span class="s5" style="flex:16">Outro</span></div>
+        <div class="ruler"><span>1</span><span>9</span><span>17</span><span>25</span><span>33</span><span>41</span><span>49</span><span>57</span><span>65</span><span>73</span><span>81</span><span>89</span><span>97</span><span>105</span><span>113</span><span>121</span></div>
+      </div>
+      <div class="bar"><span>Split on beat</span><span>Loop ×2</span><span>Crossfade 1 beat</span><span>Fade out</span><span>Undo</span><span class="r">Export WAV</span></div>
+    </div></div></div>
+    <div class="cols">
+      <ul class="f">
+        <li>Automatic BPM and beat grid, with warp markers where the tempo drifts (vinyl rips, live drums)</li>
+        <li>Sections found automatically, which you can rename and adjust</li>
+      </ul>
+      <ul class="f">
+        <li>Drag, copy, repeat and delete sections, snapped to beats or bars</li>
+        <li>Crossfades at every join, cuts and fades anywhere, unlimited undo</li>
+      </ul>
+      <ul class="f">
+        <li>Change the whole edit's tempo (with keylock) or key</li>
+        <li class="later">Drop a stem out in one section, for example vocals off in the break</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<div class="toolhead" id="studio"><h2>5 · Studio</h2><span>Layering, composing, multitrack recording and radio shows</span></div>
+<section class="screen" style="padding-top:20px">
+  <div class="pair land">
+    <div>
+      <span class="tag">Studio · track mode</span>
+      <h2>Layer samples from different records</h2>
+      <p>Drums from one record, a vocal from another, a bassline from a stem. Studio matches tempo and key automatically: drums are re-placed hit by hit, vocals and melodies stretched with keylock, or any clip switched to "turntable" for that sped-up or slowed-down sound.</p>
+    </div>
+    <div class="wide"><div class="ph land"><div class="scr">
+      <div class="sb"><span>21:58</span><span>Late night flip · 96 BPM · C min</span><span>75%</span></div>
+      <div class="tl">
+        <div class="trk"><b>Drums · pads</b><div class="lane"><span class="s1" style="flex:8">Break 92→96 · re-placed</span><span class="s1" style="flex:8">Pattern A</span><span class="s1" style="flex:8">Pattern B</span><span class="s1" style="flex:8">Pattern A</span></div></div>
+        <div class="trk"><b>Bass · stem</b><div class="lane"><span class="gap" style="flex:8"></span><span class="s2" style="flex:24">Bass stem 104→96 · stretched −7.7%</span></div></div>
+        <div class="trk"><b>Vocal</b><div class="lane"><span class="gap" style="flex:12"></span><span class="s4" style="flex:12">Acapella 100→96 · +3 st</span><span class="gap" style="flex:8"></span></div></div>
+        <div class="trk"><b>Keys · sample</b><div class="lane"><span class="s3" style="flex:4">Stab</span><span class="gap" style="flex:4"></span><span class="s3" style="flex:4">Stab</span><span class="gap" style="flex:4"></span><span class="s3" style="flex:4">Stab</span><span class="gap" style="flex:4"></span><span class="s3" style="flex:4">Stab</span><span class="gap" style="flex:4"></span></div></div>
+      </div>
+      <div class="bar"><span>▶ 0:42</span><span>Mixer</span><span>Reverb</span><span>Delay</span><span>Limiter</span><span>Undo</span><span class="r">Bounce mix</span></div>
+    </div></div></div>
+    <div class="cols">
+      <ul class="f">
+        <li>Up to 8 tracks of clips, pad patterns and recordings</li>
+        <li>Shows each clip's change, and warns when a stretch is big enough to hurt quality</li>
+        <li>Suggests half or double time instead of extreme stretches</li>
+      </ul>
+      <ul class="f">
+        <li>For each track: volume, pan, mute, solo, EQ, filter; shared reverb and delay; master limiter</li>
+        <li>8 Push 2 encoders as 8 track volumes</li>
+        <li>Export the mix, or each track as a stem</li>
+      </ul>
+      <ul class="f">
+        <li>Ableton Link keeps tempo in sync with the iPad or other apps</li>
+        <li class="later">Automation (filter sweeps, volume rides)</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="screen">
+  <div class="pair land">
+    <div>
+      <span class="tag new">New · Studio, recording mode</span>
+      <h2>Record instruments, one layer at a time</h2>
+      <p>Studio as a multitrack recorder. The 2i2 records up to 2 inputs at once, for example guitar and vocal, or stereo keys. Then you overdub as many layers as you like over the top, hearing yourself with no delay through the 2i2's Direct Monitor.</p>
+    </div>
+    <div class="wide"><div class="ph land"><div class="scr">
+      <div class="sb"><span>20:15</span><span>New song · 92 BPM · click on · count-in 1 bar · punch bars 9–12</span><span>81%</span></div>
+      <div class="tl">
+        <div class="trk"><b>Click</b><div class="lane" style="height:22px"><span class="s5" style="flex:1;font-size:10px">metronome · headphones only</span></div></div>
+        <div class="trk"><b>Bass · in 1</b><div class="lane"><span class="s2" style="flex:32">Bass take 2<svg class="wv" data-w="400,18,51,flat"></svg></span></div></div>
+        <div class="trk"><b>Guitar · in 1</b><div class="lane"><span class="s3" style="flex:8">Take 3</span><span class="s3" style="flex:8;outline:2px solid #fff">Take 5 (best)</span><span class="s3" style="flex:16">Take 3</span></div></div>
+        <div class="trk"><b>Vocal · in 2</b><div class="lane"><span class="gap" style="flex:8"></span><span class="s4" style="flex:4;outline:2px solid #e5432d">● recording</span><span class="gap" style="flex:20"></span></div></div>
+        <div class="trk"><b>Keys · in 1+2</b><div class="lane"><span class="gap" style="flex:32;border:1px dashed #44444a">armed for next pass</span></div></div>
+        <div class="lbl"><span>In 1 <span style="color:var(--lcd)">−14 dB</span> · In 2 <span style="color:var(--lcd)">−9 dB</span> · tuner: E 0 cents</span><span>Takes for guitar bars 1–8: 5</span></div>
+      </div>
+      <div class="bar"><span>● Record</span><span>Punch in/out</span><span>Loop takes</span><span>Pick best take</span><span>Tuner</span><span>Undo</span><span class="r">Bounce mix</span></div>
+    </div></div></div>
+    <div class="cols">
+      <ul class="f">
+        <li>Click track and count-in, sharing the project tempo</li>
+        <li>Choose each track's input (2i2 input 1, 2 or both) with level meters and a clip warning</li>
+        <li>Punch in and out to re-record just the part you fluffed</li>
+        <li>Loop a section and record several takes, then pick the best or combine the best parts</li>
+      </ul>
+      <ul class="f">
+        <li>Recording-delay calibration so overdubs land exactly in time</li>
+        <li>Up to 16 tracks; trim, move, fade and split clips, with undo</li>
+        <li>Built-in tuner for guitar and bass</li>
+        <li>Push 2: record, punch and take buttons; track levels on the encoders</li>
+      </ul>
+      <ul class="f">
+        <li class="warn">2 inputs at once. Recording a drum kit with several mics, or a band together, needs a bigger interface (Android support varies, so the test app would check it).</li>
+        <li class="warn">Wired headphones, the phone charging through the hub, and watch storage: multitrack WAVs fill space quickly</li>
+        <li class="later">Guitar amp and effect simulations, so a guitar can go straight into the 2i2</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="screen">
+  <div class="pair land">
+    <div>
+      <span class="tag new">New · Studio, compose mode</span>
+      <h2>Write parts with horns, pads, synths and drum kits</h2>
+      <p>Instrument tracks sit alongside audio tracks. Play a part on Push 2 in note mode (always in key), then tidy it in a simple piano roll. Sounds come from sample packs, multisampled instruments (pianos, horns, strings, choirs) or the app's own synth.</p>
+    </div>
+    <div class="wide"><div class="ph land"><div class="scr">
+      <div class="sb"><span>21:30</span><span>Late night flip · 96 BPM · C minor · scale lock on</span><span>80%</span></div>
+      <div class="tl">
+        <div class="trk"><b>Drums · pack kit</b><div class="lane" style="height:26px"><span class="s1" style="flex:8;justify-content:center">Kit: Dusty Breaks</span><span class="s1" style="flex:8;justify-content:center">pattern</span><span class="s1" style="flex:8;justify-content:center">pattern</span><span class="s1" style="flex:8;justify-content:center">fill</span></div></div>
+        <div class="trk"><b>Pad · synth</b><div class="lane" style="height:26px"><span class="s5" style="flex:32;justify-content:center">Warm pad · chords</span></div></div>
+        <div class="trk"><b>Horns · SFZ</b><div class="lane" style="height:26px;outline:2px solid #fff;border-radius:6px"><span class="s4" style="flex:32;justify-content:center">Brass section · editing below</span></div></div>
+        <div class="roll" aria-hidden="true">
+          <div class="keys"><i>G4</i><i>E♭4</i><i>C4</i><i>G3</i><i>E♭3</i><i>C3</i></div>
+          <div class="grid"><span style="left:0%;top:66%;width:11%"></span><span style="left:0%;top:50%;width:11%"></span><span style="left:12.5%;top:33%;width:6%"></span><span style="left:25%;top:50%;width:11%"></span><span style="left:25%;top:16%;width:11%"></span><span style="left:43.75%;top:33%;width:5%"></span><span style="left:50%;top:66%;width:11%"></span><span style="left:50%;top:50%;width:11%"></span><span style="left:62.5%;top:0%;width:12%"></span><span style="left:75%;top:33%;width:20%"></span><span style="left:75%;top:50%;width:20%"></span></div>
+        </div>
+      </div>
+      <div class="bar"><span>Note mode · C minor</span><span>Chord mode</span><span>Quantise 1/16</span><span>Velocity</span><span>Instrument: Brass section</span><span class="r">● Record part</span></div>
+    </div></div></div>
+    <div class="cols">
+      <ul class="f">
+        <li>Instrument tracks with note clips: record from Push 2, then move notes, quantise and change velocity in a piano roll or step editor</li>
+        <li>Scale lock and chord mode from Push 2's note mode, so parts stay in key without knowing theory</li>
+      </ul>
+      <ul class="f">
+        <li>Instrument player for SFZ and SoundFont instruments: realistic pianos, Rhodes-style keys, horns, strings, choirs, many of them free</li>
+        <li>Built-in synth (warm pad, sub bass, 808, pluck, brass stab presets) and a small drum synth for kicks and claps</li>
+      </ul>
+      <ul class="f">
+        <li>Instrument parts can be bounced to audio, then chopped or edited like anything else</li>
+        <li class="warn">Other Android synth apps (such as Zenbeats or Caustic) can't run inside the app, as Android has no shared plug-in system. Their audio can come in through the Recorder or as files, and so can sounds made on the iPad.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="screen">
+  <div class="pair land">
+    <div>
+      <span class="tag">Studio · show mode</span>
+      <h2>Build a radio show, then overdub your voice</h2>
+      <p>Line up tracks that crossfade on the beat, record voice links over them, drop in jingles. The music dips by itself whenever you speak.</p>
+    </div>
+    <div class="wide"><div class="ph land"><div class="scr">
+      <div class="sb"><span>22:10</span><span>Late Night Radio #5 · 58:30 · levelled for streaming</span><span>74%</span></div>
+      <div class="tl">
+        <div class="trk"><b>Music</b><div class="lane"><span class="s2" style="flex:10">1 Intro bed</span><span class="s1" style="flex:16">2 Track</span><span class="s1" style="flex:14">3 Track</span><span class="s3" style="flex:16">4 Disco edit v3</span><span class="s1" style="flex:12">5 Track</span></div></div>
+        <div class="trk"><b>Ducking</b><div class="duck"><svg viewBox="0 0 400 22" preserveAspectRatio="none" aria-hidden="true"><path d="M0 3H40L48 16H88L96 3H190L198 16H232L240 3H400" stroke="currentColor" stroke-width="2" fill="none"/></svg></div></div>
+        <div class="trk"><b>Voice</b><div class="lane"><span class="s4" style="flex:10">Hello + intro</span><span class="gap" style="flex:13"></span><span class="s4" style="flex:8">Link 1</span><span class="gap" style="flex:37"></span></div></div>
+        <div class="trk"><b>Jingles</b><div class="lane"><span class="s5" style="flex:3">ID</span><span class="gap" style="flex:22"></span><span class="s5" style="flex:3">ID</span><span class="gap" style="flex:40"></span></div></div>
+      </div>
+      <div class="bar"><span>● Record link</span><span>Retake</span><span>Markers → tracklist</span><span>Artwork</span><span>Check rules</span><span class="r">Publish</span></div>
+    </div></div></div>
+    <div class="cols">
+      <ul class="f">
+        <li>Music lane with beat-matched crossfades, each adjustable</li>
+        <li>Voice lane: record links over the music in wired headphones, with retakes; the phone's recording delay is measured once so overdubs line up</li>
+      </ul>
+      <ul class="f">
+        <li>Automatic ducking under your voice (works here because your voice is on its own track)</li>
+        <li>Jingle lane, also playable from Push 2 pads</li>
+      </ul>
+      <ul class="f">
+        <li>Loudness levelled for streaming; tracklist built from the order and markers</li>
+        <li>Hands over to Publish for artwork and Mixcloud</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<div class="toolhead" id="live"><h2>6 · Live</h2><span>Performing: digital DJing, effects for your mixer, live radio</span></div>
+<section class="screen" style="padding-top:20px">
+  <div class="pair land">
+    <div>
+      <span class="tag">Live · DJ</span>
+      <h2>Two decks into your rotary mixer</h2>
+      <p>Deck A comes out of 2i2 output 1 and deck B out of output 2, each into its own WARM2 channel, so you cue and blend on your own mixer. Each deck is mono, but it feels like real DJing. Or mix inside the app and send one stereo mix out.</p>
+    </div>
+    <div class="wide"><div class="ph land"><div class="scr">
+      <div class="sb"><span>23:05</span><span>Deck A → 2i2 out 1 · Deck B → out 2 · Recording set</span><span>71%</span></div>
+      <div class="dj">
+        <div class="deck"><div class="hd"><b>A · Disco edit v3</b><em>122.0 · A min</em></div><svg class="wv" data-w="300,44,41,flat"></svg><div class="row4"><span class="a">Cue 1</span><span>Cue 2</span><span>Cue 3</span><span>Loop 4</span></div><div class="row4"><span class="g">Vox</span><span class="g">Drums</span><span class="g">Bass</span><span class="g">Other</span></div><div class="row4"><span>Cue</span><span class="a">▶</span><span class="g">Sync</span><span>+0.0%</span></div></div>
+        <div class="mix"><div class="knobs"><span><i></i>Hi</span><span><i></i>Hi</span><span><i></i>Mid</span><span><i></i>Mid</span><span><i></i>Low</span><span><i></i>Low</span></div><span>Filter A · Filter B</span><div class="xf"></div><span>In-app crossfader (off when using the WARM2)</span></div>
+        <div class="deck"><div class="hd"><b>B · Boogie 12" (stems)</b><em>118→122 · keylock</em></div><svg class="wv" data-w="300,44,43,flat"></svg><div class="row4"><span>Cue 1</span><span class="a">Cue 2</span><span>Cue 3</span><span>Loop 8</span></div><div class="row4"><span class="g">Vox</span><span class="g x">Drums</span><span class="g x">Bass</span><span class="g">Other</span></div><div class="row4"><span>Cue</span><span>▶</span><span class="g">Sync</span><span>+3.4%</span></div></div>
+      </div>
+      <div class="bar"><span>Sample pads: kit A</span><span>Horn</span><span>Vox stab</span><span>Riser</span><span>Siren</span><span class="r">● Rec set → Crate</span></div>
+    </div></div></div>
+    <div class="cols">
+      <ul class="f">
+        <li>Two decks: waveform, play, cue, 4 hot cues, beat loops, tempo, sync, keylock</li>
+        <li>Load stems split elsewhere as one track, then mute vocals, drums, bass or the rest live</li>
+      </ul>
+      <ul class="f">
+        <li>Sample deck with your Sampler kits; record the set into the Crate</li>
+        <li>Push 2: left half of the pads for deck A, right half for deck B; touch strip for pitch bend</li>
+      </ul>
+      <ul class="f">
+        <li>Your own files and recordings only (streaming services don't license DJ apps)</li>
+        <li class="later">Live stem splitting; 4 decks; full stereo cueing (needs a 4-output interface)</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="screen">
+  <div class="pair">
+    <div class="ph"><div class="scr">
+      <div class="sb"><span>23:20</span><span>70%</span></div>
+      <div class="top"><b>Live · FX</b><small>WARM2 FX send → 2i2 → return</small></div>
+      <div class="bdy">
+        <div class="opt">Round trip measured <span class="ok">14 ms</span></div>
+        <div class="xy">Delay time ↔ · Feedback ↕<span>Push 2 touch strip</span></div>
+        <div class="knobs"><span><i></i>Delay 3/16</span><span><i></i>Reverb</span><span><i></i>Filter</span><span><i></i>Crush</span></div>
+        <div class="chips"><span class="on">Echo out</span><span>Dub delay</span><span>Wash</span><span>Tape stop</span><span>Build</span></div>
+        <div class="opt">Output effect only (no dry) <span class="sw"></span></div>
+        <div class="opt">Live radio: show clock <span>18:42 / 60:00</span></div>
+        <div class="opt">Jingles on Push 2 pads <span class="ok">8 loaded</span></div>
+      </div>
+      <div class="tabs"><span>Records</span><span>Recorder</span><span>Sampler</span><span>Editor</span><span>Studio</span><span class="on">Live</span></div>
+    </div></div>
+    <div>
+      <span class="tag">Live · FX and live radio</span>
+      <h2>Your phone as the WARM2's effects unit, and a live radio desk</h2>
+      <p>Plug the WARM2's FX send and return into the 2i2 and the app becomes an outboard effects unit, played by hand from Push 2. For live radio, the same screen gives you a show clock and jingles.</p>
+      <ul class="f">
+        <li>Echo, dub delay, reverb, filter, bitcrush, tape stop and build presets made for DJ use</li>
+        <li>Measures the round-trip delay (about 10 to 20 ms on a Pixel); "effect only" output avoids a thin, doubled sound</li>
+        <li>Live radio: show clock, jingles and stingers on Push 2 pads, markers that become the tracklist</li>
+        <li class="warn">Automatic talkover needs your mic on its own input. With the mic on the WARM2, the app can't tell your voice from the music, so you ride the faders by hand (as radio DJs traditionally do), or use a 4-input interface later.</li>
+        <li class="warn">FX mode and recording through the 2i2 can't run at once, as both need its two inputs</li>
+        <li class="later">Check page 14 of the WARM2 manual: whether the FX return is added to or replaces the channel decides the best default</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<div class="toolhead" id="shared"><h2>Shared parts</h2><span>What every tool uses</span></div>
+<section class="screen" style="padding-top:20px">
+  <div class="pair">
+    <div class="ph"><div class="scr">
+      <div class="sb"><span>21:44</span><span>78%</span></div>
+      <div class="top"><b>Crate</b><small>214 items · opens from any tool</small></div>
+      <div class="bdy">
+        <div class="srch">Search name, tag, BPM or key</div>
+        <div class="chips"><span class="on">All</span><span>Sets</span><span>Samples</span><span>Kits</span><span>Edits</span><span>Shows</span><span>Stems</span></div>
+        <div class="it"><b>Saturday set, vinyl</b><em>1:02:14</em><span class="t">Recording · 14-track tracklist</span><em>today</em><svg class="wv" data-w="260,20,4,flat"></svg></div>
+        <div class="it"><b>Soul 45 drum break</b><em>0:07.8</em><span class="t">Sample · <span class="c">96 BPM</span> · drums</span><em>Kit A</em><svg class="wv" data-w="260,20,7,hits"></svg></div>
+        <div class="it"><b>Disco edit v3</b><em>6:48</em><span class="t">Edit · <span class="c">122 BPM · A min</span></span><em>2 days</em><svg class="wv" data-w="260,20,12,flat"></svg></div>
+        <div class="it"><b>Late Night Radio #4</b><em>58:30</em><span class="t">Show · on Mixcloud</span><em>1 wk</em><svg class="wv" data-w="260,20,15,flat"></svg></div>
+        <div class="it"><b>Acapella, stem</b><em>3:52</em><span class="t">Stem · <span class="c">100 BPM · C min</span></span><em>3 wk</em><svg class="wv" data-w="260,20,19,flat"></svg></div>
+      </div>
+      <div class="tabs"><span>Records</span><span>Recorder</span><span class="on">Sampler</span><span>Editor</span><span>Studio</span><span>Live</span></div>
+    </div></div>
+    <div>
+      <span class="tag">Crate library</span>
+      <h2>One library under every tool</h2>
+      <p>Every recording, sample, kit, edit, stem and show, with BPM and key worked out automatically. Every tool opens and saves here, so nothing needs importing twice. Originals are never changed.</p>
+      <ul class="f">
+        <li>Search, tags (drums, vocal, keys, bass), favourites, sorting by BPM or key</li>
+        <li>Key shown in plain terms, "works with" or "clashes with", so no theory needed</li>
+        <li>Keeps track of where each sample came from, down to the record from your Discogs list</li>
+        <li>Backup to your own Google Drive, from the first version, so losing the phone doesn't mean losing your work</li>
+        <li class="later">Stem splitting on the phone (slow, but possible on a Pixel 10); until then, import stems from Moises</li>
+        <li class="later">Sharing kits and edits with friends through Drive links</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="screen">
+  <div class="pair">
+    <div class="ph"><div class="scr">
+      <div class="sb"><span>22:31</span><span>73%</span></div>
+      <div class="top"><b>Publish</b><small>Mixcloud · connected</small></div>
+      <div class="bdy">
+        <div class="cover"><svg id="art" viewBox="0 0 200 200" aria-hidden="true"></svg><small>Made from this mix's waveform</small><b>Late Night<br>Radio #5</b></div>
+        <div class="chips"><span class="on">From the mix</span><span>Photo</span><span>Import</span></div>
+        <div class="trl"><i>0:00</i><span>Intro bed</span><i>3:12</i><span>Artist · track (from Records)</span><i>9:40</i><span>Artist · track</span></div>
+        <div class="opt">Max 3 per album, 2 in a row <span class="ok">✓</span></div>
+        <div class="opt">No song titles in name <span class="ok">✓</span></div>
+        <div class="opt">Unlisted until I check it <span class="sw"></span></div>
+      </div>
+      <div class="bar" style="border:0;margin:0"><span class="r" style="flex:1;text-align:center;padding:9px">Upload to Mixcloud</span></div>
+    </div></div>
+    <div>
+      <span class="tag">Publish</span>
+      <h2>Artwork, tracklist and Mixcloud in one step</h2>
+      <p>Recorder, Studio and Live all hand finished mixes here. Mixcloud's upload service works straight from the phone with a personal access token, so no server is needed.</p>
+      <ul class="f">
+        <li>Cover art from a photo with show name, episode and date; or made from the mix's own waveform; or imported from any app</li>
+        <li>Title, description, up to 5 tags, and the tracklist with start times from Records or your markers</li>
+        <li>Checks Mixcloud's rules first: no more than 3 songs per album and 2 in a row; no song titles in the name or description</li>
+        <li>Upload as unlisted to check first; uploads continue in the background on Wi-Fi</li>
+        <li>Without Mixcloud: export the MP3, cover and a ready-to-paste tracklist</li>
+        <li class="later">Scheduled publishing (Mixcloud Pro); AI artwork inside the app (a paid outside service)</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="safety">
+  <span class="tag new">New · from the first build</span>
+  <h2>Bug reports and keeping your work safe</h2>
+  <div class="two">
+    <div class="box">
+      <h3>Send a bug report</h3>
+      <ul>
+        <li>A <b>bug button</b> on every screen, plus a quick shake of the phone. Type a line about what went wrong, or just tap send.</li>
+        <li>It bundles one zip: the <b>last 30 seconds of audio</b> (always kept in memory), a screenshot, the app's log, the app version, and the gear state: which USB devices are connected, sample rate, buffer size and measured delay</li>
+        <li>Saved to a <b>Bug reports</b> folder on Drive, or shared to any app. You drop it into the session and I read it.</li>
+        <li>If the app crashes, the details are saved automatically and offered as a report when it next opens</li>
+        <li>Nothing is sent anywhere unless you send it</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>How work is saved</h3>
+      <ul>
+        <li><b>Your files live in a folder you choose</b> (for example Music/Crate), not hidden inside the app, so uninstalling or reinstalling never deletes them and you can see them on a computer</li>
+        <li><b>Originals are never changed.</b> Edits, chops and mixes are instructions applied to the audio, so you can always go back.</li>
+        <li><b>Each project is a folder:</b> its audio files plus one small, readable project file with a version number. Newer versions of the app upgrade old projects (keeping a copy first), so a set from month 1 still opens in month 6.</li>
+        <li><b>Autosave every few seconds,</b> written safely so a crash mid-save can't damage the project, with the last 20 versions kept so you can step back</li>
+        <li><b>Crash-safe recording:</b> audio is written to storage as it comes in and repaired on next open, so a crash or flat battery loses a second at most</li>
+        <li><b>Backup to your Google Drive</b> on Wi-Fi, automatically, plus "export project as zip" for anything you want to keep elsewhere</li>
+        <li>The library's search index can always be rebuilt from the files, so it can't lose anything on its own</li>
+        <li>Exports: WAV for full quality, FLAC to save space, MP3 for Mixcloud</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <h2>Push 2 across the tools</h2>
+  <p>Push 2 connects through the hub with its own power supply. It controls the app; sound always comes from the phone, 2i2 or mixer.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Tool</th><th>64 pads</th><th>8 encoders</th><th>Buttons and touch strip</th></tr></thead>
+    <tbody>
+      <tr><td data-l="Tool"><b>Records</b></td><td data-l="Pads">One big tap pad per deck</td><td data-l="Encoders">Each deck's current fader setting</td><td data-l="Buttons">Reset taps, save BPM</td></tr>
+      <tr><td data-l="Tool"><b>Recorder</b></td><td data-l="Pads">Pick "now playing" from recent records</td><td data-l="Encoders">Input level</td><td data-l="Buttons">Record, marker</td></tr>
+      <tr><td data-l="Tool"><b>Sampler</b></td><td data-l="Pads">Slices in their colours, velocity-sensitive; or note mode: a keyboard grid with scale lock and chords</td><td data-l="Encoders">Pitch, filter, attack, release, volume, pan</td><td data-l="Buttons">Note repeat, sequencer, resample</td></tr>
+      <tr><td data-l="Tool"><b>Editor</b></td><td data-l="Pads">Jump to sections</td><td data-l="Encoders">Playhead, chop and beat-grid nudges</td><td data-l="Buttons">Split, loop, undo</td></tr>
+      <tr><td data-l="Tool"><b>Studio</b></td><td data-l="Pads">Launch clips, patterns and jingles</td><td data-l="Encoders">8 track volumes</td><td data-l="Buttons">Record, punch in/out, pick takes, record a voice link</td></tr>
+      <tr><td data-l="Tool"><b>Live</b></td><td data-l="Pads">Deck cues, loops and stems; effect presets; jingles</td><td data-l="Encoders">EQ, filter, effect amounts</td><td data-l="Buttons">Play, cue, sync; touch strip for pitch bend or effects</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">Push 2's own screen (waveforms, values) comes later. Ableton publishes how to drive it.</p>
+</section>
+
+<section class="band" id="stages">
+  <h2>Build order: one tool at a time</h2>
+  <p>Each step ends with a tool on your phone you can use, and after each one you decide what's next. Time is counted in <b>testing rounds</b>: I make changes, GitHub builds them, you install and try them on your gear, and tell me what happened. That's 15 to 30 minutes, so 2 or 3 rounds an evening. Testing most evenings, the whole plan takes roughly <b>5½ to 7 months</b>, with the first useful tools in about a month.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th></th><th>Step</th><th>What you get</th><th>Rounds</th><th>Most evenings</th></tr></thead>
+    <tbody>
+      <tr><td class="n">0</td><td data-l="Step"><b>Test app</b></td><td data-l="What you get">The build and install loop, the bug report button and safe saving, then checks of the risky parts on your gear: pad timing, recording through the 2i2 via the hub, Push 2 pads and lights, recording Spotify and YouTube, the WARM2's FX loop delay, and the install loop</td><td class="w" data-l="Rounds">3–5</td><td class="w" data-l="Time">2–3 evenings</td></tr>
+      <tr><td class="n">1</td><td data-l="Step"><b>Records</b></td><td data-l="What you get">Discogs import, tap BPM, pitch guide, 33/45 tricks, trainer. Could exist as a web tool first (see options).</td><td class="w" data-l="Rounds">8–12</td><td class="w" data-l="Time">about 1 week</td></tr>
+      <tr><td class="n">2</td><td data-l="Step"><b>Recorder + shared base</b></td><td data-l="What you get">Crate, crash-safe recording, "now playing" tracklists, level guide and evening-out, set review (track suggestions, drift timeline), exact BPM and tempo maps for Records, Drive backup, simple Publish export</td><td class="w" data-l="Rounds">30–45</td><td class="w" data-l="Time">3–4 weeks</td></tr>
+      <tr><td class="n">3</td><td data-l="Step"><b>Sampler</b></td><td data-l="What you get">Chopping and pads with Push 2, sample pack import and drum kits, Push 2 note mode with scale lock and chords</td><td class="w" data-l="Rounds">35–55</td><td class="w" data-l="Time">3–4 weeks</td></tr>
+      <tr><td class="n">4</td><td data-l="Step"><b>Editor</b></td><td data-l="What you get">Beat grid, sections, rearranging, crossfades</td><td class="w" data-l="Rounds">20–30</td><td class="w" data-l="Time">about 2 weeks</td></tr>
+      <tr><td class="n">5</td><td data-l="Step"><b>Studio</b></td><td data-l="What you get">Layering, recording mode for instruments, then show mode, Mixcloud upload and artwork (recording mode or show mode first, as you choose)</td><td class="w" data-l="Rounds">50–75</td><td class="w" data-l="Time">4–6 weeks</td></tr>
+      <tr><td class="n">6</td><td data-l="Step"><b>Compose</b></td><td data-l="What you get">Studio compose mode: instrument tracks with a piano roll, the SFZ/SoundFont instrument player, the built-in synth and drum synth</td><td class="w" data-l="Rounds">60–95</td><td class="w" data-l="Time">5–7 weeks</td></tr>
+      <tr><td class="n">7</td><td data-l="Step"><b>Live</b></td><td data-l="What you get">FX loop, live radio and DJ decks, in the order you choose (DJ decks are the biggest part)</td><td class="w" data-l="Rounds">40–60</td><td class="w" data-l="Time">3–5 weeks</td></tr>
+      <tr><td class="n">8</td><td data-l="Step"><b>Extras</b></td><td data-l="What you get">Video clips, Push 2 screen, stems on the phone, Ableton Link, sharing, an iPad version if the MacBook is fixed</td><td class="w" data-l="Rounds">varies</td><td class="w" data-l="Time">as wanted</td></tr>
+    </tbody>
+  </table></div>
+  <div class="two" style="margin-top:20px">
+    <div class="box">
+      <h3>Milestones</h3>
+      <ul><li><b>About week 1:</b> test app done; we know your gear works with the phone</li><li><b>About week 2:</b> Records on your phone: BPMs, pitch guide, your Discogs collection</li><li><b>About weeks 5–6:</b> recording sets with tracklists, level evening and set review, which covers most of your vinyl problems</li><li><b>About months 5½–7:</b> all six tools, including composing</li></ul>
+    </div>
+    <div class="box">
+      <h3>What could change it</h3>
+      <ul><li><b>Faster:</b> rough first versions, open-source audio building blocks, short recordings of problems, and fixes built during the day so each evening starts with a new version to test</li><li><b>Slower:</b> analysis features (beats, drift, track suggestions, levels) needing extra tuning on your records; gear surprises, which the test app should catch</li><li>These are estimates. After the test app and Records, the forecast gets updated with real data.</li></ul>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="sessions">
+  <span class="tag new">New</span>
+  <h2>How we'll work: a fresh session for each part</h2>
+  <p>A long conversation costs more usage with every message, because I re-read all of it. So each part of the build gets its own short session. The project folder holds notes that every new session reads first, so nothing needs explaining twice.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th></th><th>Session</th><th>What it does</th><th>Ends with</th></tr></thead>
+    <tbody>
+      <tr><td class="n">·</td><td data-l="Session"><b>Planning</b> (this one)</td><td data-l="What it does">Changes to the plan and decisions. Come back here, or start a fresh planning session if it gets long.</td><td data-l="Ends with">An updated plan page</td></tr>
+      <tr><td class="n">1</td><td data-l="Session"><b>Setup</b></td><td data-l="What it does">GitHub repository, cloud build, signing key, a near-empty app with the bug report button, the saving foundations, and installing it on your Pixel</td><td data-l="Ends with">An app that installs and updates on your phone</td></tr>
+      <tr><td class="n">2</td><td data-l="Session"><b>Test app</b></td><td data-l="What it does">The gear checks: 2i2, Push 2, pad timing, screen capture, FX loop delay</td><td data-l="Ends with">A results note: what works, what needs changing in the plan</td></tr>
+      <tr><td class="n">3</td><td data-l="Session"><b>Records</b></td><td data-l="What it does">Discogs, tap BPM, pitch guide, trainer</td><td data-l="Ends with">Records on your phone</td></tr>
+      <tr><td class="n">4–5</td><td data-l="Session"><b>Recorder</b>, in two parts</td><td data-l="What it does">(a) Crate, recording, tracklists, Drive backup; (b) levels, set review, drift</td><td data-l="Ends with">Recording your sets</td></tr>
+      <tr><td class="n">6–7</td><td data-l="Session"><b>Sampler</b>, in two parts</td><td data-l="What it does">(a) chopping and pads; (b) sample packs, note mode</td><td data-l="Ends with">Sampler with Push 2</td></tr>
+      <tr><td class="n">8</td><td data-l="Session"><b>Editor</b></td><td data-l="What it does">Beat grid, sections, rearranging</td><td data-l="Ends with">Your own edits</td></tr>
+      <tr><td class="n">9–10</td><td data-l="Session"><b>Studio</b>, in two parts</td><td data-l="What it does">(a) layering and recording mode; (b) show mode and Mixcloud</td><td data-l="Ends with">Radio shows on Mixcloud</td></tr>
+      <tr><td class="n">11–12</td><td data-l="Session"><b>Compose</b>, in two parts</td><td data-l="What it does">(a) synth and instrument player; (b) instrument tracks and piano roll</td><td data-l="Ends with">Writing parts</td></tr>
+      <tr><td class="n">13–14</td><td data-l="Session"><b>Live</b>, in two parts</td><td data-l="What it does">(a) FX loop and live radio; (b) DJ decks</td><td data-l="Ends with">Performing</td></tr>
+    </tbody>
+  </table></div>
+  <div class="two" style="margin-top:20px">
+    <div class="box">
+      <h3>In each session</h3>
+      <ul><li><b>Start:</b> open a new session in the project folder and say which one it is, for example "Session 3, Records". I read the notes and pick up from there.</li><li><b>Evenings:</b> test, then send bug reports or a short note. I fix, the build runs, you test again.</li><li><b>End:</b> I update the notes with what was done and what's next, and save everything to GitHub</li></ul>
+    </div>
+    <div class="box">
+      <h3>Saving usage</h3>
+      <ul><li>Start a new session when a part is finished, or when a session gets long, even mid-part</li><li>Use a lighter model for small fixes (a label, a colour, a crash with an obvious cause) and the strongest one for the audio engine and analysis</li><li>One clear report beats three vague ones: what you did, what you expected, what happened</li></ul>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="two">
+    <div class="box">
+      <h3>How it's built</h3>
+      <p>One native Android app in Kotlin with a C++ audio engine on Google's low-latency Oboe library. Each tool is a separate part with its own screen, so it can be built, tested and released alone. GitHub builds each version in the cloud; you install it on your Pixel. No server, no accounts, works offline. A bug report button sends me the log, the gear state and the last 30 seconds of audio.</p>
+    </div>
+    <div class="box">
+      <h3>Why one app, not six</h3>
+      <ul><li>Only one app at a time can use Push 2 and the 2i2</li><li>Android keeps each app's files private, so separate apps couldn't share one library easily</li><li>One audio engine to fix and improve, not six</li></ul>
+    </div>
+    <div class="box">
+      <h3>Keep it simple</h3>
+      <ul><li>One job per tool, one main screen each</li><li>Defaults that work: auto-slice, auto tempo match, auto ducking</li><li>Add a feature when you miss it, not because Ableton has it</li><li>Every feature is a first version: try it in real sets, then change how it works</li></ul>
+    </div>
+    <div class="box">
+      <h3>Not in the plan</h3>
+      <p>Spotify or Tidal integration (their terms ban DJ and sampling apps), an iPhone or iPad version for now, a server of our own, live stem splitting, and matching djay feature for feature. Ableton Link is free for a personal app; publishing the app would mean making it open source or getting Ableton's licence.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="options">
+  <h2>Options to decide before building</h2>
+  <p>Nothing gets built until these are settled. The first group changes what we build first; the checks need you and your gear.</p>
+  <h3>Shapes the first build</h3>
+  <ol class="q">
+    <li><b>Records as a web tool first, or straight into the app?</b> <span>A web tool could be ready for your next vinyl session, using your Discogs CSV export, since web tools here can't connect to Discogs directly. Its data would live in that browser, or in a saved store we'd set up. The native version later connects to Discogs itself.</span></li>
+    <li><b>Is the build order right?</b> <span>Records, then Recorder, Sampler, Editor, Studio, Live. Would you swap anything, for example Sampler before Recorder?</span></li>
+    <li><b>How do your Discogs records look?</b> <span>Do you use folders or custom notes fields? If you already note BPMs there, Records should read them.</span></li>
+    <li><b>Evening out levels:</b> <span>after the set only (safest), or also a gentle automatic leveller while recording? A live leveller is easier, but can make the music audibly "pump".</span></li>
+    <li><b>How much key help?</b> <span>Just "works / clashes", or also suggestions such as "these 5 records go well next"?</span></li>
+  </ol>
+  <h3>Checks only you can do</h3>
+  <ol class="q" start="6">
+    <li><b>Spotify test:</b> record 10 seconds of Spotify with the Pixel's screen recorder, sound set to "Media". Sound or silence?</li>
+    <li><b>WARM2 manual:</b> page 14 (is the FX return added, or does it replace the channel?) and how each channel switches between phono and line.</li>
+    <li><b>Crate Chopper:</b> load a record you'd really sample and tell me what feels good or bad.</li>
+  </ol>
+  <h3>Can wait</h3>
+  <ol class="q" start="9">
+    <li><b>Gear:</b> hub bought ✓. A 4-input interface later?</li>
+    <li><b>Live radio:</b> hand-ridden faders with the mic on the WARM2, or a 4-input interface for automatic talkover?</li>
+    <li><b>Mixcloud:</b> free or Pro (scheduling, unlimited uploads)?</li>
+    <li><b>Identifying records in sets:</b> is one tap per record during a set comfortable, or should the app lean more on suggesting them afterwards? Worth paying for an online recognition service later?</li>
+    <li><b>Sounds:</b> free packs only, or a Splice subscription? And for the synth, mostly ready-made presets, or sounds you want to shape yourself?</li>
+    <li><b>Compose before Live?</b> Compose is now step 6, before Live. Swap them if DJ decks and the FX loop matter more to you than writing parts.</li>
+    <li><b>Recording instruments:</b> which instruments will you record? That decides how much the tuner, guitar amp simulations and keyboard input matter, and whether recording mode comes before or after show mode.</li>
+    <li><b>Video clips:</b> portrait (Instagram/TikTok) only, or landscape too?</li>
+    <li><b>Name and look:</b> "Crate" is a working title; dark like these mock-ups, or the light look of Crate Chopper?</li>
+  </ol>
+</section>
+<footer>The track names, timings and values in the mock-ups are examples. Gear details are from manufacturer and retailer specs; Mixcloud details from Mixcloud's developer documentation, checked 9 December 2026.</footer>
+</main>
+<script>
+{
+const wave=(w,h,seed,kind,marks)=>{let s=seed*7919+13;const r=()=>(s=s*16807%2147483647)/2147483647;let d='';const n=Math.floor(w/2);
+  for(let i=0;i<n;i++){let a;if(kind==='hits'){const p=(i%Math.max(4,Math.round(n/11)))/Math.max(4,Math.round(n/11));a=(.12+.88*Math.exp(-p*5))*(.55+.45*r())}else a=(.3+.55*r())*(.7+.3*Math.sin(i/7+seed));const y=Math.max(.5,a*h/2*.92);d+=`M${i*2+1} ${(h/2-y).toFixed(1)}V${(h/2+y).toFixed(1)}`}
+  let m='';(marks||[]).forEach((x,k)=>{const X=(x*w).toFixed(1);m+=`<rect x="${X}" y="0" width="1.5" height="${h}" fill="${k===4?'#e5432d':'currentColor'}"/>`});
+  return`<path d="${d}" stroke="currentColor" stroke-width="1.3" fill="none"/>${m}`};
+document.querySelectorAll('svg[data-w]').forEach(el=>{const[w,h,seed,kind]=el.dataset.w.split(',');el.setAttribute('viewBox',`0 0 ${w} ${h}`);el.setAttribute('preserveAspectRatio','none');el.setAttribute('aria-hidden','true');el.innerHTML=wave(+w,+h,+seed,kind,el.dataset.m?el.dataset.m.split(',').map(Number):null)});
+const dr=document.getElementById('drift');
+if(dr){const W=600,H=90,n=72,pts=[];for(let i=0;i<=n;i++){const t=i/n,ms=t<.57?3+2*Math.sin(i):3+Math.pow((t-.57)/.43,1.6)*52+2*Math.sin(i);pts.push([t*W,H-6-ms/60*(H-14)])}
+  const col=ms=>ms<15?'#b6d6a2':ms<30?'#e8c547':'#e5432d';let seg='';
+  for(let i=1;i<pts.length;i++){const ms=(H-6-pts[i][1])/(H-14)*60;seg+=`<line x1="${pts[i-1][0].toFixed(1)}" y1="${pts[i-1][1].toFixed(1)}" x2="${pts[i][0].toFixed(1)}" y2="${pts[i][1].toFixed(1)}" stroke="${col(ms)}" stroke-width="3" stroke-linecap="round"/>`}
+  const y15=H-6-15/60*(H-14),y30=H-6-30/60*(H-14);
+  dr.setAttribute('viewBox',`0 0 ${W} ${H}`);dr.setAttribute('preserveAspectRatio','none');
+  dr.innerHTML=`<line x1="0" x2="${W}" y1="${y15}" y2="${y15}" stroke="#3c4a40" stroke-dasharray="4 4"/><line x1="0" x2="${W}" y1="${y30}" y2="${y30}" stroke="#3c4a40" stroke-dasharray="4 4"/><line x1="${.57*W}" x2="${.57*W}" y1="0" y2="${H}" stroke="#9c9a95" stroke-dasharray="2 4"/>${seg}`;}
+const art=document.getElementById('art');
+if(art){let s=4242;const r=()=>(s=s*16807%2147483647)/2147483647;let g='';const N=96;
+  for(let i=0;i<N;i++){const a=i/N*Math.PI*2-Math.PI/2,e=(.35+.65*r())*(.6+.4*Math.sin(i/5)),r0=34,r1=r0+e*58,c=i%9===0?'#e5432d':'#b6d6a2';
+    g+=`<line x1="${(100+Math.cos(a)*r0).toFixed(1)}" y1="${(92+Math.sin(a)*r0).toFixed(1)}" x2="${(100+Math.cos(a)*r1).toFixed(1)}" y2="${(92+Math.sin(a)*r1).toFixed(1)}" stroke="${c}" stroke-width="2.2" stroke-linecap="round" opacity="${(.45+.55*e).toFixed(2)}"/>`}
+  art.innerHTML=`<rect width="200" height="200" fill="#141c16"/>${g}<circle cx="100" cy="92" r="26" fill="#e5432d"/><circle cx="100" cy="92" r="4" fill="#141c16"/>`;}
+}
+</script>
+</body></html>
