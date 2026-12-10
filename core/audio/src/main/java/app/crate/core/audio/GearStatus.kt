@@ -25,17 +25,47 @@ data class GearStatus(
         if (p != null && p.ok) {
             appendLine("Sample rate: ${p.sampleRate} Hz")
             appendLine("Buffer size: ${p.bufferSize} frames (burst ${p.framesPerBurst}, max ${p.bufferCapacity})")
-            appendLine("Output delay (estimate): " + (p.outputDelayMs?.let { "%.1f ms".format(it) } ?: "unknown"))
+            appendLine("Output delay (Android's estimate): " + (p.outputDelayMs?.let { "%.1f ms".format(it) } ?: "unknown"))
             appendLine("Plays through: ${outputDevice ?: "device ${p.deviceId}"}")
             appendLine("Audio path: ${p.api}, " + (if (p.lowLatency) "low latency" else "NOT low latency") +
                 ", " + (if (p.exclusive) "exclusive" else "shared"))
         } else {
             appendLine("Audio engine: couldn't open a stream" + (p?.let { " (error ${it.errorCode})" } ?: ""))
         }
+        appendLine("Round trip (measured): " + (AudioEngine.lastRoundTrip?.describe() ?: "not measured yet (Gear tests)"))
         appendLine("Android's own setting: ${systemSampleRate ?: "?"} Hz, ${systemFramesPerBuffer ?: "?"} frames")
         problem?.let { appendLine("Problem: $it") }
     }.trimEnd()
 }
+
+/** Picks the USB audio interface (the Scarlett 2i2) when one is plugged in. */
+object AudioDevices {
+    data class Choice(val input: AudioDeviceInfo?, val output: AudioDeviceInfo?) {
+        val usb get() = input != null || output != null
+        fun describe(): String = if (!usb) "No USB audio found: using the phone's own mic and speaker or headphones" else
+            "Using: in ${input?.productName ?: "phone mic"}, out ${output?.productName ?: "phone"}"
+    }
+
+    private val USB = setOf(AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET)
+
+    fun pick(context: Context): Choice {
+        val audio = context.getSystemService(AudioManager::class.java)
+        val input = audio.getDevices(AudioManager.GET_DEVICES_INPUTS).filter { it.type in USB }.maxByOrNull { it.channelCounts.maxOrNull() ?: 0 }
+        val output = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter { it.type in USB }.maxByOrNull { it.channelCounts.maxOrNull() ?: 0 }
+        return Choice(input, output)
+    }
+}
+
+private val HIDDEN_TYPES = setOf(
+    AudioDeviceInfo.TYPE_TELEPHONY,
+    AudioDeviceInfo.TYPE_BUILTIN_EARPIECE,
+    AudioDeviceInfo.TYPE_BUILTIN_SPEAKER_SAFE, // 24
+    AudioDeviceInfo.TYPE_REMOTE_SUBMIX,        // 25
+    AudioDeviceInfo.TYPE_ECHO_REFERENCE,       // 28
+    AudioDeviceInfo.TYPE_FM_TUNER,
+    AudioDeviceInfo.TYPE_TV_TUNER,
+    AudioDeviceInfo.TYPE_BUS,
+)
 
 class GearStatusReader(private val context: Context) {
     /** Takes about 0.3 s: call off the main thread. */
@@ -51,12 +81,8 @@ class GearStatusReader(private val context: Context) {
             }.sorted()
         }.getOrElse { problems += "USB list: ${it.message}"; emptyList() }
 
-        fun describe(d: AudioDeviceInfo): String {
-            val rates = d.sampleRates.takeIf { it.isNotEmpty() }?.joinToString("/") ?: "any"
-            return "${d.productName} (${typeName(d.type)}, $rates Hz)"
-        }
-        val inputs = audio.getDevices(AudioManager.GET_DEVICES_INPUTS).map(::describe)
-        val outputs = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map(::describe)
+        val inputs = tidy(audio.getDevices(AudioManager.GET_DEVICES_INPUTS))
+        val outputs = tidy(audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS))
 
         val probe = runCatching { AudioEngine.probe() }
             .getOrElse { problems += "Audio engine: ${it.message}"; null }
@@ -76,6 +102,25 @@ class GearStatusReader(private val context: Context) {
             problem = problems.joinToString("; ").ifEmpty { null },
         )
     }
+
+    /**
+     * One line per real device: hides the phone's internal routes (call audio, echo reference,
+     * remote submix and the like) and merges repeats, such as a USB device listed once per format.
+     */
+    private fun tidy(devices: Array<AudioDeviceInfo>): List<String> =
+        devices.filter { it.type !in HIDDEN_TYPES }
+            .groupBy { "${it.productName}|${typeName(it.type)}" }
+            .map { (_, same) ->
+                val d = same.first()
+                val rates = same.flatMap { it.sampleRates.toList() }.distinct().sorted()
+                val channels = same.flatMap { it.channelCounts.toList() }.maxOrNull()
+                val detail = listOfNotNull(
+                    typeName(d.type),
+                    channels?.let { "$it ch" },
+                    rates.takeIf { it.isNotEmpty() }?.let { r -> r.joinToString("/") { "${it / 1000}k" } },
+                ).joinToString(", ")
+                "${d.productName} ($detail)"
+            }
 
     private fun typeName(type: Int): String = when (type) {
         AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "phone speaker"

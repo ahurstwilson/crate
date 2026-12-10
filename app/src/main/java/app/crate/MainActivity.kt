@@ -63,6 +63,11 @@ class MainActivity : CrateActivity() {
         if (storage.treeUri == null) askForFolder()
     }
 
+    override fun onRestart() {
+        super.onRestart()
+        refreshGear() // picks up a newly measured round trip
+    }
+
     override fun onStart() {
         super.onStart()
         registerReceiver(usbChanged, IntentFilter().apply {
@@ -101,7 +106,8 @@ class MainActivity : CrateActivity() {
 
         // Gear
         gearText = monoText("Checking…")
-        column.addView(card("Gear", gearText, button("Check again") { refreshGear() }))
+        column.addView(card("Gear", gearText, button("Check again") { refreshGear() },
+            button("Gear tests (2i2, delay, pads, other apps)") { startActivity(Intent(this, GearTestActivity::class.java)) }))
 
         // Storage
         folderText = TextView(this)

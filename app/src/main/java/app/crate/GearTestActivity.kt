@@ -1,0 +1,442 @@
+package app.crate
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.media.projection.MediaProjectionManager
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import app.crate.core.audio.AudioDevices
+import app.crate.core.audio.AudioEngine
+import app.crate.core.bugreport.AppInfo
+import app.crate.core.bugreport.CrateActivity
+import app.crate.core.storage.SafeFiles
+import app.crate.core.storage.StorageFolder
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.concurrent.thread
+import kotlin.math.log10
+
+/**
+ * Session 2: the gear checks. Listens to the 2i2, measures the round-trip delay, records a
+ * test file, times the pads, and tries recording other apps. Results are kept in a list that
+ * can be saved to the user's folder (Tests/), and every result also goes into the log.
+ */
+class GearTestActivity : CrateActivity() {
+    private val storage by lazy { StorageFolder(this) }
+    private val ui = Handler(Looper.getMainLooper())
+    private val results = mutableListOf<String>()
+
+    private lateinit var deviceText: TextView
+    private lateinit var startButton: Button
+    private lateinit var meterText: TextView
+    private lateinit var delayText: TextView
+    private lateinit var delayButton: Button
+    private lateinit var recordText: TextView
+    private lateinit var recordButton: Button
+    private lateinit var padText: TextView
+    private lateinit var captureText: TextView
+    private lateinit var captureButton: Button
+    private lateinit var resultsText: TextView
+
+    @Volatile private var running = false
+    @Volatile private var recordingTest = false
+    private var analysing = false
+
+    private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startEngine() else note("Microphone permission refused: the input tests need it.")
+    }
+    private var afterMicPermission: (() -> Unit)? = null
+    private val askMicForCapture = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) afterMicPermission?.invoke() else note("Microphone permission refused: recording other apps needs it.")
+    }
+    private val askCapture = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val data = r.data
+        if (r.resultCode == Activity.RESULT_OK && data != null) {
+            captureText.text = "Recording other apps for 10 seconds… play something in Spotify, YouTube or another app now."
+            CaptureService.start(this, r.resultCode, data, 10)
+        } else {
+            captureButton.isEnabled = true
+            captureText.text = "Cancelled."
+        }
+    }
+
+    private val poll = object : Runnable {
+        override fun run() {
+            updateStatus()
+            ui.postDelayed(this, 100)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(buildScreen())
+        CaptureService.listener = ::onCaptureDone
+        refreshDevices()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshDevices()
+        ui.post(poll)
+    }
+
+    override fun onPause() {
+        ui.removeCallbacks(poll)
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        CaptureService.listener = null
+        recordingTest = false
+        if (running) thread { AudioEngine.stopStreams() }
+        super.onDestroy()
+    }
+
+    // ---------------------------------------------------------------- screen
+
+    private fun buildScreen(): View {
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val p = dp(20)
+            setPadding(p, p, p, dp(96))
+        }
+        column.addView(TextView(this).apply {
+            text = "Gear tests"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f)
+            typeface = Typeface.DEFAULT_BOLD
+        })
+        column.addView(TextView(this).apply {
+            text = "Session 2 checks. Plug the 2i2 into the hub first. Keep the 2i2's Direct Monitor and the phone's volume low until you've heard what comes out."
+            alpha = 0.75f
+        })
+
+        deviceText = TextView(this)
+        startButton = button("Start listening") { if (running) stopEngine() else ensureMicThen() }
+        meterText = mono("Not running.")
+        column.addView(card("1 · Listen to the 2i2", deviceText, startButton, meterText,
+            hint("Play a record or talk into a mic. Both meters should move. The last 30 seconds now go into bug reports too.")))
+
+        delayText = TextView(this)
+        delayButton = button("Measure the round trip") { startDelayTest() }
+        column.addView(card("2 · Round-trip delay",
+            hint("Connect a loop, either:\n• 2i2 outputs → a WARM2 line input (fader up), WARM2 record out → 2i2 inputs, or\n• the FX loop: WARM2 FX send → 2i2 inputs, 2i2 outputs → WARM2 FX return.\nThe app plays 8 short hiss bursts and times how long they take to come back. Run it once for each way you'll use."),
+            delayButton, delayText))
+
+        recordText = TextView(this)
+        recordButton = button("Record 20 seconds") { recordTwentySeconds() }
+        column.addView(card("3 · Recording test",
+            hint("Records 20 seconds from the 2i2 to your folder as Tests/recording-….wav (24-bit). Play a record, then listen back on the laptop: is it clean, no clicks or gaps?"),
+            recordButton, recordText))
+
+        padText = mono("No hits yet.")
+        column.addView(card("4 · Pad timing", hint("Tap the pads in time with a record or a metronome. Does the sound feel instant?"),
+            pads(), padText, button("Reset pad timing") { AudioEngine.resetPadStats() }))
+
+        captureText = TextView(this)
+        captureButton = button("Record other apps for 10 seconds") { startCapture() }
+        column.addView(card("5 · Other apps (Spotify, YouTube…)",
+            hint("Android asks to share your screen: choose \"Entire screen\". Then start playing in the other app. The file goes to Tests/other-apps-….wav. Some apps (often Spotify) block this, which gives silence."),
+            captureButton, captureText))
+
+        resultsText = mono("Nothing yet.")
+        column.addView(card("Results", resultsText,
+            button("Save results to your folder") { saveResults() }))
+
+        val scroll = ScrollView(this).apply { addView(column) }
+        ViewCompat.setOnApplyWindowInsetsListener(scroll) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+        return scroll
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun pads(): View {
+        val names = listOf("Kick", "Snare", "Hat", "Rim")
+        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        for (row in 0 until 2) {
+            val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (col in 0 until 2) {
+                val index = row * 2 + col
+                val pad = TextView(this).apply {
+                    text = names[index]
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.WHITE)
+                    typeface = Typeface.DEFAULT_BOLD
+                    val bg = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(0xFF34343A.toInt()) }
+                    background = bg
+                    setOnTouchListener { _, e ->
+                        when (e.actionMasked) {
+                            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                                // Straight to the engine on touch-down; eventTime is the moment the screen saw the finger.
+                                AudioEngine.padHit(index, e.eventTime * 1_000_000L)
+                                bg.setColor(0xFFE5432D.toInt())
+                            }
+                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> bg.setColor(0xFF34343A.toInt())
+                        }
+                        true
+                    }
+                }
+                line.addView(pad, LinearLayout.LayoutParams(0, dp(96), 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) })
+            }
+            grid.addView(line)
+        }
+        return grid
+    }
+
+    // ---------------------------------------------------------------- engine
+
+    private fun refreshDevices() {
+        deviceText.text = AudioDevices.pick(this).describe()
+    }
+
+    private fun ensureMicThen() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startEngine()
+        else askMic.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
+    private fun startEngine() {
+        val choice = AudioDevices.pick(this)
+        deviceText.text = choice.describe()
+        startButton.isEnabled = false
+        thread(name = "engine-start") {
+            val error = AudioEngine.startStreams(choice.input?.id ?: 0, choice.output?.id ?: 0, withInput = true)
+            runOnUiThread {
+                startButton.isEnabled = true
+                if (error == null) {
+                    running = true
+                    startButton.text = "Stop"
+                    val s = AudioEngine.status()
+                    note("Started: ${choice.describe()}. ${s.sampleRate} Hz, buffer ${s.bufferSize} frames (burst ${s.framesPerBurst}), " +
+                        "input ${s.inputChannels} ch, " + (if (s.exclusive) "exclusive" else "shared (not the fastest path)"))
+                } else {
+                    note("Couldn't start: $error")
+                }
+            }
+        }
+    }
+
+    private fun stopEngine() {
+        recordingTest = false
+        running = false
+        startButton.text = "Start listening"
+        thread { AudioEngine.stopStreams() }
+    }
+
+    private fun updateStatus() {
+        if (!running) return
+        val s = AudioEngine.status()
+        if (s.disconnected) {
+            running = false
+            recordingTest = false
+            thread { AudioEngine.stopStreams() }
+            startButton.text = "Start listening"
+            meterText.text = "Stopped: the audio device was unplugged or changed. Tap Start listening again."
+            note("Audio device unplugged or changed while running.")
+            refreshDevices()
+            return
+        }
+        meterText.text = buildString {
+            appendLine("In 1 " + bar(s.peakLeft) + " " + AudioEngine.dbText(s.peakLeft))
+            appendLine("In 2 " + bar(s.peakRight) + " " + AudioEngine.dbText(s.peakRight))
+            appendLine("Delay estimates: out ${ms(s.outputDelayMs)}, in ${ms(s.inputDelayMs)}")
+            append("Glitches: ${s.glitches} · input gaps: ${s.inputGapFrames} frames")
+            if (s.recordingDropped > 0) append(" · recording dropped ${s.recordingDropped}")
+        }
+        if (s.padHits > 0) {
+            val out = s.outputDelayMs ?: 0.0
+            padText.text = "Hits: ${s.padHits}\nTouch → sound starts in the app: avg %.1f ms, worst %.1f ms\nPlus the output: %.1f ms\nAbout %.0f ms in total after the screen sees your finger (the screen itself adds a little more)"
+                .format(s.padAverageMs, s.padMaxMs, out, s.padAverageMs + out)
+        }
+        if (s.delayTestState == 2 && !analysing) {
+            analysing = true
+            delayText.text = "Working it out…"
+            thread(name = "delay-analyse") {
+                val r = AudioEngine.analyseDelayTest()
+                runOnUiThread {
+                    analysing = false
+                    delayButton.isEnabled = true
+                    delayText.text = r.describe()
+                    note("Round trip: " + r.describe())
+                }
+            }
+        }
+    }
+
+    private fun startDelayTest() {
+        if (!running) return note("Tap Start listening first.")
+        if (AudioEngine.startDelayTest()) {
+            delayButton.isEnabled = false
+            delayText.text = "Listening… (about 6 seconds)"
+        }
+    }
+
+    private fun recordTwentySeconds() {
+        if (!running) return note("Tap Start listening first.")
+        val root = storage.root() ?: return note("Choose your folder on the first screen first.")
+        recordButton.isEnabled = false
+        recordingTest = true
+        recordText.text = "Recording 20 seconds…"
+        thread(name = "record-test") {
+            val message = runCatching {
+                val rate = AudioEngine.status().sampleRate.takeIf { it > 0 } ?: 48_000
+                val name = "recording-" + stamp() + ".wav"
+                val wav = WavFile(File(cacheDir, name), rate)
+                val buf = FloatArray(8192)
+                AudioEngine.recordStart()
+                val target = rate.toLong() * 2 * 20
+                var total = 0L
+                try {
+                    while (total < target && recordingTest) {
+                        val n = AudioEngine.recordRead(buf)
+                        if (n == 0) { Thread.sleep(20); continue }
+                        val keep = minOf(n.toLong(), target - total).toInt()
+                        wav.write(buf, keep)
+                        total += keep
+                    }
+                } finally {
+                    AudioEngine.recordStop()
+                    wav.finish()
+                }
+                val dropped = AudioEngine.status().recordingDropped
+                val saved = WavFile.copyTo(applicationContext, root, wav.file)
+                "Saved $saved (%.1f s)".format(total / 2.0 / rate) + if (dropped > 0) ", but $dropped samples were lost" else ", nothing lost"
+            }.getOrElse { Log.e(TAG, "Record test failed", it); "Recording failed: ${it.message}" }
+            runOnUiThread {
+                recordingTest = false
+                recordButton.isEnabled = true
+                recordText.text = message
+                note("Recording test: $message")
+            }
+        }
+    }
+
+    private fun startCapture() {
+        val go = {
+            captureButton.isEnabled = false
+            val mpm = getSystemService(MediaProjectionManager::class.java)
+            askCapture.launch(mpm.createScreenCaptureIntent())
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) go()
+        else { afterMicPermission = go; askMicForCapture.launch(Manifest.permission.RECORD_AUDIO) }
+    }
+
+    private fun onCaptureDone(r: CaptureService.Result) {
+        captureButton.isEnabled = true
+        if (r.file == null) {
+            captureText.text = "Couldn't record other apps: ${r.error}"
+            note("Other apps: failed: ${r.error}")
+            return
+        }
+        val root = storage.root()
+        val heard = if (r.peak < 0.001f) "SILENCE (the app blocks it, or nothing was playing)" else "sound, loudest ${AudioEngine.dbText(r.peak)}"
+        thread {
+            val where = runCatching { if (root != null) WavFile.copyTo(applicationContext, root, r.file) else "app cache only (no folder chosen)" }
+                .getOrElse { "not saved: ${it.message}" }
+            runOnUiThread {
+                captureText.text = "Heard $heard. Saved $where."
+                note("Other apps: heard $heard. File: $where")
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- results
+
+    private fun note(text: String) {
+        val line = SimpleDateFormat("HH:mm:ss", Locale.UK).format(Date()) + "  " + text
+        Log.i(TAG, line)
+        results += line
+        resultsText.text = results.joinToString("\n")
+    }
+
+    private fun saveResults() {
+        val root = storage.root() ?: return note("Choose your folder on the first screen first.")
+        val body = buildString {
+            appendLine("Crate gear test results")
+            appendLine("App ${AppInfo.version(this@GearTestActivity)} on ${AppInfo.device()}")
+            appendLine()
+            results.forEach(::appendLine)
+        }
+        thread {
+            val msg = runCatching {
+                val name = "results-${stamp()}.txt"
+                SafeFiles.writeNew(applicationContext, SafeFiles.folder(root, "Tests"), name, body.toByteArray())
+                "Saved Tests/$name"
+            }.getOrElse { "Couldn't save: ${it.message}" }
+            runOnUiThread { note(msg) }
+        }
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private fun stamp() = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.UK).format(Date())
+
+    private fun bar(peak: Float): String {
+        val db = if (peak <= 0f) -60.0 else 20 * log10(peak.toDouble())
+        val filled = (((db + 60) / 60) * 20).toInt().coerceIn(0, 20)
+        return "█".repeat(filled) + "░".repeat(20 - filled) + if (peak >= 0.99f) " CLIP" else ""
+    }
+
+    private fun ms(v: Double?) = v?.let { "%.1f ms".format(it) } ?: "unknown"
+
+    private fun card(title: String, vararg content: View): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        val p = dp(16)
+        setPadding(p, p, p, p)
+        background = GradientDrawable().apply {
+            cornerRadius = dp(16).toFloat()
+            setStroke(dp(1), 0x55888888)
+        }
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            .apply { topMargin = dp(16) }
+        addView(TextView(context).apply {
+            text = title
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, 0, 0, dp(8))
+        })
+        content.forEach { addView(it) }
+    }
+
+    private fun hint(text: String) = TextView(this).apply { this.text = text; alpha = 0.75f; setPadding(0, 0, 0, dp(6)) }
+
+    private fun button(label: String, onClick: () -> Unit) = Button(this).apply {
+        text = label
+        isAllCaps = false
+        setOnClickListener { onClick() }
+    }
+
+    private fun mono(initial: String) = TextView(this).apply {
+        text = initial
+        typeface = Typeface.MONOSPACE
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        setTextIsSelectable(true)
+    }
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private companion object {
+        const val TAG = "CrateTest"
+    }
+}

@@ -1,5 +1,7 @@
 package app.crate.core.audio
 
+import kotlin.math.log10
+
 /** Kotlin side of the C++ audio engine (core/audio/src/main/cpp/engine.cpp). */
 object AudioEngine {
     const val MEMORY_SECONDS = 30
@@ -9,6 +11,9 @@ object AudioEngine {
     }
 
     @Volatile private var started = false
+
+    /** The last round-trip delay measured with the gear test, for the gear panel and bug reports. */
+    @Volatile var lastRoundTrip: RoundTrip? = null
 
     /** Sets up the 30-second audio memory used by bug reports. Safe to call more than once. */
     @Synchronized
@@ -43,6 +48,74 @@ object AudioEngine {
         return AudioClip(sampleRate = format[0], channels = format[1], samples = nativeSnapshot())
     }
 
+    // ---- Running streams (gear tests) ----
+
+    /**
+     * Starts the output, and the input if [withInput]. Device ids come from Android's AudioManager;
+     * 0 means "Android chooses". Returns null when running, else a reason. Call off the main thread.
+     */
+    fun startStreams(inputDeviceId: Int, outputDeviceId: Int, withInput: Boolean): String? {
+        start()
+        return nativeStart(inputDeviceId, outputDeviceId, withInput).ifEmpty { null }
+    }
+
+    fun stopStreams() = nativeStop()
+
+    /** Current state. Peaks are the loudest since the last call. */
+    fun status(): Status {
+        val s = nativeStatus()
+        return Status(
+            running = s[0] == 1.0,
+            inputRunning = s[1] == 1.0,
+            sampleRate = s[2].toInt(),
+            framesPerBurst = s[3].toInt(),
+            bufferSize = s[4].toInt(),
+            peakLeft = s[5].toFloat(),
+            peakRight = s[6].toFloat(),
+            outputDelayMs = s[7].takeIf { it >= 0 },
+            inputDelayMs = s[8].takeIf { it >= 0 },
+            glitches = s[9].toInt(),
+            delayTestState = s[10].toInt(),
+            padHits = s[11].toInt(),
+            padAverageMs = s[12],
+            padMaxMs = s[13],
+            disconnected = s[14] == 1.0,
+            inputChannels = s[15].toInt(),
+            outputDeviceId = s[16].toInt(),
+            inputDeviceId = s[17].toInt(),
+            exclusive = s[18] == 1.0,
+            recordingDropped = s[19].toLong(),
+            inputGapFrames = s[20].toLong(),
+        )
+    }
+
+    /** Plays 8 short noise bursts and listens for them. Needs the input running. */
+    fun startDelayTest(): Boolean = nativeStartLatencyTest()
+
+    /** Call once [Status.delayTestState] is 2. Takes a moment: call off the main thread. */
+    fun analyseDelayTest(): RoundTrip {
+        val r = nativeAnalyseLatency()
+        return RoundTrip(
+            found = r[0].toInt(),
+            of = 8,
+            medianMs = r[1],
+            minMs = r[2],
+            maxMs = r[3],
+            inputPeak = r[4].toFloat(),
+            strength = r[5],
+            flipped = r[6] == 1.0,
+        ).also { if (it.found > 0) lastRoundTrip = it }
+    }
+
+    /** [eventTimeNanos] from MotionEvent.eventTimeNanos (same clock as the engine). */
+    fun padHit(pad: Int, eventTimeNanos: Long) = nativePadHit(pad, eventTimeNanos)
+    fun resetPadStats() = nativeResetPadStats()
+
+    fun recordStart() = nativeRecordStart()
+    fun recordStop() = nativeRecordStop()
+    /** Interleaved stereo floats. Returns how many samples were filled. */
+    fun recordRead(buffer: FloatArray): Int = nativeRecordRead(buffer)
+
     data class Probe(
         val ok: Boolean,
         val sampleRate: Int,
@@ -57,10 +130,65 @@ object AudioEngine {
         val errorCode: Int,
     )
 
+    data class Status(
+        val running: Boolean,
+        val inputRunning: Boolean,
+        val sampleRate: Int,
+        val framesPerBurst: Int,
+        val bufferSize: Int,
+        val peakLeft: Float,
+        val peakRight: Float,
+        val outputDelayMs: Double?,
+        val inputDelayMs: Double?,
+        val glitches: Int,
+        val delayTestState: Int,
+        val padHits: Int,
+        val padAverageMs: Double,
+        val padMaxMs: Double,
+        val disconnected: Boolean,
+        val inputChannels: Int,
+        val outputDeviceId: Int,
+        val inputDeviceId: Int,
+        val exclusive: Boolean,
+        val recordingDropped: Long,
+        val inputGapFrames: Long,
+    )
+
+    data class RoundTrip(
+        val found: Int,
+        val of: Int,
+        val medianMs: Double,
+        val minMs: Double,
+        val maxMs: Double,
+        val inputPeak: Float,
+        val strength: Double,
+        val flipped: Boolean,
+    ) {
+        fun describe(): String = if (found == 0) {
+            "Didn't hear the test sounds (loudest input ${dbText(inputPeak)}). Check the cables and that the channel is up."
+        } else {
+            "%.1f ms (heard %d of %d, spread %.1f–%.1f ms, match %.0f%%%s)".format(
+                medianMs, found, of, minMs, maxMs, strength * 100, if (flipped) ", polarity flipped" else "",
+            )
+        }
+    }
+
+    fun dbText(peak: Float): String = if (peak <= 0.00001f) "silent" else "%.1f dB".format(20 * log10(peak.toDouble()))
+
     private external fun nativeInit(sampleRate: Int, channels: Int, seconds: Int)
     private external fun nativeProbe(): DoubleArray
     private external fun nativeRingFormat(): IntArray
     private external fun nativeSnapshot(): ShortArray
+    private external fun nativeStart(inputDevice: Int, outputDevice: Int, withInput: Boolean): String
+    private external fun nativeStop()
+    private external fun nativeStatus(): DoubleArray
+    private external fun nativeStartLatencyTest(): Boolean
+    private external fun nativeAnalyseLatency(): DoubleArray
+    private external fun nativePadHit(pad: Int, eventNanos: Long)
+    private external fun nativeResetPadStats()
+    private external fun nativeRecordStart()
+    private external fun nativeRecordStop()
+    private external fun nativeRecordRead(buffer: FloatArray): Int
 }
 
 /** Interleaved 16-bit audio. */

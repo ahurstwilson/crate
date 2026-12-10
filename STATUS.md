@@ -3,7 +3,7 @@
 Update this at the end of every session.
 
 ## Where we are
-Session 1 (Setup) is done. Release v0.1.4 installed on the Pixel on 10 Dec 2026, and v0.1.6 installed over it as an update (same key works).
+Session 2 (Test app) is in progress. Session 1 (Setup) is done. Release v0.1.4 installed on the Pixel on 10 Dec 2026, and v0.1.6 installed over it as an update (same key works).
 
 ### Done in Session 1
 - Android project: Kotlin app, C++ audio engine on Oboe 1.11 (Prefab). Android Gradle Plugin 9.5, Gradle 9.9, target/compile SDK 37 (Android 17), min SDK 34. 64-bit ARM only (the Pixel 10).
@@ -30,11 +30,33 @@ Brave or Chrome on the Pixel → github.com/ahurstwilson/crate/releases/latest �
 - How the user sends reports: Drive folder "Crate bug reports", then downloads the zip on the laptop and attaches it to the session.
 - Not yet tested: hub + 2i2 (available this evening), Push 2 (not in the studio today; available on a later day).
 
-## Next: Session 2, Test app (the user has said go)
-From plan.html: the gear checks: 2i2, Push 2, pad timing, screen capture, FX loop delay. Ends with a results note: what works, what needs changing in the plan.
-- Start with what works without the Push 2 (it isn't available yet): the 2i2 in and out, measured delay (round trip, to replace the output estimate), screen capture, FX loop delay.
-- Real input should start filling the 30 s audio memory used by bug reports.
-- Tidy the gear list (hide phone-internal entries and repeats).
+## Session 2, Test app: in progress
+Push 2 isn't available yet; the hub and 2i2 are available on the evening of 10 Dec 2026.
+
+### Built (first gear-test build)
+- Audio engine (`core/audio/src/main/cpp/engine.cpp`): full-duplex Oboe streams (output callback reads the input), 48 kHz, low latency, exclusive, Unprocessed input preset. Picks the USB interface automatically (`AudioDevices.pick`). Input fills the 30 s bug-report memory. Lock-free FIFO for recording. Glitch, input-gap and disconnect counters.
+- Gear tests screen (`GearTestActivity`, button on the first screen):
+  1. Listen: input meters for both 2i2 inputs, delay estimates, glitch counts.
+  2. Round trip: 8 noise bursts out, found again in the input by correlation; median, spread, match strength, polarity. Shown in the gear panel and bug reports as "Round trip (measured)".
+  3. Record 20 s to `Tests/recording-….wav` (24-bit).
+  4. Pad timing: 4 built-in drum sounds on touch-down; touch→audio-buffer time plus output delay.
+  5. Other apps: 10 s capture through screen-capture permission (foreground service) to `Tests/other-apps-….wav`; reports sound or silence.
+  - Results list, saved as `Tests/results-….txt`, and logged (tag CrateTest) so they're in bug reports.
+- Gear list tidied: phone-internal routes hidden, repeats merged.
+- C++ syntax-checked against Oboe 1.11.2 headers; Kotlin only checked by the cloud build.
+
+### Tonight's test round (hub + 2i2)
+1. Install the new version. First screen: gear panel should list the 2i2 once, without the "type 24/25/28" entries.
+2. Gear tests → Start listening; allow the microphone. Play a record: both meters move, no CLIP.
+3. Round trip through the mixer (2i2 out → WARM2 line in; record out → 2i2 in), then through the FX loop.
+4. Record 20 seconds; check the WAV on the laptop.
+5. Pads with a record playing: does it feel instant?
+6. Other apps: Spotify and YouTube.
+7. Save results, then send one bug report (it should now hold real audio).
+
+### Still to do in Session 2
+- Push 2 (pads, lights, timing) when it's available.
+- Results note and plan changes after the tests.
 
 ## Decisions still open, needed for Session 3 (Records)
 1. Records as a web tool first, or straight into the app?
