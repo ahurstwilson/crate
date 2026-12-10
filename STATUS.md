@@ -48,7 +48,12 @@ Push 2 isn't available yet; the hub and 2i2 are available on the evening of 10 D
 - Gear list tidied: phone-internal routes hidden, repeats merged.
 - C++ syntax-checked against Oboe 1.11.2 headers; Kotlin only checked by the cloud build.
 
-### Tonight's test round (hub + 2i2)
+### Cables (10 Dec)
+The user's RCA ↔ 6.35 mm jack cables aren't to hand tonight, so the FX loop, round-trip and turntable-recording tests wait. Needed: 2 × "2× RCA to 2× 6.35 mm mono jack" (WARM2 FX send/record out → 2i2 inputs; 2i2 line outputs → WARM2 FX return/line in). 2i2 Direct Monitor must be off for the FX loop.
+
+Tonight without cables: the hub charging the phone with the 2i2 connected; the 2i2 found and opened (Start listening says "Using: in/out Scarlett 2i2"); pads and other apps heard through headphones on the 2i2; a mic on input 1 if one with a cable is to hand.
+
+### Full test round once cables are here (hub + 2i2)
 1. Install the new version. First screen: gear panel should list the 2i2 once, without the "type 24/25/28" entries.
 2. Gear tests → Start listening; allow the microphone. Play a record: both meters move, no CLIP.
 3. Round trip through the mixer (2i2 out → WARM2 line in; record out → 2i2 in), then through the FX loop.
