@@ -44,6 +44,7 @@ Push 2 isn't available yet; the hub and 2i2 are available on the evening of 10 D
   - Results list, saved as `Tests/results-….txt`, and logged (tag CrateTest) so they're in bug reports.
   6. Push 2 (`core/push/Push2.kt`, Android MIDI, no USB prompt): switches Push 2 to User mode (sysex F0 00 21 1D 01 01 0A 01 F7), pads in four coloured quarters play the four test sounds with velocity, flash white while held; MIDI-arrival-to-audio timing kept apart from screen pads; other buttons shown as hex. Not yet tried on a real Push 2.
 - Round 1 (10 Dec, office, phone only): the user saw nothing happen on "Record 20 seconds". Likely cause: listening wasn't started and the message only went to the results list at the bottom. Now the record, delay and Push tests start listening by themselves, show progress, and fail with a reason if no audio arrives.
+- Round 1, continued (0.1.11, office): recording test with the phone's mic works. The file saved to Music/Crate/Tests and played back fine on the phone with headphones. Drive backup isn't built yet; the user shares files to Drive by hand.
 - Gear list tidied: phone-internal routes hidden, repeats merged.
 - C++ syntax-checked against Oboe 1.11.2 headers; Kotlin only checked by the cloud build.
 
