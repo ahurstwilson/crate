@@ -3,7 +3,7 @@
 Update this at the end of every session.
 
 ## Where we are
-Session 4 (Recorder, part a) first version built (11 Dec 2026), waiting for its first test round. Session 2 (Test app) is still open for the gear tests. Session 3 (Records) first version done (v0.1.26); its deck tests wait until the turntables and mixer are back. Session 1 (Setup) is done. Release v0.1.4 installed on the Pixel on 10 Dec 2026, and v0.1.6 installed over it as an update (same key works).
+Session 4 (Recorder, part a) first version is in release v0.1.29 (11 Dec 2026), waiting for its first test round. Session 2 (Test app) is still open for the gear tests. Session 3 (Records) first version done (v0.1.26); its deck tests wait until the turntables and mixer are back. Session 1 (Setup) is done. Release v0.1.4 installed on the Pixel on 10 Dec 2026, and v0.1.6 installed over it as an update (same key works).
 
 ### Done in Session 1
 - Android project: Kotlin app, C++ audio engine on Oboe 1.11 (Prefab). Android Gradle Plugin 9.5, Gradle 9.9, target/compile SDK 37 (Android 17), min SDK 34. 64-bit ARM only (the Pixel 10).
@@ -146,7 +146,7 @@ Not tried yet either: the import with the phone locked (Discogs → More → Re-
 Later, if wanted: tap BPM on a Push 2 pad (after the Push 2 test), BPMs written back to Discogs notes, cover pictures. Exact BPM and tempo maps come with the Recorder.
 
 ## Session 4, Recorder (a): first version built (11 Dec 2026)
-Built on branch `claude/jolly-hamilton-ezll2y`; the release APK comes once it's merged into main. The gear-test screen and the audio engine weren't changed (the Recorder uses the engine's existing recording path).
+Built on branch `claude/jolly-hamilton-ezll2y`, merged into main: release v0.1.29. The gear-test screen and the audio engine weren't changed (the Recorder uses the engine's existing recording path).
 
 ### Built
 - First screen: "Open Recorder" and "Open Crate (your recordings)".
