@@ -3,7 +3,7 @@
 Update this at the end of every session.
 
 ## Where we are
-Session 2 (Test app) is in progress. Session 3 (Records) first version built, waiting for its first test round. Session 1 (Setup) is done. Release v0.1.4 installed on the Pixel on 10 Dec 2026, and v0.1.6 installed over it as an update (same key works).
+Session 2 (Test app) is in progress. Session 3 (Records) first version done (v0.1.26); its deck tests wait until the turntables and mixer are back. Next: Session 4, Recorder (a). Session 1 (Setup) is done. Release v0.1.4 installed on the Pixel on 10 Dec 2026, and v0.1.6 installed over it as an update (same key works).
 
 ### Done in Session 1
 - Android project: Kotlin app, C++ audio engine on Oboe 1.11 (Prefab). Android Gradle Plugin 9.5, Gradle 9.9, target/compile SDK 37 (Android 17), min SDK 34. 64-bit ARM only (the Pixel 10).
@@ -137,6 +137,20 @@ Waits for the decks: Trainer, Listen from a turntable, the pitch guide for real.
 7. Records list → Tracks by BPM, with a from/to range.
 8. Trainer → New round (needs 2+ tapped tracks). Later, at the decks, try a round for real.
 9. Tell me: anything confusing, wrong, or missing; send a bug report if something breaks.
+
+### Records: parked until the decks are back (11 Dec)
+The user wants to test the rest with the decks, and asked to move on to the next part. Waiting for the decks:
+- Listen from a turntable through the 2i2 (and Electric Relaxation again: expect about 98.2 on 0.1.26).
+- Trainer rounds; the pitch guide in real use; whether the fader positions read right on the AT-LP140XPs.
+Not tried yet either: the import with the phone locked (Discogs → More → Re-read every tracklist, then lock), online lookup, keys "works with" on two tracks known to mix.
+Later, if wanted: tap BPM on a Push 2 pad (after the Push 2 test), BPMs written back to Discogs notes, cover pictures. Exact BPM and tempo maps come with the Recorder.
+
+## Next: Session 4, Recorder (a)
+User asked on 11 Dec to build the next part. From the plan: the Crate library, crash-safe recording (2i2, other apps, mic), "now playing" tracklists from Records, Drive backup. Part (b), later: levels, set review, drift.
+Things to settle at the start of that session:
+- Drive backup needs a Google sign-in set up for the app (a Google Cloud project, done once). Or start with "share to Drive" by hand, as bug reports do now.
+- Session 2 is still open and also changes the audio engine (`core/audio`): pull main first, and keep changes there small.
+- The WARM2 and decks are lent out: first tests can record the laptop through the 2i2 (cable: 3.5 mm stereo to 2 × 6.35 mm mono jack, which the user has), other apps, or the phone mic.
 
 ## Session 3 brief (the user said go on 10 Dec 2026)
 Started early, alongside Session 2: the Session 2 tests left need the cables, the Push 2 or somewhere sound can be played, and Records needs no audio. Session 2 stays open for those test results; Session 3 runs in its own session.
