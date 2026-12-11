@@ -18,7 +18,7 @@ import androidx.core.view.WindowInsetsCompat
 import kotlin.math.log10
 
 /** Small layout helpers shared by the Recorder and Crate screens. */
-internal class Ui(private val context: Context) {
+class Ui(private val context: Context) {
     fun dp(v: Int) = (v * context.resources.displayMetrics.density).toInt()
 
     /** A scrolling page with room at the bottom for the bug button, clear of the system bars. */

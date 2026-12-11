@@ -120,6 +120,46 @@ object AudioEngine {
         nativePadHit(pad, eventTimeNanos, velocity, if (fromPush) 1 else 0)
     fun resetPadStats() = nativeResetPadStats()
 
+    /**
+     * The Sampler's part of the engine: one stereo sample at 48 kHz, cut into up to 64 slices,
+     * one per pad. The streams must be running (startStreams, input not needed) to hear it.
+     */
+    object Sampler {
+        const val PADS = 64
+        // Pad settings, in this order (shared with engine.cpp):
+        const val PITCH = 0    // semitones
+        const val VOLUME = 1   // 0..2, 1 = as it is
+        const val PAN = 2      // -1 left .. 1 right
+        const val REVERSE = 3  // 0/1
+        const val ATTACK = 4   // ms
+        const val RELEASE = 5  // ms
+        const val FILTER = 6   // -1 low-pass .. 0 off .. 1 high-pass
+        const val MODE = 7     // 0 one-shot, 1 hold, 2 loop
+        const val CHOKE = 8    // 0 none, 1..4
+        const val PARAMS = 9
+
+        /** Interleaved stereo, 48 kHz. Stops anything playing. Copies the data: call off the main thread. */
+        fun load(stereo: FloatArray, frames: Int) = AudioEngine.nativeSamplerLoad(stereo, frames)
+        /** Slice i ([starts] to [ends], in frames) goes on pad i. */
+        fun slices(starts: IntArray, ends: IntArray) = AudioEngine.nativeSamplerSlices(starts, ends)
+        fun pad(pad: Int, params: FloatArray) = AudioEngine.nativeSamplerPad(pad, params)
+        fun hit(pad: Int, eventTimeNanos: Long, velocity: Float = 1f, fromPush: Boolean = false) =
+            AudioEngine.nativeSamplerHit(pad, eventTimeNanos, velocity, if (fromPush) 1 else 0)
+        /** Finger off: hold and loop pads fade out. */
+        fun release(pad: Int) = AudioEngine.nativeSamplerRelease(pad)
+        fun stopAll() = AudioEngine.nativeSamplerStopAll()
+
+        fun status(): State {
+            val s = AudioEngine.nativeSamplerStatus()
+            return State((s[0].toLong() and 0xFFFFFFFFL) or (s[1].toLong() shl 32), s[2].toInt(), s[3].toLong(), s[4].toInt())
+        }
+
+        /** [playing]: bit n set while pad n sounds. [lastPad] was started last; [lastFrame] is where it is now (-1 if stopped). */
+        data class State(val playing: Long, val lastPad: Int, val lastFrame: Long, val voices: Int) {
+            fun isPlaying(pad: Int) = (playing and (1L shl pad)) != 0L
+        }
+    }
+
     fun recordStart() = nativeRecordStart()
     fun recordStop() = nativeRecordStop()
     /** Interleaved stereo floats. Returns how many samples were filled. */
@@ -199,6 +239,13 @@ object AudioEngine {
     private external fun nativeAnalyseLatency(): DoubleArray
     private external fun nativePadHit(pad: Int, eventNanos: Long, velocity: Float, source: Int)
     private external fun nativeResetPadStats()
+    private external fun nativeSamplerLoad(stereo: FloatArray, frames: Int)
+    private external fun nativeSamplerSlices(starts: IntArray, ends: IntArray)
+    private external fun nativeSamplerPad(pad: Int, params: FloatArray)
+    private external fun nativeSamplerHit(pad: Int, eventNanos: Long, velocity: Float, source: Int)
+    private external fun nativeSamplerRelease(pad: Int)
+    private external fun nativeSamplerStopAll()
+    private external fun nativeSamplerStatus(): DoubleArray
     private external fun nativeRecordStart()
     private external fun nativeRecordStop()
     private external fun nativeRecordRead(buffer: FloatArray): Int

@@ -1,0 +1,159 @@
+package app.crate.feature.sampler
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.sin
+import kotlin.random.Random
+
+class SamplerTest {
+    private val rate = 48_000
+
+    /** Quiet hiss with drum-like hits (a noise burst plus a low thump) at [atMs]. */
+    private fun hits(lengthMs: Int, atMs: List<Int>, loud: List<Float> = atMs.map { 0.8f }): FloatArray {
+        val rnd = Random(7)
+        val x = FloatArray(lengthMs * rate / 1000) { (rnd.nextFloat() - 0.5f) * 0.002f }
+        for ((h, ms) in atMs.withIndex()) {
+            val s = ms * rate / 1000
+            for (i in 0 until rate / 5) {
+                if (s + i >= x.size) break
+                val t = i.toDouble() / rate
+                x[s + i] += (loud[h] * ((rnd.nextFloat() - 0.5f) * exp(-t * 40) + 0.6 * sin(2 * PI * 80 * t) * exp(-t * 12))).toFloat()
+            }
+        }
+        return x
+    }
+
+    @Test fun hitsAreFoundJustBeforeEachHit() {
+        val at = listOf(100, 600, 1100, 1350, 1600, 2300, 2900)
+        val x = hits(3500, at)
+        val cuts = Slicer.hits(x, rate, 0.5f)
+        assertEquals("cuts $cuts", at.size, cuts.size)
+        for ((c, ms) in cuts.zip(at)) {
+            val diffMs = (c - ms * rate / 1000) * 1000.0 / rate
+            assertTrue("cut at ${c * 1000.0 / rate} ms for a hit at $ms ms", diffMs in -5.0..0.5)
+        }
+    }
+
+    @Test fun hitsOverMusicBehindThem() {
+        val at = listOf(200, 700, 1200, 1700, 2200)
+        val x = hits(2800, at)
+        // A steady chord underneath, about as loud as the hits.
+        for (i in x.indices) {
+            val t = i.toDouble() / rate
+            x[i] += (0.15 * (sin(2 * PI * 220 * t) + sin(2 * PI * 277 * t) + sin(2 * PI * 330 * t))).toFloat()
+        }
+        val cuts = Slicer.hits(x, rate, 0.5f)
+        // The chord starts at 0, so that's a cut too.
+        assertEquals("cuts $cuts", at.size + 1, cuts.size)
+        for ((c, ms) in cuts.drop(1).zip(at)) {
+            val diffMs = (c - ms * rate / 1000) * 1000.0 / rate
+            assertTrue("cut at ${c * 1000.0 / rate} ms for a hit at $ms ms", diffMs in -5.0..0.5)
+        }
+    }
+
+    @Test fun sensitivityDecidesHowManyHits() {
+        val at = listOf(100, 500, 900, 1300, 1700, 2100)
+        val x = hits(2600, at, listOf(0.9f, 0.08f, 0.9f, 0.08f, 0.9f, 0.08f))
+        val few = Slicer.hits(x, rate, 0.1f)
+        val many = Slicer.hits(x, rate, 0.9f)
+        assertEquals("few $few", 3, few.size)
+        assertEquals("many $many", 6, many.size)
+    }
+
+    @Test fun soundAtTheVeryStartGetsACut() {
+        val x = hits(1500, listOf(0, 700))
+        val cuts = Slicer.hits(x, rate, 0.5f)
+        assertEquals(0L, cuts.first())
+        assertEquals(2, cuts.size)
+    }
+
+    @Test fun silenceIsOneSlice() {
+        assertEquals(listOf(0L), Slicer.hits(FloatArray(rate), rate, 0.5f))
+    }
+
+    @Test fun neverMoreThanAskedFor() {
+        val x = hits(10_000, (0 until 100).map { 50 + it * 95 })
+        assertTrue(Slicer.hits(x, rate, 1f, 64).size <= 64)
+        assertTrue(Slicer.hits(x, rate, 1f, 16).size <= 16)
+    }
+
+    @Test fun snapFindsAZeroCrossingNearby() {
+        val x = FloatArray(rate) { sin(2 * PI * 100 * it / rate).toFloat() } // crosses zero every 240 samples
+        val at = 1000L
+        val s = Slicer.snap(x, at, rate)
+        assertTrue("snapped to $s", abs(s - at) <= rate * 3 / 1000)
+        assertTrue(abs(x[s.toInt()]) < 0.02f)
+    }
+
+    @Test fun equalPartsAreEqual() {
+        val x = FloatArray(rate * 2) { sin(2 * PI * 440 * it / rate).toFloat() }
+        val cuts = Slicer.equal(x, rate, 8)
+        assertEquals(8, cuts.size)
+        for ((i, c) in cuts.withIndex()) assertTrue(abs(c - x.size.toLong() * i / 8) <= rate * 3 / 1000)
+    }
+
+    @Test fun beatGridFromTheFirstBeat() {
+        val x = FloatArray(rate * 4)
+        val cuts = Slicer.beats(x, rate, 120.0, 1200, 1.0)
+        assertEquals(1200L, cuts[0])
+        assertEquals(1200L + rate / 2, cuts[1]) // silence: the quiet point is exactly on the grid
+        assertEquals(8, cuts.size) // 4 s at 120 = 8 beats, the first starting 25 ms in
+        assertEquals(16, Slicer.beats(x, rate, 120.0, 0, 0.5).size)
+    }
+
+    @Test fun bpmOfAShortLoopFromItsLength() {
+        // 2.5 s: 4 beats at 96, or 2 at 48, or 8 at 192
+        assertEquals(96.0, Slicer.guessBpm(FloatArray(rate * 5 / 2), rate), 0.01)
+    }
+
+    @Test fun bpmOfALongerBreakFromItsBeat() {
+        val beat = 60_000 / 93.0
+        val x = hits(16_000, (0 until 24).map { (it * beat).toInt() + 50 })
+        assertEquals(93.0, Slicer.guessBpm(x, rate), 0.3)
+    }
+
+    @Test fun resamplingKeepsTheNoteAndLevel() {
+        val from = 44_100
+        val x = FloatArray(from) { (0.5 * sin(2 * PI * 1000 * it / from)).toFloat() }
+        val y = Resample.channel(x, from, rate)
+        assertEquals(rate.toDouble(), y.size.toDouble(), 2.0)
+        // Middle part: the same 1 kHz tone at the same level.
+        val mid = y.copyOfRange(rate / 4, rate * 3 / 4)
+        val peak = mid.maxOf { abs(it) }
+        assertEquals(0.5, peak.toDouble(), 0.01)
+        var crossings = 0
+        for (i in 1 until mid.size) if (mid[i - 1] < 0 && mid[i] >= 0) crossings++
+        assertEquals(500.0, crossings.toDouble(), 2.0) // 0.5 s of 1 kHz
+    }
+
+    @Test fun monoBecomesStereo() {
+        val y = Resample.toStereo(floatArrayOf(0.1f, 0.2f, 0.3f), 1, rate, rate)
+        assertTrue(y.contentEquals(floatArrayOf(0.1f, 0.1f, 0.2f, 0.2f, 0.3f, 0.3f)))
+    }
+
+    @Test fun kitSavesAndOpensTheSame() {
+        val kit = Kit(frames = 96_000, cutBy = Kit.BEAT, bpm = 96.5, firstBeat = 1200, beatsPerSlice = 0.5,
+            from = From(From.RECORDING, "Saturday set", "Saturday set", 754_000, 20_000, "Artist – Title"))
+        kit.cuts.addAll(listOf(0L, 24_000L, 48_000L))
+        kit.pads[1].apply { pitch = 2f; reverse = true; mode = PadSettings.LOOP; choke = 3; filter = -0.4f }
+        val back = Kit.fromData(kit.toJson().toString())
+        assertEquals(kit.toJson().toString(), back.toJson().toString())
+        assertEquals(listOf(0L until 24_000L, 24_000L until 48_000L, 48_000L until 96_000L), back.slices())
+        assertEquals(2f, back.pads[1].toParams()[0])
+        assertEquals(Kit.PADS, back.pads.size)
+    }
+
+    @Test fun pushGridMatchesTheBanks() {
+        assertEquals(0 to 0, PushLayout.cell(0))        // A1 bottom left
+        assertEquals(3 to 3, PushLayout.cell(15))       // A16
+        assertEquals(0 to 4, PushLayout.cell(16))       // B1 bottom right block
+        assertEquals(4 to 0, PushLayout.cell(32))       // C1 top left block
+        assertEquals(7 to 7, PushLayout.cell(63))       // D16 top right
+        for (p in 0 until 64) { val (r, c) = PushLayout.cell(p); assertEquals(p, PushLayout.pad(r, c)) }
+        assertEquals("B3", Kit.padName(18))
+    }
+}

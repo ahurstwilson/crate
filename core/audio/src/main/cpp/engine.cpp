@@ -7,6 +7,9 @@
 //      * round-trip delay test: plays noise bursts out, finds them in the input afterwards
 //      * pads: four built-in drum sounds with velocity, played from the screen or Push 2,
 //        with hit-to-sound timing kept separately for each
+//  - Sampler (Session 6): one stereo sample cut into up to 64 slices, one per pad, each with
+//    pitch, volume, pan, filter, attack, release, reverse, one-shot/hold/loop and a choke group.
+//  When no input runs, what the engine plays goes into the 30-second memory instead.
 //  The audio callback never locks, allocates or logs.
 
 #include <jni.h>
@@ -171,6 +174,48 @@ std::vector<double> probe() {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Sampler voices. Owned by the audio thread; the control side only writes atomics.
+namespace sampler {
+constexpr int kPads = 64;
+constexpr int kVoices = 32;
+// Pad settings, shared with AudioEngine.kt (Sampler.PARAMS):
+// 0 pitch (semitones), 1 volume (0..2, 1 = as recorded), 2 pan (-1..1), 3 reverse (0/1),
+// 4 attack ms, 5 release ms, 6 filter (-1 low-pass .. 0 off .. 1 high-pass),
+// 7 mode (0 one-shot, 1 hold, 2 loop), 8 choke group (0 none, 1..4)
+constexpr int kParams = 9;
+enum { kPitch, kVolume, kPan, kReverse, kAttack, kRelease, kFilter, kMode, kChoke };
+enum { kOneShot = 0, kHold = 1, kLoop = 2 };
+constexpr float kQuickFadeFrames = kRate * 0.005f;  // choke and retrigger: 5 ms
+constexpr float kMinFadeFrames = kRate * 0.002f;    // 2 ms so nothing clicks
+
+struct Voice {
+    bool active = false;
+    int pad = 0;
+    int64_t start = 0, end = 0;  // frames in the sample, end exclusive
+    double pos = 0;              // frame position (fractional)
+    bool reverse = false;
+    int mode = kOneShot;
+    int choke = 0;
+    float velocity = 1;
+    float env = 0;
+    float attackInc = 1;
+    bool releasing = false;
+    float releaseDec = 0;
+    float s1[2] = {0, 0}, s2[2] = {0, 0};  // filter state, per channel
+    uint32_t age = 0;
+};
+
+static inline float hermite(float xm1, float x0, float x1, float x2, float t) {
+    const float c = (x1 - xm1) * 0.5f;
+    const float v = x0 - x1;
+    const float w = c + v;
+    const float a = w + v + (x2 - x0) * 0.5f;
+    const float b = w + a;
+    return ((((a * t) - b) * t + c) * t + x0);
+}
+}  // namespace sampler
+
+// ---------------------------------------------------------------------------------------------
 class Engine : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErrorCallback {
 public:
     static constexpr int kMaxFrames = 8192;
@@ -202,6 +247,14 @@ public:
         fifo_.init(static_cast<size_t>(kRate) * 2 * 6);  // 6 s of stereo
         for (int p = 0; p < kPads; ++p) { padTrigger_[p].store(0); padVelocity_[p].store(1.f); padSource_[p].store(0); }
         resetPadStats();
+        for (int p = 0; p < sampler::kPads; ++p) {
+            smpStart_[p].store(0); smpEnd_[p].store(0);
+            smpHit_[p].store(0); smpVel_[p].store(1.f); smpSource_[p].store(0); smpRelease_[p].store(0);
+            for (int k = 0; k < sampler::kParams; ++k) smpParam_[p][k].store(0.f);
+            smpParam_[p][sampler::kVolume].store(1.f);
+        }
+        smpBuf_.assign(kMaxFrames * 2, 0.f);
+        outTmp_.assign(kMaxFrames * 2, 0);
     }
 
     // Returns an empty string when started, else a reason.
@@ -411,6 +464,63 @@ public:
         padSkipped_.store(0);
     }
 
+    // ------------------------------------------------------------------- sampler (control side)
+
+    // Replaces the sample. Voices stop. Safe while the sound runs: waits for the audio thread
+    // to finish the buffer it's on before touching the data.
+    void samplerLoad(const float *stereo, int64_t frames) {
+        std::lock_guard<std::mutex> lock(samplerMutex_);
+        smpReady_.store(false, std::memory_order_release);
+        waitForCallbacks();
+        smpData_.assign(stereo, stereo + frames * 2);
+        smpFrames_ = frames;
+        smpKill_.store(true);
+        smpReady_.store(frames > 0, std::memory_order_release);
+        LOGI("sampler: loaded %lld frames (%.1f s)", (long long) frames, double(frames) / kRate);
+    }
+
+    // Slice [start, end) frames for each pad; pads past count are emptied.
+    void samplerSlices(const int *starts, const int *ends, int count) {
+        for (int p = 0; p < sampler::kPads; ++p) {
+            int64_t a = 0, b = 0;
+            if (p < count) { a = std::max(0, starts[p]); b = std::max<int64_t>(a, ends[p]); }
+            smpStart_[p].store(a);
+            smpEnd_[p].store(b);
+        }
+    }
+
+    void samplerPad(int pad, const float *params, int count) {
+        if (pad < 0 || pad >= sampler::kPads) return;
+        for (int k = 0; k < std::min(count, sampler::kParams); ++k) smpParam_[pad][k].store(params[k]);
+    }
+
+    void samplerHit(int pad, int64_t eventNanos, float velocity, int source) {
+        if (pad < 0 || pad >= sampler::kPads) return;
+        smpVel_[pad].store(std::clamp(velocity, 0.05f, 1.f));
+        smpSource_[pad].store(source == 1 ? 1 : 0);
+        smpHit_[pad].store(eventNanos > 0 ? eventNanos : nowNanos());
+    }
+
+    void samplerRelease(int pad) {
+        if (pad < 0 || pad >= sampler::kPads) return;
+        smpRelease_[pad].store(1);
+    }
+
+    void samplerStopAll() { smpStopAll_.store(true); }
+
+    // 0 playing pads 0-31 (bits), 1 playing pads 32-63, 2 last pad started (-1), 3 its position
+    // in frames, 4 voices playing
+    std::vector<double> samplerStatus() {
+        std::vector<double> s(5, 0.0);
+        const uint64_t m = smpPlaying_.load();
+        s[0] = double(m & 0xFFFFFFFFull);
+        s[1] = double(m >> 32);
+        s[2] = smpLastPad_.load();
+        s[3] = double(smpLastPos_.load());
+        s[4] = smpVoiceCount_.load();
+        return s;
+    }
+
     void recordStart() { fifo_.clear(); recDropped_.store(0); recording_.store(true); }
     void recordStop() { recording_.store(false); }
     size_t recordRead(float *out, size_t max) { return fifo_.pop(out, max); }
@@ -457,6 +567,8 @@ public:
             }
         }
 
+        renderSampler(n, callbackNs);
+
         float pl = 0, pr = 0;
         const bool rec = recording_.load(std::memory_order_relaxed);
         const bool lat = latState_.load(std::memory_order_relaxed) == 1;
@@ -492,13 +604,21 @@ public:
                     if (latFrame_ == kLatFrames) latState_.store(2);
                 }
             }
-            o = std::clamp(o, -1.f, 1.f);
-            for (int c = 0; c < outCh; ++c) out[i * outCh + c] = o;
+            const float oL = softClip(o + smpBuf_[i * 2]);
+            const float oR = softClip(o + smpBuf_[i * 2 + 1]);
+            if (outCh == 1) out[i] = 0.5f * (oL + oR);
+            else { out[i * outCh] = oL; out[i * outCh + 1] = oR; }
+            outTmp_[i * 2] = toInt16(oL);
+            outTmp_[i * 2 + 1] = toInt16(oR);
         }
         if (inCh > 0) {
             gRing.write(ringTmp_.data(), static_cast<size_t>(n) * 2);
             if (rec && !fifo_.push(recTmp_.data(), static_cast<size_t>(n) * 2)) recDropped_.fetch_add(n * 2);
+        } else {
+            // Nothing coming in: keep what's played, so a bug report from the Sampler has sound.
+            gRing.write(outTmp_.data(), static_cast<size_t>(n) * 2);
         }
+        callbacks_.fetch_add(1, std::memory_order_release);
         peakMax(peakL_, pl);
         peakMax(peakR_, pr);
         (void) stream;
@@ -512,6 +632,162 @@ public:
     }
 
 private:
+    // Leaves everything below 0.9 alone and rounds off the rest, so many pads at once don't crackle.
+    static float softClip(float x) {
+        const float a = std::fabs(x);
+        if (a <= 0.9f) return x;
+        const float y = 0.9f + 0.1f * std::tanh((a - 0.9f) / 0.1f);
+        return x < 0 ? -y : y;
+    }
+
+    void waitForCallbacks() {
+        // Two callbacks later, the one that might have been reading has finished. If none come
+        // (sound stopped), nothing is reading.
+        const uint64_t c = callbacks_.load(std::memory_order_acquire);
+        for (int i = 0; i < 100; ++i) {
+            if (callbacks_.load(std::memory_order_acquire) >= c + 2) return;
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+    }
+
+    static void startRelease(sampler::Voice &v, float frames) {
+        if (v.releasing && v.releaseDec * frames >= v.env) return;  // already fading at least as fast
+        v.releasing = true;
+        v.releaseDec = v.env / std::max(1.f, frames);
+    }
+
+    // Audio thread: mixes the sampler's voices into smpBuf_ (stereo).
+    void renderSampler(int n, int64_t callbackNs) {
+        using namespace sampler;
+        std::fill(smpBuf_.begin(), smpBuf_.begin() + n * 2, 0.f);
+        const bool ready = smpReady_.load(std::memory_order_acquire);
+        if (!ready || smpKill_.exchange(false) || smpStopAll_.exchange(false)) {
+            for (auto &v : voices_) v.active = false;
+            if (!ready) { for (auto &h : smpHit_) h.store(0); smpPlaying_.store(0); smpVoiceCount_.store(0); return; }
+        }
+        const float *data = smpData_.data();
+        const int64_t total = smpFrames_;
+
+        // New hits, then releases.
+        for (int p = 0; p < sampler::kPads; ++p) {
+            const int64_t t = smpHit_[p].exchange(0);
+            if (t == 0) continue;
+            const int64_t a = smpStart_[p].load(), b = std::min<int64_t>(smpEnd_[p].load(), total);
+            if (b - a < 2) continue;
+            const int choke = int(smpParam_[p][kChoke].load());
+            for (auto &v : voices_) {
+                // A pad cuts itself off, and its choke group.
+                if (v.active && (v.pad == p || (choke > 0 && v.choke == choke))) startRelease(v, kQuickFadeFrames);
+            }
+            Voice *slot = nullptr;
+            for (auto &v : voices_) if (!v.active) { slot = &v; break; }
+            if (!slot) {
+                slot = &voices_[0];
+                for (auto &v : voices_) if (v.age < slot->age) slot = &v;
+            }
+            Voice &v = *slot;
+            v = Voice();
+            v.active = true;
+            v.pad = p;
+            v.start = a;
+            v.end = b;
+            v.reverse = smpParam_[p][kReverse].load() > 0.5f;
+            v.pos = v.reverse ? double(b - 1) : double(a);
+            v.mode = int(smpParam_[p][kMode].load());
+            v.choke = choke;
+            v.velocity = smpVel_[p].load();
+            v.attackInc = 1.f / std::max(kMinFadeFrames, smpParam_[p][kAttack].load() * kRate / 1000.f);
+            v.age = ++voiceAge_;
+            smpLastPad_.store(p);
+            smpRelease_[p].store(0);
+            const int src = smpSource_[p].load();
+            const int64_t d = std::max<int64_t>(0, callbackNs - t);
+            if (d > 500000000LL) { padSkipped_.fetch_add(1); continue; }
+            padHits_[src].fetch_add(1);
+            padSumNs_[src].fetch_add(d);
+            if (d > padMaxNs_[src].load()) padMaxNs_[src].store(d);
+        }
+        for (int p = 0; p < sampler::kPads; ++p) {
+            if (!smpRelease_[p].exchange(0)) continue;
+            const float rel = std::max(kMinFadeFrames, smpParam_[p][kRelease].load() * kRate / 1000.f);
+            for (auto &v : voices_) if (v.active && v.pad == p && v.mode != kOneShot) startRelease(v, rel);
+        }
+
+        uint64_t playing = 0;
+        int count = 0;
+        int64_t lastPos = -1;
+        uint32_t newest = 0;
+        for (auto &v : voices_) {
+            if (!v.active) continue;
+            const auto &P = smpParam_[v.pad];
+            const double step = std::pow(2.0, std::clamp(P[kPitch].load(), -48.f, 48.f) / 12.0);
+            const float vol = std::clamp(P[kVolume].load(), 0.f, 2.f) * v.velocity;
+            const float angle = (std::clamp(P[kPan].load(), -1.f, 1.f) + 1.f) * float(M_PI) / 4.f;
+            const float gl = vol * std::cos(angle) * float(M_SQRT2), gr = vol * std::sin(angle) * float(M_SQRT2);
+            const float release = std::max(kMinFadeFrames, P[kRelease].load() * kRate / 1000.f);
+            // Filter: Simper's state-variable filter, cutoff from the one-knob setting.
+            const float f = std::clamp(P[kFilter].load(), -1.f, 1.f);
+            const int ftype = f < -0.02f ? 1 : (f > 0.02f ? 2 : 0);
+            float a1 = 0, a2 = 0, a3 = 0;
+            const float k = 1.2f;
+            if (ftype != 0) {
+                const float fc = ftype == 1 ? 20000.f * std::pow(100.f / 20000.f, -f) : 20.f * std::pow(5000.f / 20.f, f);
+                const float g = std::tan(float(M_PI) * std::min(fc, kRate * 0.45f) / kRate);
+                a1 = 1.f / (1.f + g * (g + k));
+                a2 = g * a1;
+                a3 = g * a2;
+            }
+            const int64_t a = v.start, b = v.end;
+            for (int i = 0; i < n && v.active; ++i) {
+                // Envelope
+                if (v.releasing) {
+                    v.env -= v.releaseDec;
+                    if (v.env <= 0) { v.active = false; break; }
+                } else if (v.env < 1) {
+                    v.env = std::min(1.f, v.env + v.attackInc);
+                }
+                // Read the sample with 4-point interpolation, clamped to the slice.
+                const int64_t i0 = int64_t(v.pos);
+                const float t = float(v.pos - double(i0));
+                auto at = [&](int64_t idx, int c) { return data[std::clamp(idx, a, b - 1) * 2 + c]; };
+                float s[2];
+                for (int c = 0; c < 2; ++c) s[c] = hermite(at(i0 - 1, c), at(i0, c), at(i0 + 1, c), at(i0 + 2, c), t);
+                if (ftype != 0) {
+                    for (int c = 0; c < 2; ++c) {
+                        const float v3 = s[c] - v.s2[c];
+                        const float v1 = a1 * v.s1[c] + a2 * v3;
+                        const float v2 = v.s2[c] + a2 * v.s1[c] + a3 * v3;
+                        v.s1[c] = 2 * v1 - v.s1[c];
+                        v.s2[c] = 2 * v2 - v.s2[c];
+                        s[c] = ftype == 1 ? v2 : s[c] - k * v1 - v2;
+                    }
+                }
+                smpBuf_[i * 2] += s[0] * gl * v.env;
+                smpBuf_[i * 2 + 1] += s[1] * gr * v.env;
+                // Move on; loop, or fade out before the end so it never clicks.
+                v.pos += v.reverse ? -step : step;
+                if (v.mode == kLoop) {
+                    if (!v.reverse && v.pos >= double(b)) v.pos -= double(b - a);
+                    if (v.reverse && v.pos < double(a)) v.pos += double(b - a);
+                } else {
+                    const double left = (v.reverse ? v.pos - double(a) : double(b) - v.pos) / step;
+                    if (left <= 0) { v.active = false; break; }
+                    // One-shot: the release is a fade-out at the end of the slice.
+                    const float fade = v.mode == kOneShot ? std::min(release, float(double(b - a) / step * 0.5)) : kMinFadeFrames;
+                    if (left <= fade) startRelease(v, float(left));
+                }
+            }
+            if (v.active) {
+                playing |= (1ull << v.pad);
+                ++count;
+                if (v.age >= newest) { newest = v.age; lastPos = int64_t(v.pos); }
+            }
+        }
+        smpPlaying_.store(playing);
+        smpVoiceCount_.store(count);
+        smpLastPos_.store(lastPos);
+    }
+
     static int16_t toInt16(float v) {
         v = std::clamp(v, -1.f, 1.f);
         return static_cast<int16_t>(std::lrint(v * 32767.f));
@@ -529,6 +805,9 @@ private:
         if (input_) { input_->stop(); input_->close(); input_.reset(); }
         latState_.store(0);
         for (auto &v : voicePos_) v = -1;
+        for (auto &v : voices_) v.active = false;
+        smpPlaying_.store(0);
+        smpVoiceCount_.store(0);
     }
 
     void makePadSounds() {
@@ -604,6 +883,30 @@ private:
     std::atomic<int64_t> padSumNs_[2];
     std::atomic<int64_t> padMaxNs_[2];
     std::atomic<int> padSkipped_{0};
+
+    // Sampler
+    std::mutex samplerMutex_;
+    std::vector<float> smpData_;
+    int64_t smpFrames_ = 0;
+    std::atomic<bool> smpReady_{false};
+    std::atomic<bool> smpKill_{false};
+    std::atomic<bool> smpStopAll_{false};
+    std::atomic<int64_t> smpStart_[sampler::kPads];
+    std::atomic<int64_t> smpEnd_[sampler::kPads];
+    std::atomic<float> smpParam_[sampler::kPads][sampler::kParams];
+    std::atomic<int64_t> smpHit_[sampler::kPads];
+    std::atomic<float> smpVel_[sampler::kPads];
+    std::atomic<int> smpSource_[sampler::kPads];
+    std::atomic<int> smpRelease_[sampler::kPads];
+    std::atomic<uint64_t> smpPlaying_{0};
+    std::atomic<int> smpVoiceCount_{0};
+    std::atomic<int> smpLastPad_{-1};
+    std::atomic<int64_t> smpLastPos_{-1};
+    std::atomic<uint64_t> callbacks_{0};
+    sampler::Voice voices_[sampler::kVoices];
+    uint32_t voiceAge_ = 0;
+    std::vector<float> smpBuf_;
+    std::vector<int16_t> outTmp_;
 };
 
 Engine &engine() {
@@ -686,6 +989,54 @@ Java_app_crate_core_audio_AudioEngine_nativePadHit(JNIEnv *, jobject, jint pad, 
 JNIEXPORT void JNICALL
 Java_app_crate_core_audio_AudioEngine_nativeResetPadStats(JNIEnv *, jobject) {
     crate::engine().resetPadStats();
+}
+
+JNIEXPORT void JNICALL
+Java_app_crate_core_audio_AudioEngine_nativeSamplerLoad(JNIEnv *env, jobject, jfloatArray stereo, jint frames) {
+    const jsize len = env->GetArrayLength(stereo);
+    const int64_t usable = std::min<int64_t>(frames, len / 2);
+    jfloat *data = env->GetFloatArrayElements(stereo, nullptr);
+    if (!data) return;
+    crate::engine().samplerLoad(data, usable);
+    env->ReleaseFloatArrayElements(stereo, data, JNI_ABORT);
+}
+
+JNIEXPORT void JNICALL
+Java_app_crate_core_audio_AudioEngine_nativeSamplerSlices(JNIEnv *env, jobject, jintArray starts, jintArray ends) {
+    const jsize n = std::min(env->GetArrayLength(starts), env->GetArrayLength(ends));
+    std::vector<jint> a(static_cast<size_t>(n)), b(static_cast<size_t>(n));
+    env->GetIntArrayRegion(starts, 0, n, a.data());
+    env->GetIntArrayRegion(ends, 0, n, b.data());
+    crate::engine().samplerSlices(a.data(), b.data(), n);
+}
+
+JNIEXPORT void JNICALL
+Java_app_crate_core_audio_AudioEngine_nativeSamplerPad(JNIEnv *env, jobject, jint pad, jfloatArray params) {
+    const jsize n = env->GetArrayLength(params);
+    std::vector<jfloat> p(static_cast<size_t>(n));
+    env->GetFloatArrayRegion(params, 0, n, p.data());
+    crate::engine().samplerPad(pad, p.data(), n);
+}
+
+JNIEXPORT void JNICALL
+Java_app_crate_core_audio_AudioEngine_nativeSamplerHit(JNIEnv *, jobject, jint pad, jlong eventNanos,
+                                                       jfloat velocity, jint source) {
+    crate::engine().samplerHit(pad, eventNanos, velocity, source);
+}
+
+JNIEXPORT void JNICALL
+Java_app_crate_core_audio_AudioEngine_nativeSamplerRelease(JNIEnv *, jobject, jint pad) {
+    crate::engine().samplerRelease(pad);
+}
+
+JNIEXPORT void JNICALL
+Java_app_crate_core_audio_AudioEngine_nativeSamplerStopAll(JNIEnv *, jobject) {
+    crate::engine().samplerStopAll();
+}
+
+JNIEXPORT jdoubleArray JNICALL
+Java_app_crate_core_audio_AudioEngine_nativeSamplerStatus(JNIEnv *env, jobject) {
+    return toJava(env, crate::engine().samplerStatus());
 }
 
 JNIEXPORT void JNICALL

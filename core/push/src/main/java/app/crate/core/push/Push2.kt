@@ -26,6 +26,8 @@ class Push2(context: Context, private val listener: Listener) {
         /** [row] 0 is the bottom row, [col] 0 the left. [timeNanos] on the System.nanoTime() clock. */
         fun onPadDown(row: Int, col: Int, velocity: Int, timeNanos: Long)
         fun onPadUp(row: Int, col: Int)
+        /** One of the 8 knobs above the screen turned: [index] 0–7 from the left, [delta] steps (+ clockwise). */
+        fun onKnob(index: Int, delta: Int) {}
         /** Anything else (buttons, encoders, touch strip), as hex, for the test screen. */
         fun onOtherMessage(hex: String) {}
         /** Plain-language state: found, not found, unplugged… */
@@ -164,6 +166,11 @@ class Push2(context: Context, private val listener: Listener) {
             type == 0x90 && isPad && d2 > 0 -> listener.onPadDown(pad / 8, pad % 8, d2, time)
             (type == 0x80 || (type == 0x90 && d2 == 0)) && isPad -> listener.onPadUp(pad / 8, pad % 8)
             type == 0xA0 -> Unit // pressure while holding a pad: ignored for now
+            type == 0xB0 && d1 in 71..78 -> {
+                // The knobs send how far they turned: 1–63 clockwise, 127 down to 65 anticlockwise.
+                listener.onKnob(d1 - 71, if (d2 < 64) d2 else d2 - 128)
+                listener.onOtherMessage("%02X %02X %02X".format(status, d1, d2))
+            }
             else -> listener.onOtherMessage("%02X %02X %02X".format(status, d1, d2))
         }
     }

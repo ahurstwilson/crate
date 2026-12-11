@@ -1,0 +1,386 @@
+package app.crate.feature.sampler
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.os.Handler
+import android.os.Looper
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
+import android.view.View
+import android.view.ViewConfiguration
+import kotlin.math.abs
+
+/** Pad colours for banks A–D, on the phone; Push 2 uses the nearest of its own (see [pushColour]). */
+internal object BankColours {
+    val screen = intArrayOf(0xFF1E88E5.toInt(), 0xFF43A047.toInt(), 0xFFE53935.toInt(), 0xFFB0BEC5.toInt())
+    fun of(pad: Int) = screen[(pad / Kit.BANK).coerceIn(0, 3)]
+}
+
+/**
+ * The sample's waveform with its cuts. Tap: play the slice there. Long-press: add a cut. Drag a
+ * cut's handle (the coloured tab at the top): move it. Drag elsewhere: scroll. Pinch: zoom.
+ */
+@SuppressLint("ClickableViewAccessibility")
+internal class WaveView(context: Context) : View(context) {
+    interface Listener {
+        fun onTap(frame: Long)
+        fun onLongPress(frame: Long)
+        fun onCutMoved(index: Int, frame: Long)
+    }
+
+    var listener: Listener? = null
+    private val density = context.resources.displayMetrics.density
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 11 * density; typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER; color = 0xFFFFFFFF.toInt()
+    }
+
+    // Loudest and quietest of each block of 64 frames, so drawing stays quick at any zoom.
+    private var mins = FloatArray(0)
+    private var maxs = FloatArray(0)
+    private var frames = 0L
+
+    var cuts: List<Long> = emptyList()
+        set(v) { field = v.sorted(); invalidate() }
+    /** The selected slice (by index), highlighted. */
+    var selected = -1
+        set(v) { field = v; invalidate() }
+    /** Where the last pad played is now, or -1. */
+    var playhead = -1L
+        set(v) { if (v != field) { field = v; invalidate() } }
+
+    /** 1 = whole sample. */
+    var zoom = 1f
+        private set
+    private var viewStart = 0.0 // frame at the left edge
+
+    init {
+        minimumHeight = (150 * density).toInt()
+    }
+
+    fun setSound(mono: FloatArray) {
+        frames = mono.size.toLong()
+        val blocks = (mono.size + BLOCK - 1) / BLOCK
+        mins = FloatArray(blocks)
+        maxs = FloatArray(blocks)
+        for (b in 0 until blocks) {
+            var lo = 0f; var hi = 0f
+            for (i in b * BLOCK until minOf(mono.size, (b + 1) * BLOCK)) { lo = minOf(lo, mono[i]); hi = maxOf(hi, mono[i]) }
+            mins[b] = lo; maxs[b] = hi
+        }
+        zoom = 1f
+        viewStart = 0.0
+        invalidate()
+    }
+
+    private val framesPerPixel: Double get() = if (width == 0) 1.0 else frames / zoom / width.toDouble()
+
+    fun zoomBy(factor: Float, aroundX: Float = width / 2f) {
+        if (frames == 0L || width == 0) return
+        val at = viewStart + aroundX * framesPerPixel
+        zoom = (zoom * factor).coerceIn(1f, maxOf(1f, frames / (width * 4f)))
+        viewStart = at - aroundX * framesPerPixel
+        clampView()
+        invalidate()
+    }
+
+    /** Scrolls so [frame] is in view. */
+    fun show(frame: Long) {
+        val span = width * framesPerPixel
+        if (frame < viewStart || frame > viewStart + span) { viewStart = frame - span / 4; clampView(); invalidate() }
+    }
+
+    private fun clampView() {
+        val span = width * framesPerPixel
+        viewStart = viewStart.coerceIn(0.0, maxOf(0.0, frames - span))
+    }
+
+    private fun xOf(frame: Long) = ((frame - viewStart) / framesPerPixel).toFloat()
+    private fun frameAt(x: Float) = (viewStart + x * framesPerPixel).toLong().coerceIn(0, maxOf(0, frames - 1))
+
+    override fun onDraw(canvas: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val top = 18 * density // room for the cut tabs
+        val mid = top + (h - top) / 2
+        val amp = (h - top) / 2 - 2 * density
+        paint.color = 0x22888888
+        canvas.drawRect(0f, top, w, h, paint)
+        if (frames == 0L) return
+
+        // The selected slice, shaded.
+        if (selected in cuts.indices) {
+            val a = xOf(cuts[selected])
+            val b = xOf(cuts.getOrNull(selected + 1) ?: frames)
+            paint.color = (BankColours.of(selected) and 0x00FFFFFF) or 0x33000000
+            canvas.drawRect(a, top, b, h, paint)
+        }
+        // What's before the first cut isn't on a pad: greyed.
+        val firstX = xOf(cuts.firstOrNull() ?: frames)
+        // Waveform
+        val fpp = framesPerPixel
+        paint.strokeWidth = maxOf(1f, density * 0.8f)
+        for (x in 0 until width) {
+            val f0 = viewStart + x * fpp
+            val b0 = (f0 / BLOCK).toInt().coerceIn(0, mins.size - 1)
+            val b1 = ((f0 + fpp) / BLOCK).toInt().coerceIn(b0, mins.size - 1)
+            var lo = 0f; var hi = 0f
+            for (b in b0..b1) { lo = minOf(lo, mins[b]); hi = maxOf(hi, maxs[b]) }
+            paint.color = if (x < firstX) 0xFF666666.toInt() else 0xFFCFD8DC.toInt()
+            canvas.drawLine(x.toFloat(), mid - hi * amp, x.toFloat(), mid - lo * amp + 1, paint)
+        }
+        // Cuts, with a numbered tab in the bank's colour.
+        for ((i, c) in cuts.withIndex()) {
+            val x = xOf(c)
+            if (x < -20 * density || x > w + 20 * density) continue
+            paint.color = BankColours.of(i)
+            paint.strokeWidth = if (i == selected) 2.5f * density else 1.5f * density
+            canvas.drawLine(x, top, x, h, paint)
+            val r = RectF(x, 0f, x + 22 * density, top)
+            canvas.drawRoundRect(r, 4 * density, 4 * density, paint)
+            canvas.drawText(Kit.padName(i), r.centerX(), top - 5 * density, text)
+        }
+        if (playhead >= 0) {
+            paint.color = 0xFFFFFFFF.toInt()
+            paint.strokeWidth = 2 * density
+            val x = xOf(playhead)
+            canvas.drawLine(x, top, x, h, paint)
+        }
+    }
+
+    // ---------------------------------------------------------------- touch
+
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    private val main = Handler(Looper.getMainLooper())
+    private var downX = 0f
+    private var lastX = 0f
+    private var dragging = -1   // cut being dragged
+    private var scrolling = false
+    private var longPressed = false
+    private var scaling = false
+    private val longPress = Runnable {
+        longPressed = true
+        performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        listener?.onLongPress(frameAt(downX))
+    }
+    private val scale = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        override fun onScaleBegin(d: ScaleGestureDetector): Boolean { scaling = true; main.removeCallbacks(longPress); return true }
+        override fun onScale(d: ScaleGestureDetector): Boolean { zoomBy(d.scaleFactor, d.focusX); return true }
+    })
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        scale.onTouchEvent(e)
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                parent?.requestDisallowInterceptTouchEvent(true)
+                downX = e.x; lastX = e.x
+                scrolling = false; longPressed = false; scaling = false
+                dragging = nearestCut(e.x, e.y)
+                if (dragging < 0) main.postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (scaling) return true
+                if (dragging >= 0) {
+                    val list = cuts.toMutableList()
+                    val lo = (list.getOrNull(dragging - 1) ?: -MIN_GAP) + MIN_GAP
+                    val hi = (list.getOrNull(dragging + 1) ?: (frames + MIN_GAP)) - MIN_GAP
+                    list[dragging] = frameAt(e.x).coerceIn(lo, maxOf(lo, hi))
+                    cuts = list
+                } else if (scrolling || abs(e.x - downX) > slop) {
+                    if (!scrolling) main.removeCallbacks(longPress)
+                    scrolling = true
+                    viewStart -= (e.x - lastX) * framesPerPixel
+                    clampView()
+                    invalidate()
+                }
+                lastX = e.x
+            }
+            MotionEvent.ACTION_UP -> {
+                main.removeCallbacks(longPress)
+                when {
+                    dragging >= 0 -> listener?.onCutMoved(dragging, cuts[dragging])
+                    !scrolling && !longPressed && !scaling -> listener?.onTap(frameAt(e.x))
+                }
+                dragging = -1
+            }
+            MotionEvent.ACTION_CANCEL -> { main.removeCallbacks(longPress); dragging = -1 }
+        }
+        return true
+    }
+
+    /** A cut whose tab (or line, near the top) is under the finger. */
+    private fun nearestCut(x: Float, y: Float): Int {
+        if (y > height * 0.6f) return -1
+        var best = -1
+        var bestD = 24 * density
+        for ((i, c) in cuts.withIndex()) {
+            val cx = xOf(c) + 8 * density // the tab sits just right of the line
+            val d = abs(cx - x)
+            if (d < bestD) { bestD = d; best = i }
+        }
+        return best
+    }
+
+    private companion object {
+        const val BLOCK = 64
+        const val MIN_GAP = Kit.RATE / 100L // cuts stay 10 ms apart
+    }
+}
+
+/**
+ * 16 pads, one bank. Pad 1 is bottom left, numbers go along then up, as on Push 2. Several fingers
+ * at once work. Touch-down plays straight away, using the moment the screen saw the finger.
+ */
+@SuppressLint("ClickableViewAccessibility")
+internal class PadGridView(context: Context) : View(context) {
+    interface Listener {
+        fun onPadDown(pad: Int, timeNanos: Long)
+        fun onPadUp(pad: Int)
+    }
+
+    var listener: Listener? = null
+    var bank = 0
+        set(v) { field = v; invalidate() }
+    var slices = 0
+        set(v) { field = v; invalidate() }
+    var selected = -1
+        set(v) { field = v; invalidate() }
+    var playing = 0L
+        set(v) { if (v != field) { field = v; invalidate() } }
+
+    private val density = context.resources.displayMetrics.density
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 15 * density; typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER
+    }
+    private val held = HashMap<Int, Int>() // pointer id -> pad
+    private val gap = 6 * density
+
+    init {
+        requestUnbufferedDispatch(InputDevice.SOURCE_CLASS_POINTER)
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val w = MeasureSpec.getSize(widthMeasureSpec)
+        setMeasuredDimension(w, minOf(w, (400 * density).toInt()))
+    }
+
+    private fun padAt(x: Float, y: Float): Int {
+        if (x < 0 || y < 0 || x >= width || y >= height) return -1
+        val col = (x / (width / 4f)).toInt().coerceIn(0, 3)
+        val rowFromTop = (y / (height / 4f)).toInt().coerceIn(0, 3)
+        return bank * Kit.BANK + (3 - rowFromTop) * 4 + col
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val cw = width / 4f
+        val ch = height / 4f
+        for (n in 0 until Kit.BANK) {
+            val pad = bank * Kit.BANK + n
+            val col = n % 4
+            val rowFromTop = 3 - n / 4
+            val r = RectF(col * cw + gap / 2, rowFromTop * ch + gap / 2, (col + 1) * cw - gap / 2, (rowFromTop + 1) * ch - gap / 2)
+            val has = pad < slices
+            val on = (playing and (1L shl pad)) != 0L || held.containsValue(pad)
+            paint.style = Paint.Style.FILL
+            paint.color = when {
+                !has -> 0xFF26262B.toInt()
+                on -> 0xFFFFFFFF.toInt()
+                else -> (BankColours.of(pad) and 0x00FFFFFF) or 0xB0000000.toInt()
+            }
+            canvas.drawRoundRect(r, 10 * density, 10 * density, paint)
+            if (pad == selected) {
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 3 * density
+                paint.color = 0xFFFFFFFF.toInt()
+                canvas.drawRoundRect(r, 10 * density, 10 * density, paint)
+            }
+            label.color = if (on) 0xFF000000.toInt() else if (has) 0xFFFFFFFF.toInt() else 0xFF666666.toInt()
+            canvas.drawText("${n + 1}", r.centerX(), r.centerY() + label.textSize / 3, label)
+        }
+    }
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                parent?.requestDisallowInterceptTouchEvent(true)
+                val i = e.actionIndex
+                val pad = padAt(e.getX(i), e.getY(i))
+                if (pad >= 0) {
+                    held[e.getPointerId(i)] = pad
+                    // eventTime is when the screen saw the finger (ms, same clock as System.nanoTime).
+                    listener?.onPadDown(pad, e.eventTime * 1_000_000L)
+                    invalidate()
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                held.remove(e.getPointerId(e.actionIndex))?.let { listener?.onPadUp(it) }
+                invalidate()
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                held.values.forEach { listener?.onPadUp(it) }
+                held.clear()
+                invalidate()
+            }
+        }
+        return true
+    }
+}
+
+/** The whole source at a glance, with the chosen section shaded. Tap to start the section there. */
+@SuppressLint("ClickableViewAccessibility")
+internal class OverviewView(context: Context) : View(context) {
+    var peaks = FloatArray(0)
+        set(v) { field = v; invalidate() }
+    var lengthMs = 1L
+    var startMs = 0L
+        set(v) { field = v; invalidate() }
+    var sectionMs = 0L
+        set(v) { field = v; invalidate() }
+    /** Tracklist lines, as times. */
+    var marks: List<Long> = emptyList()
+        set(v) { field = v; invalidate() }
+    var playMs = -1L
+        set(v) { if (v != field) { field = v; invalidate() } }
+    var onTap: ((Long) -> Unit)? = null
+
+    private val density = context.resources.displayMetrics.density
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    init { minimumHeight = (90 * density).toInt() }
+
+    private fun xOf(ms: Long) = ms.toFloat() / lengthMs * width
+
+    override fun onDraw(canvas: Canvas) {
+        val w = width.toFloat(); val h = height.toFloat()
+        paint.color = 0x22888888
+        canvas.drawRect(0f, 0f, w, h, paint)
+        paint.color = 0x661E88E5
+        canvas.drawRect(xOf(startMs), 0f, maxOf(xOf(startMs) + 2 * density, xOf(startMs + sectionMs)), h, paint)
+        paint.color = 0xFFCFD8DC.toInt()
+        paint.strokeWidth = 1f
+        if (peaks.isNotEmpty()) for (x in 0 until width) {
+            val p = peaks[(x.toLong() * peaks.size / width).toInt().coerceIn(0, peaks.size - 1)]
+            canvas.drawLine(x.toFloat(), h / 2 - p * h / 2, x.toFloat(), h / 2 + p * h / 2 + 1, paint)
+        }
+        paint.color = 0xFFFFB300.toInt()
+        paint.strokeWidth = density
+        for (m in marks) canvas.drawLine(xOf(m), 0f, xOf(m), h * 0.25f, paint)
+        if (playMs >= 0) {
+            paint.color = 0xFFFFFFFF.toInt()
+            paint.strokeWidth = 2 * density
+            canvas.drawLine(xOf(playMs), 0f, xOf(playMs), h, paint)
+        }
+    }
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) parent?.requestDisallowInterceptTouchEvent(true)
+        if (e.actionMasked == MotionEvent.ACTION_UP && width > 0) onTap?.invoke((e.x / width * lengthMs).toLong().coerceIn(0, lengthMs))
+        return true
+    }
+}

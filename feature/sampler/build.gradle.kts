@@ -15,4 +15,14 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:audio"))
+    implementation(project(":core:storage"))
+    implementation(project(":core:bugreport"))
+    implementation(project(":core:push"))
+    implementation(project(":feature:records"))  // finding the beat
+    implementation(project(":feature:recorder")) // kits from your recordings
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.ktx)
+    testImplementation(libs.junit)
+    testImplementation(libs.json) // the real org.json, since Android's is only a stub in unit tests
 }
