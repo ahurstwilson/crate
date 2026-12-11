@@ -148,7 +148,8 @@ Later, if wanted: tap BPM on a Push 2 pad (after the Push 2 test), BPMs written 
 ## Next: Session 4, Recorder (a)
 User asked on 11 Dec to build the next part. From the plan: the Crate library, crash-safe recording (2i2, other apps, mic), "now playing" tracklists from Records, Drive backup. Part (b), later: levels, set review, drift.
 Things to settle at the start of that session:
-- Drive backup needs a Google sign-in set up for the app (a Google Cloud project, done once). Or start with "share to Drive" by hand, as bug reports do now.
+- Drive backup: decided 11 Dec: share by hand first (a Share/Export button for a recording or a zip, as bug reports do now). Automatic backup on Wi-Fi, which needs a one-time Google Cloud sign-in set up by the user, comes later.
+- The user said go on 11 Dec ("Session 4, Recorder (a)"), to be built in a fresh session.
 - Session 2 is still open and also changes the audio engine (`core/audio`): pull main first, and keep changes there small.
 - The WARM2 and decks are lent out: first tests can record the laptop through the 2i2 (cable: 3.5 mm stereo to 2 × 6.35 mm mono jack, which the user has), other apps, or the phone mic.
 
