@@ -57,6 +57,7 @@ Push 2 isn't available yet; the hub and 2i2 are available on the evening of 10 D
 - Results file 13:37 (0.1.19): Crate used the Scarlett 2i2 for input and output: 48 kHz, 192-frame buffer (burst 96), 2 input channels, exclusive. Pad timing wasn't in the file (now added to saved results), and tapping pads while starting started the streams twice (now guarded).
 - Pads through the 2i2 (0.1.21): output part 3–6 ms; touch→buffer avg 19.4 ms, worst 2602.6 ms, "about" 23–25 ms. The 2.6 s worst was a hit that landed while the sound was starting or switching device, and it inflated the average. Such hits (waiting over 0.5 s) are no longer counted in the next build. Asked the user to Reset pad timing and re-measure over about 20 taps.
 - Pads re-measured after a reset (0.1.21, 20 taps): touch→buffer avg 14.8 ms, worst 24.2 ms; plus output about 4–5 ms; so about 20 ms after the screen sees the finger, about 25–30 ms finger to ear. Audio path excellent; the touchscreen pipeline is the slow part. On-screen pads are fine for triggering, loose for finger drumming; Push 2 expected about 5–10 ms (to measure). Next build asks for unbuffered touch dispatch on the pads.
+- Pads on 0.1.23 (unbuffered touch, after reset, 20 taps): avg 13.3 ms, worst 18.4 ms. Earlier runs: 12.4/19.0 and 14.8/24.2. No real change: about 12–15 ms is the Pixel's touchscreen floor. Conclusion: on-screen pads for triggering; Push 2 for playing (to measure).
 - No mic to hand yet. Turntable, mixer, round-trip and FX loop tests wait until they're back.
 
 ### Cables (10 Dec)
