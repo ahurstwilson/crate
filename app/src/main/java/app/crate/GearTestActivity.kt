@@ -7,6 +7,9 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.media.projection.MediaProjectionManager
 import android.os.Bundle
 import android.os.Handler
@@ -66,6 +69,7 @@ class GearTestActivity : CrateActivity() {
     @Volatile private var lastPushOther = ""
 
     @Volatile private var running = false
+    @Volatile private var restarting = false
     private var afterStart: (() -> Unit)? = null
     @Volatile private var recordingTest = false
     private var analysing = false
@@ -102,10 +106,38 @@ class GearTestActivity : CrateActivity() {
         refreshDevices()
     }
 
+    // When a USB audio device (the 2i2) is plugged in or out while running, move the sound to it.
+    private val deviceWatch = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) = usbChanged(added, "plugged in")
+        override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) = usbChanged(removed, "unplugged")
+    }
+    private var firstDeviceCallback = true
+
+    private fun usbChanged(devices: Array<out AudioDeviceInfo>, what: String) {
+        // Android reports every existing device once when the callback is registered: ignore that.
+        if (firstDeviceCallback) return
+        val usb = devices.filter { it.type == AudioDeviceInfo.TYPE_USB_DEVICE || it.type == AudioDeviceInfo.TYPE_USB_HEADSET }
+        if (usb.isEmpty()) return
+        refreshDevices()
+        if (running || restarting) restartEngine("${usb.first().productName} $what")
+    }
+
     override fun onResume() {
         super.onResume()
         refreshDevices()
         ui.post(poll)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        firstDeviceCallback = true
+        getSystemService(AudioManager::class.java).registerAudioDeviceCallback(deviceWatch, ui)
+        ui.post { firstDeviceCallback = false }
+    }
+
+    override fun onStop() {
+        getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(deviceWatch)
+        super.onStop()
     }
 
     override fun onPause() {
@@ -158,7 +190,7 @@ class GearTestActivity : CrateActivity() {
             recordButton, recordText))
 
         padText = mono("No hits yet.")
-        column.addView(card("4 · Pad timing", hint("Tap the pads in time with a record or a metronome. Does the sound feel instant?"),
+        column.addView(card("4 · Pad timing", hint("Tap the pads in time with a record or a metronome. Does the sound feel instant? With headphones on the 2i2, turn up the 2i2's headphone knob and check that \"Playing through\" (section 1) names the 2i2."),
             pads(), padText, button("Reset pad timing") { AudioEngine.resetPadStats() }))
 
         pushText = TextView(this).apply { text = "Not connected." }
@@ -205,7 +237,11 @@ class GearTestActivity : CrateActivity() {
                         when (e.actionMasked) {
                             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                                 // Straight to the engine on touch-down; eventTime is the moment the screen saw the finger.
-                                AudioEngine.padHit(index, e.eventTime * 1_000_000L)
+                                if (running) AudioEngine.padHit(index, e.eventTime * 1_000_000L)
+                                else if (!restarting) {
+                                    padText.text = "Starting the sound… tap again in a moment."
+                                    ensureRunning()
+                                }
                                 bg.setColor(0xFFE5432D.toInt())
                             }
                             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> bg.setColor(0xFF34343A.toInt())
@@ -244,6 +280,7 @@ class GearTestActivity : CrateActivity() {
                 startButton.isEnabled = true
                 if (error == null) {
                     running = true
+                    if (AudioEngine.status().padHits == 0) padText.text = "Ready: tap the pads."
                     startButton.text = "Stop"
                     val s = AudioEngine.status()
                     note("Started: ${choice.describe()}. ${s.sampleRate} Hz, buffer ${s.bufferSize} frames (burst ${s.framesPerBurst}), " +
@@ -258,6 +295,30 @@ class GearTestActivity : CrateActivity() {
         }
     }
 
+    /** Stops and starts again on whatever is plugged in now. */
+    private fun restartEngine(why: String) {
+        if (restarting) return
+        restarting = true
+        running = false
+        recordingTest = false
+        meterText.text = "$why: switching…"
+        note("$why: switching the sound over.")
+        thread(name = "engine-restart") {
+            AudioEngine.stopStreams()
+            Thread.sleep(500) // give Android a moment to finish setting up the device
+            runOnUiThread {
+                restarting = false
+                startEngine()
+            }
+        }
+    }
+
+    private fun deviceName(id: Int): String {
+        if (id <= 0) return "?"
+        val all = getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_ALL)
+        return all.firstOrNull { it.id == id }?.productName?.toString() ?: "device $id"
+    }
+
     private fun stopEngine() {
         recordingTest = false
         running = false
@@ -269,16 +330,12 @@ class GearTestActivity : CrateActivity() {
         if (!running) return
         val s = AudioEngine.status()
         if (s.disconnected) {
-            running = false
-            recordingTest = false
-            thread { AudioEngine.stopStreams() }
-            startButton.text = "Start listening"
-            meterText.text = "Stopped: the audio device was unplugged or changed. Tap Start listening again."
-            note("Audio device unplugged or changed while running.")
-            refreshDevices()
+            restartEngine("The sound route changed")
             return
         }
         meterText.text = buildString {
+            appendLine("Playing through: ${deviceName(s.outputDeviceId)}")
+            appendLine("Listening to: ${deviceName(s.inputDeviceId)}")
             appendLine("In 1 " + bar(s.peakLeft) + " " + AudioEngine.dbText(s.peakLeft))
             appendLine("In 2 " + bar(s.peakRight) + " " + AudioEngine.dbText(s.peakRight))
             appendLine("Delay estimates: out ${ms(s.outputDelayMs)}, in ${ms(s.inputDelayMs)}")

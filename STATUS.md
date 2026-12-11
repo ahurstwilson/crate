@@ -48,6 +48,13 @@ Push 2 isn't available yet; the hub and 2i2 are available on the evening of 10 D
 - Gear list tidied: phone-internal routes hidden, repeats merged.
 - C++ syntax-checked against Oboe 1.11.2 headers; Kotlin only checked by the cloud build.
 
+### Round 2 results (11 Dec, v0.1.17, no Push 2; turntables and mixer lent out)
+- Other apps: YouTube in the Brave browser records with sound. Spotify gives silence (blocks capture, as expected). Plan stands: Spotify only by ear, never recorded.
+- Pads on the phone speaker: sound, and they feel very quick.
+- Hub: charges the phone with the 2i2 connected. The user thinks the app saw the 2i2 (not confirmed).
+- Pads with headphones on the 2i2: no sound. Likely causes: listening was started before the 2i2 was plugged in, so the sound stayed on the phone or stopped when the route changed; or the 2i2's headphone knob was down. Fix in the next build: the test screen moves to the 2i2 by itself when it's plugged in or out (and after any route change), shows "Playing through" and "Listening to", and the pads start the sound themselves.
+- No mic to hand yet. Turntable, mixer, round-trip and FX loop tests wait until they're back.
+
 ### Cables (10 Dec)
 The user's RCA ↔ 6.35 mm jack cables aren't to hand tonight, so the FX loop, round-trip and turntable-recording tests wait. Needed: 2 × "2× RCA to 2× 6.35 mm mono jack" (WARM2 FX send/record out → 2i2 inputs; 2i2 line outputs → WARM2 FX return/line in). 2i2 Direct Monitor must be off for the FX loop.
 
