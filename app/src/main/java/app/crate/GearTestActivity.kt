@@ -17,6 +17,7 @@ import android.os.Looper
 import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
@@ -234,6 +235,8 @@ class GearTestActivity : CrateActivity() {
                     typeface = Typeface.DEFAULT_BOLD
                     val bg = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(0xFF34343A.toInt()) }
                     background = bg
+                    // Ask for touches as they happen, not batched to the screen's frames.
+                    requestUnbufferedDispatch(InputDevice.SOURCE_CLASS_POINTER)
                     setOnTouchListener { _, e ->
                         when (e.actionMasked) {
                             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
