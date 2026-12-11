@@ -179,6 +179,14 @@ Cable: laptop headphone out → 3.5 mm stereo to 2 × 6.35 mm jack → 2i2 input
 10. Tell me what's confusing, wrong or missing; bug report if something breaks.
 Phone-mic only (in the office): steps 3, 4, 6, 7 work with "Phone mic" too.
 
+### Recorder test round 1, no cable version (11 Dec: no laptop-to-2i2 cable to hand)
+1. Phone mic: play music on the laptop speakers near the phone. Record about 2 minutes with Now playing, Next and Marker; lock the phone for 1 of those minutes.
+2. Stop → Open it: play back, Play from here, move a line, rename.
+3. 2i2 unplug test (records silence, that's fine): 2i2 on the hub, Mixer (2i2), Record, unplug the 2i2's USB for 5 s, plug back. Red "Sound dropped out" line, clock carries on?
+4. Crash test: record with Phone mic for 30 s, then Settings → Apps → Crate → Force stop. Reopen → Recorder: "Recording rescued"? Plays to the end?
+5. Other apps: YouTube for 30 s.
+6. Share the tracklist; Export as zip → Drive; open the WAV on the laptop.
+
 ## Session 4 notes from the start (11 Dec)
 - Drive backup: decided 11 Dec: share by hand first (a Share/Export button for a recording or a zip, as bug reports do now). Automatic backup on Wi-Fi, which needs a one-time Google Cloud sign-in set up by the user, comes later.
 - Session 2 is still open and also changes the audio engine (`core/audio`): pull main first, and keep changes there small.
