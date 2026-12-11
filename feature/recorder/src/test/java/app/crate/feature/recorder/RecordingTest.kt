@@ -104,5 +104,7 @@ class LevelAdviceTest {
         assertTrue(levelAdvice(at(-6.0), false).startsWith("Good level"))
         assertTrue(levelAdvice(at(-0.5), false).startsWith("Too loud"))
         assertTrue(levelAdvice(at(-6.0), true).startsWith("Too loud"))
+        assertFalse(levelAdvice(at(-40.0), false, Recording.MIC).contains("2i2"))
+        assertFalse(levelAdvice(at(-30.0), false, Recording.MIC).contains("gain"))
     }
 }

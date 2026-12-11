@@ -186,14 +186,21 @@ internal class MeterView(context: Context) : View(context) {
  * anything below that is hiss or hum from an input with nothing playing into it (seen 11 Dec:
  * the 2i2 with no cable in read −40 dB, and "Quiet: turn the gain up" was the wrong advice).
  */
-internal fun levelAdvice(peak: Float, clipsRecently: Boolean): String {
+internal fun levelAdvice(peak: Float, clipsRecently: Boolean, source: String = Recording.MIXER): String {
     val d = db(peak)
+    // The phone mic and other apps have no gain knob: say what to do instead.
+    val mixer = source == Recording.MIXER
     return when {
-        d < -60 -> "No sound coming in. Check the cable, the 2i2's input knob, and that the mixer's record out has sound."
-        d < -36 -> "Hardly any sound coming in (%.0f dB): just hiss. Is the music playing and the cable in? Then check the 2i2's input knob.".format(d)
-        clipsRecently || d > -1 -> "Too loud: turn the 2i2's gain down until peaks sit around −6. Clipping can't be fixed later."
-        d < -24 -> "Quiet (%.0f dB): turn the gain up. Aim for peaks around −6.".format(d)
-        d < -12 -> "A bit quiet (%.0f dB): fine, but peaks around −6 are better.".format(d)
+        d < -60 -> if (mixer) "No sound coming in. Check the cable, the 2i2's input knob, and that the mixer's record out has sound."
+            else "No sound coming in."
+        d < -36 -> if (mixer) "Hardly any sound coming in (%.0f dB): just hiss. Is the music playing and the cable in? Then check the 2i2's input knob.".format(d)
+            else "Hardly any sound coming in (%.0f dB). Is the music playing?".format(d)
+        clipsRecently || d > -1 -> if (mixer) "Too loud: turn the 2i2's gain down until peaks sit around −6. Clipping can't be fixed later."
+            else "Too loud: turn the music down a little. Clipping can't be fixed later."
+        d < -24 -> if (mixer) "Quiet (%.0f dB): turn the gain up. Aim for peaks around −6.".format(d)
+            else "Quiet (%.0f dB): turn the music up, or bring the phone closer.".format(d)
+        d < -12 -> if (mixer) "A bit quiet (%.0f dB): fine, but peaks around −6 are better.".format(d)
+            else "A bit quiet (%.0f dB): fine for a phone recording.".format(d)
         else -> "Good level (peaks %.0f dB).".format(d)
     }
 }

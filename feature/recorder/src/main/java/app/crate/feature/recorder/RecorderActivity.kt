@@ -433,7 +433,7 @@ class RecorderActivity : CrateActivity() {
         val showMeter = recording || monitoring
         adviceText.text = if (showMeter) {
             val peak = if (live != null) maxOf(live.peakLast30(), recentPeaks.max()) else recentPeaks.max()
-            levelAdvice(peak, System.currentTimeMillis() < clipShownUntil) +
+            levelAdvice(peak, System.currentTimeMillis() < clipShownUntil, live?.source ?: source) +
                 if (live != null && live.clips > 0) "  Clipped ${live.clips}× so far." else ""
         } else ""
     }
