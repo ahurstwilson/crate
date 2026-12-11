@@ -77,9 +77,9 @@ object Analysis {
     }
 
     /** Strength of a steady beat at [bpm]: the beat and its first harmonics, measured across the whole clip. */
-    private fun beatStrength(env: DoubleArray, fps: Double, bpm: Double): Double {
+    internal fun beatStrength(env: DoubleArray, fps: Double, bpm: Double, harmonics: Int = 4): Double {
         var total = 0.0
-        for (h in 1..4) {
+        for (h in 1..harmonics) {
             val w = 2 * PI * (bpm / 60.0) * h / fps
             var c = 0.0
             var s = 0.0
@@ -112,19 +112,26 @@ object Analysis {
             coarse.add(b to beatStrength(env, fps, b) * prior)
             b += 0.25
         }
-        val best = coarse.maxBy { it.second }
+        var best = coarse.maxBy { it.second }.first
+        // Through a phone mic there's little bass, so the hi-hats between beats can win and give double
+        // the tempo. If a fast result also has a clear beat at half that speed, the half is the real one.
+        if (best > 150 && beatStrength(env, fps, best / 2, 1) >= 0.3 * beatStrength(env, fps, best, 1)) best /= 2
         // Fine: every 0.005 BPM around the best.
-        var fineBest = best.first
+        var fineBest = best
         var fineScore = -1.0
-        var f = best.first - 0.5
-        while (f <= best.first + 0.5) {
+        var f = best - 0.5
+        while (f <= best + 0.5) {
             val s = beatStrength(env, fps, f)
             if (s > fineScore) { fineScore = s; fineBest = f }
             f += 0.005
         }
-        val scores = coarse.map { it.second }.sorted()
-        val median = scores[scores.size / 2]
-        val sure = (1 - median / best.second).coerceIn(0.0, 1.0)
+        // How sure: how far the strongest beat stands out from all the other tempos tried.
+        // Music with a beat stands 8 or more spreads clear; noise about 3.
+        val raw = coarse.map { beatStrength(env, fps, it.first) }
+        val mean = raw.average()
+        val spread = sqrt(raw.map { (it - mean) * (it - mean) }.average())
+        val z = if (spread > 0) (raw.max() - mean) / spread else 0.0
+        val sure = ((z - 4) / 4).coerceIn(0.0, 1.0)
         return fineBest to sure
     }
 

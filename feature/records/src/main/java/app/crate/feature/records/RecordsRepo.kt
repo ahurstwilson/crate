@@ -82,8 +82,19 @@ object RecordsRepo {
 
     private fun read(): Collection {
         val dir = SafeFiles.folder(folder(), DIR)
-        val bytes = SafeFiles.readSafely(app, dir, FILE) { b -> runCatching { JSONObject(b.decodeToString()) }.isSuccess }
-            ?: return Collection()
+        val valid = { b: ByteArray -> runCatching { JSONObject(b.decodeToString()) }.isSuccess }
+        val bytes = SafeFiles.readSafely(app, dir, FILE, valid) ?: run {
+            // Nothing readable. If there was never a file, start fresh. If there was one, never start
+            // empty (the next save would overwrite the real collection): use the newest good saved version.
+            val existed = listOf(FILE, "$FILE.tmp", "$FILE.old").any { dir.findFile(it) != null }
+            if (!existed) return Collection()
+            val newest = dir.findFile("versions")?.listFiles().orEmpty()
+                .filter { it.name?.endsWith(".json") == true }.sortedByDescending { it.name }
+                .firstNotNullOfOrNull { f -> runCatching { SafeFiles.readBytes(app, f) }.getOrNull()?.takeIf(valid) }
+                ?: throw IOException("records.json couldn't be read. Nothing was changed; please send a bug report.")
+            Log.w(TAG, "records.json unreadable: opened the newest saved version instead")
+            newest
+        }
         val json = JSONObject(bytes.decodeToString())
         if (json.optInt("formatVersion", 1) < Collection.FORMAT_VERSION) {
             SafeFiles.writeNew(app, SafeFiles.folder(dir, "backups"), "records-format${json.optInt("formatVersion", 1)}-${stamp()}.json", bytes)

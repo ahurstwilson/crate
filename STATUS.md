@@ -100,6 +100,18 @@ The import stopped with "No internet connection" when the phone locked (Android 
 - Track screen → **Look up online**: Deezer (no key, BPM only) and GetSongBPM (free key, BPM and key; they ask for a credit link, shown as "BPM data from GetSongBPM.com"). Records → Discogs → More: GetSongBPM key, and "Look up BPMs online for tracks without one" (background, same notification as the import). Looked-up BPMs/keys are marked "looked up" and never overwrite tapped or listened ones. The GetSongBPM address (api.getsong.co) and fields couldn't be checked from the cloud session: check on the phone.
 - Track fields added (bpmSource, key, keySure, keySource); format still 1, older files read fine.
 
+### Review of the Records code (11 Dec)
+Fixed:
+- Safety: if records.json existed but couldn't be read, Records started empty, and the next save would have overwritten the collection. Now it opens the newest good copy from versions/, or refuses with a message; it never starts empty over a real file.
+- Listen through a phone mic (little bass) could give double the BPM (98.6 → 197.2 in tests): a fast result with a clear beat at half speed is now halved. Its "sure" measure called pure noise sure; now it measures how far the beat stands out (noise ≈ 0, music ≈ 1).
+- Pitch guide: the pitch note and the key line could disagree (0.35–0.5 of a step); the 33/45 tricks now get their own key check (45 at 33 moves the key about 5 steps); looked-up BPMs are marked on the decks.
+- Trainer only uses BPMs you tapped or Listened to, not looked-up ones.
+- GetSongBPM: asks for the song itself when its search answer has no tempo or key; its key is kept out of the log (logs go into bug reports); a 404 counts as "not found".
+- A refused Discogs token says so instead of offering "Carry on".
+- Android 15+ stops long data-sync services after about 6 hours; the import now stops cleanly then instead of crashing.
+Tests: 34 unit tests now, including Listen on made-up "phone across a room" audio, a record played fast, noise, the lookup matching, and opening a file saved by 0.1.13.
+Known, left for now: a pitch-guide deck remembers its track by position in the tracklist, so a re-import that reorders tracks can point it at a different track; a collection item Discogs sends that can't be read is marked "no longer in your Discogs collection".
+
 ### Not in this version
 - Tap BPM on a Push 2 pad (after the Push 2 test), cover pictures, writing BPMs back to Discogs notes, exact BPM and tempo maps (need recordings).
 

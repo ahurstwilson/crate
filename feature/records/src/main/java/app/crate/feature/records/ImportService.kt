@@ -27,6 +27,14 @@ class ImportService : Service() {
         return START_NOT_STICKY
     }
 
+    /** Android 15 and later allow this kind of service about 6 hours a day; stop cleanly when that runs out. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        DiscogsImport.stop()
+        BulkLookup.stop()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
     override fun onDestroy() {
         RecordsRepo.unlisten(onChange)
         super.onDestroy()

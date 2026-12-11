@@ -54,7 +54,7 @@ class TrainerActivity : RecordsScreen() {
     }
 
     private fun newRound() {
-        val tracks = (collection?.allTracks() ?: emptyList()).filter { it.second.bpm > 0 }
+        val tracks = (collection?.allTracks() ?: emptyList()).filter { it.second.bpm > 0 && it.second.bpmFrom != "lookup" }
         val rnd = Random(System.nanoTime())
         // Pairs that can be matched beat for beat (or half/double time) within ±8%, from different records.
         if (tracks.size >= 2) repeat(400) {
@@ -72,7 +72,7 @@ class TrainerActivity : RecordsScreen() {
             }
         }
         round = null
-        setup.text = if (tracks.size < 2) "Tap the BPMs of at least two tracks on different records first."
+        setup.text = if (tracks.size < 2) "Find the BPMs of at least two tracks on different records first (tap or Listen; looked-up BPMs don't count here)."
         else "Couldn't find two of your tracks within ±8% of each other. Tap a few more BPMs."
     }
 

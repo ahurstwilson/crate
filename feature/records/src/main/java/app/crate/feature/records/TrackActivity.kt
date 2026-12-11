@@ -216,7 +216,7 @@ class TrackActivity : RecordsScreen() {
         }
     }
 
-    private fun useFound(f: OnlineLookup.Found) {
+    private fun useFound(f: Found) {
         val t = track ?: return
         if (f.bpm > 0) save(f.bpm, 0, "lookup")
         if (f.key >= 0 && t.keySource != "listen") {

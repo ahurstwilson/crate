@@ -62,7 +62,8 @@ object DiscogsImport {
                             is java.io.IOException -> "Connection problem: ${e.message}"
                             else -> e.message ?: e.toString()
                         }
-                        "Import stopped: $why Tap Carry on to pick up where it left off."
+                        if (e is DiscogsClient.DiscogsError && (e.code == 401 || e.code == 403)) "Token refused: $why"
+                        else "Import stopped: $why Tap Carry on to pick up where it left off."
                     },
                 )
                 RecordsRepo.saveNow()

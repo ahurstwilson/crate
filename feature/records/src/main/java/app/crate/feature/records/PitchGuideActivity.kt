@@ -95,6 +95,7 @@ class PitchGuideActivity : RecordsScreen() {
         val bpmPart = when {
             bpm == null -> "no BPM yet: tap it"
             d.typedBpm != null -> "${bpmText(bpm)} BPM (tapped here)"
+            rt?.second?.bpmFrom == "lookup" -> "${bpmText(bpm)} BPM (looked up online: check it)"
             else -> "${bpmText(bpm)} BPM"
         }
         return "$name\n$bpmPart$speed"
@@ -136,7 +137,7 @@ class PitchGuideActivity : RecordsScreen() {
         val semi = semitones(m.percent)
         pitchText.text = "Pitch: this moves deck 2's sound ${if (semi >= 0) "up" else "down"} about ${String.format(java.util.Locale.UK, "%.1f", abs(semi))} of a step. " +
             when {
-                abs(semi) < 0.5 -> "Small enough that it won't change whether records work together."
+                abs(semi) < 0.35 -> "Small enough that it won't change whether records work together."
                 abs(semi) < 1.0 -> "Noticeable side by side; records that worked together might start to clash."
                 else -> "Big enough to change how they sit together: listen for a clash."
             }
@@ -167,7 +168,12 @@ class PitchGuideActivity : RecordsScreen() {
                 if (o.speedChanged) add("play deck 2 at ${o.speed?.label} rpm")
                 if (o.timing != Match.Timing.SAME) add(o.timing.words)
             }.joinToString(", ")
-            otherBox.addView(text("${how.replaceFirstChar { it.uppercase() }}, then ${pct(o.percent)} (±${o.range}% range)").apply { setPadding(0, dp(6), 0, dp(6)) })
+            // A speed change moves the key a lot (45 at 33 is about 5 steps down), so check it again.
+            val from = Decks.two.speed(c)
+            val sf = if (o.speedChanged && from != null && o.speed != null) o.speed.rpm / from.rpm else 1.0
+            val oFit = Keys.fit(k1, Decks.one.fader, k2, o.percent, sf)
+            val keyNote = if (oFit == Keys.Fit.UNKNOWN) "" else "\nKeys: ${oFit.words}"
+            otherBox.addView(text("${how.replaceFirstChar { it.uppercase() }}, then ${pct(o.percent)} (±${o.range}% range)$keyNote").apply { setPadding(0, dp(6), 0, dp(6)) })
         }
     }
 

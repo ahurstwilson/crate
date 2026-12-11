@@ -22,68 +22,54 @@ object OnlineLookup {
     private const val TAG = "CrateRecords"
     const val GETSONGBPM_SITE = "https://getsongbpm.com"
 
-    data class Found(val source: String, val artist: String, val title: String, val bpm: Double, val key: Int)
-
     private var lastDeezer = 0L
     private var lastGetSong = 0L
 
     /** Everything found for one track. Network work: call off the main thread. */
     fun lookup(artist: String, title: String, getSongKey: String?): List<Found> {
         val out = ArrayList<Found>()
-        runCatching { deezer(artist, title)?.let(out::add) }
-            .onFailure { Log.w(TAG, "Deezer lookup failed: ${it.message}") }
-        if (!getSongKey.isNullOrBlank()) runCatching { getSong(artist, title, getSongKey)?.let(out::add) }
-            .onFailure { Log.w(TAG, "GetSongBPM lookup failed: ${it.message}") }
+        runCatching { deezer(artist, title)?.let { out.add(it) } }
+            .onFailure { Log.w(TAG, "Deezer lookup failed: ${safe(it, getSongKey)}") }
+        if (!getSongKey.isNullOrBlank()) runCatching { getSong(artist, title, getSongKey)?.let { out.add(it) } }
+            .onFailure { Log.w(TAG, "GetSongBPM lookup failed: ${safe(it, getSongKey)}") }
         return out
     }
 
+    /** An error message for the log, with the GetSongBPM key taken out (logs go into bug reports). */
+    private fun safe(e: Throwable, key: String?): String {
+        val m = "${e.javaClass.simpleName}: ${e.message}"
+        return if (key.isNullOrBlank()) m else m.replace(key, "<key>").replace(URLEncoder.encode(key, "UTF-8"), "<key>")
+    }
+
     private fun deezer(artist: String, title: String): Found? {
-        for (t in titleTries(title)) {
+        for (t in LookupMatch.titleTries(title)) {
             val q = URLEncoder.encode("artist:\"$artist\" track:\"$t\"", "UTF-8")
-            val results = get("https://api.deezer.com/search?limit=8&q=$q", deezer = true).optJSONArray("data").objects()
-            val hit = results.firstOrNull { sameArtist(artist, it.optJSONObject("artist")?.optString("name")) && sameTitle(title, it.optString("title")) }
-                ?: continue
+            val hit = LookupMatch.deezerHit(get("https://api.deezer.com/search?limit=8&q=$q", deezer = true), artist, title) ?: continue
             val track = get("https://api.deezer.com/track/${hit.optLong("id")}", deezer = true)
             val bpm = track.optDouble("bpm", 0.0)
-            if (bpm > 0) return Found("Deezer", hit.optJSONObject("artist")?.optString("name") ?: artist, hit.optString("title"), bpm, -1)
+            if (bpm in 30.0..300.0) return Found("Deezer", hit.optJSONObject("artist")?.optString("name") ?: artist, hit.optString("title"), bpm, -1)
         }
         return null
     }
 
     private fun getSong(artist: String, title: String, apiKey: String): Found? {
-        for (t in titleTries(title)) {
+        val key = URLEncoder.encode(apiKey, "UTF-8")
+        for (t in LookupMatch.titleTries(title)) {
             val lookup = URLEncoder.encode("song:$t artist:$artist", "UTF-8")
-            val json = get("https://api.getsong.co/search/?api_key=${URLEncoder.encode(apiKey, "UTF-8")}&type=both&lookup=$lookup", deezer = false)
-            val results = json.optJSONArray("search").objects() // "search" is an object holding "error" when nothing matched
-            val hit = results.firstOrNull { sameArtist(artist, it.optJSONObject("artist")?.optString("name")) && sameTitle(title, it.optString("title")) }
+            val hit = LookupMatch.getSongHit(get("https://api.getsong.co/search/?api_key=$key&type=both&lookup=$lookup", deezer = false), artist, title)
                 ?: continue
-            val bpm = hit.optString("tempo").toDoubleOrNull() ?: 0.0
-            val key = Keys.parse(hit.optString("key_of"))
-            if (bpm > 0 || key >= 0) return Found("GetSongBPM", hit.optJSONObject("artist")?.optString("name") ?: artist, hit.optString("title"), bpm, key)
+            var found = LookupMatch.getSongFound(hit, artist)
+            // If the search answer leaves out the tempo or key, ask for the song itself.
+            if ((found.bpm <= 0 || found.key < 0) && hit.optString("id").isNotBlank()) {
+                runCatching { get("https://api.getsong.co/song/?api_key=$key&id=${URLEncoder.encode(hit.optString("id"), "UTF-8")}", deezer = false) }
+                    .getOrNull()?.optJSONObject("song")?.let { song ->
+                        val more = LookupMatch.getSongFound(song, artist)
+                        found = found.copy(bpm = found.bpm.takeIf { it > 0 } ?: more.bpm, key = found.key.takeIf { it >= 0 } ?: more.key)
+                    }
+            }
+            if (found.bpm > 0 || found.key >= 0) return found
         }
         return null
-    }
-
-    /** The title as it is, then without bracketed bits like "(12" Version)". */
-    private fun titleTries(title: String): List<String> {
-        val plain = title.replace(Regex("\\s*[(\\[].*?[)\\]]"), "").trim()
-        return listOf(title, plain).filter { it.isNotBlank() }.distinct()
-    }
-
-    fun normal(s: String?): String =
-        (s ?: "").lowercase().replace(Regex("[(\\[].*?[)\\]]"), " ").replace("&", " and ")
-            .replace(Regex("[^\\p{L}\\p{N}]+"), " ").replace(Regex("^the "), "").trim()
-
-    fun sameArtist(a: String, b: String?): Boolean {
-        val x = normal(a)
-        val y = normal(b)
-        return x.isNotEmpty() && y.isNotEmpty() && (x == y || x.contains(y) || y.contains(x))
-    }
-
-    fun sameTitle(a: String, b: String?): Boolean {
-        val x = normal(a)
-        val y = normal(b)
-        return x.isNotEmpty() && y.isNotEmpty() && (x == y || x.startsWith(y) || y.startsWith(x))
     }
 
     private fun get(url: String, deezer: Boolean): JSONObject {
@@ -103,6 +89,7 @@ object OnlineLookup {
         try {
             val code = conn.responseCode
             if (code == 401 || code == 403) throw IOException(if (deezer) "Deezer refused the request" else "GetSongBPM didn't accept the key")
+            if (code == 404) return JSONObject() // nothing there: same as no match
             if (code !in 200..299) throw IOException("error $code")
             val json = JSONObject(conn.inputStream.use { it.readBytes().decodeToString() })
             json.optJSONObject("error")?.let { throw IOException(it.optString("message", "error")) }
@@ -180,7 +167,8 @@ object BulkLookup {
             Log.i(TAG, "Bulk lookup: $found found of $done")
             main.post {
                 running = false
-                status = (if (stopAsked) "Lookup stopped" else "Lookup done") + ": found $found of $done tracks. Looked-up BPMs are marked until you confirm them."
+                status = (if (stopAsked) "Lookup stopped" else "Lookup done") + ": found $found of $done tracks. Looked-up BPMs are marked until you confirm them." +
+                    (if (apiKey != null) " Some BPM data from GetSongBPM.com." else "")
                 RecordsRepo.saveNow()
                 RecordsRepo.changed()
             }
