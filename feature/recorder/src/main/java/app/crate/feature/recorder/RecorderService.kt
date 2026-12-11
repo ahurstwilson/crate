@@ -416,7 +416,8 @@ class RecorderService : Service() {
         /** True just after Record is tapped, before the recording shows as live. */
         val starting: Boolean get() = live == null && System.currentTimeMillis() - startRequestedAt < 5000
 
-        fun defaultName(): String = "Recording " + SimpleDateFormat("d MMM yyyy HH.mm", Locale.UK).format(Date())
+        /** No dots in the name: other apps took "21.44" for a file type (".44") when it was shared. */
+        fun defaultName(): String = "Recording " + SimpleDateFormat("d MMM yyyy, HH:mm", Locale.UK).format(Date())
 
         /** The devices to use for [source]: the USB interface for the mixer, the phone's own mic for the mic. */
         fun devicesFor(context: Context, source: String): Pair<AudioDeviceInfo?, AudioDeviceInfo?> {

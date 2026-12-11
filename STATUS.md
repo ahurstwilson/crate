@@ -179,6 +179,12 @@ Cable: laptop headphone out → 3.5 mm stereo to 2 × 6.35 mm jack → 2i2 input
 10. Tell me what's confusing, wrong or missing; bug report if something breaks.
 Phone-mic only (in the office): steps 3, 4, 6, 7 work with "Phone mic" too.
 
+### Results of the no-cable round (11 Dec, v0.1.29)
+- Phone mic recording, lock screen, playback, tracklist editing, rename: all good.
+- 2i2 unplug: "Sound dropped out" line appeared and recording carried on. The "No sound coming in" advice didn't show (asked the user what the line under the meters said; the 2i2's own hiss may be above the −60 dB threshold).
+- Crash test (Force stop): rescued, plays to the end. Other apps (YouTube): good.
+- Zip export to Drive downloaded as a file with a ".44" type: Drive named the upload after the share subject, the recording name "Recording 11 Dec 2026 21.44" without ".zip". Fixed in the next build: shared files are named with their ending (.zip, .wav), and new recordings are named "Recording 11 Dec 2026, 21:44" (no dots). For the file already on Drive: rename it to end in .zip.
+
 ### Recorder test round 1, no cable version (11 Dec: no laptop-to-2i2 cable to hand)
 1. Phone mic: play music on the laptop speakers near the phone. Record about 2 minutes with Now playing, Next and Marker; lock the phone for 1 of those minutes.
 2. Stop → Open it: play back, Play from here, move a line, rename.

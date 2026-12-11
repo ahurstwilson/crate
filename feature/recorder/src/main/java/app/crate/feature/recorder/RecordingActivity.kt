@@ -288,10 +288,15 @@ class RecordingActivity : CrateActivity() {
     private fun shareWav() {
         val current = item ?: return
         val file = store.audioFile(current) ?: return toast("The audio file is missing.")
-        shareFile(file.uri, "audio/wav", current.name)
+        shareFile(file.uri, "audio/wav", SafeFiles.safeName(current.name) + ".wav")
     }
 
-    private fun shareFile(uri: Uri, mime: String, subject: String) {
+    /**
+     * [fileName] must end in its type (.wav, .zip): Drive names the upload after the subject,
+     * and without the ending Windows can't tell what the file is.
+     */
+    private fun shareFile(uri: Uri, mime: String, fileName: String) {
+        val subject = fileName
         val send = Intent(Intent.ACTION_SEND).apply {
             type = mime
             putExtra(Intent.EXTRA_STREAM, uri)
@@ -355,7 +360,7 @@ class RecordingActivity : CrateActivity() {
             runOnUiThread {
                 result.onSuccess { (file, name) ->
                     shareText.text = "Saved Exports/$name (${Tracklist.size(file.length())})."
-                    shareFile(file.uri, "application/zip", current.name)
+                    shareFile(file.uri, "application/zip", file.name ?: name)
                 }.onFailure { e ->
                     Log.e(RecordingStore.TAG, "Export failed", e)
                     shareText.text = "Export failed: ${e.message}"
