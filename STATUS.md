@@ -3,7 +3,7 @@
 Update this at the end of every session.
 
 ## Where we are
-Session 2 (Test app) is in progress. Session 3 (Records) first version done (v0.1.26); its deck tests wait until the turntables and mixer are back. Next: Session 4, Recorder (a). Session 1 (Setup) is done. Release v0.1.4 installed on the Pixel on 10 Dec 2026, and v0.1.6 installed over it as an update (same key works).
+Session 4 (Recorder, part a) first version built (11 Dec 2026), waiting for its first test round. Session 2 (Test app) is still open for the gear tests. Session 3 (Records) first version done (v0.1.26); its deck tests wait until the turntables and mixer are back. Session 1 (Setup) is done. Release v0.1.4 installed on the Pixel on 10 Dec 2026, and v0.1.6 installed over it as an update (same key works).
 
 ### Done in Session 1
 - Android project: Kotlin app, C++ audio engine on Oboe 1.11 (Prefab). Android Gradle Plugin 9.5, Gradle 9.9, target/compile SDK 37 (Android 17), min SDK 34. 64-bit ARM only (the Pixel 10).
@@ -145,11 +145,42 @@ The user wants to test the rest with the decks, and asked to move on to the next
 Not tried yet either: the import with the phone locked (Discogs → More → Re-read every tracklist, then lock), online lookup, keys "works with" on two tracks known to mix.
 Later, if wanted: tap BPM on a Push 2 pad (after the Push 2 test), BPMs written back to Discogs notes, cover pictures. Exact BPM and tempo maps come with the Recorder.
 
-## Next: Session 4, Recorder (a)
-User asked on 11 Dec to build the next part. From the plan: the Crate library, crash-safe recording (2i2, other apps, mic), "now playing" tracklists from Records, Drive backup. Part (b), later: levels, set review, drift.
-Things to settle at the start of that session:
+## Session 4, Recorder (a): first version built (11 Dec 2026)
+Built on branch `claude/jolly-hamilton-ezll2y`; the release APK comes once it's merged into main. The gear-test screen and the audio engine weren't changed (the Recorder uses the engine's existing recording path).
+
+### Built
+- First screen: "Open Recorder" and "Open Crate (your recordings)".
+- **Recorder** (`feature/recorder`): pick Mixer (2i2), Phone mic or Other apps; meters (L/R, −6 dB target line) and plain advice ("Good level", "Quiet: turn the gain up", "Too loud…"), clip count. Big red Record; Stop asks first.
+- Records in a foreground service (notification with a running clock), so it carries on with the screen off or another app open.
+- **Crash-safe:** the WAV (24-bit, 48 kHz) goes straight into `Projects/<name>/audio/recording.wav` in the user's folder as it records; every 2 s the header is updated and everything forced to storage. The tracklist is saved on every change, the length every 30 s. If Crate dies, the next time Recorder or Crate opens it repairs the file and says "Recording rescued". Limit: one file holds about 4 hours; it stops there and says so.
+- **2i2 dropping out** (cable, hub): a red "Sound dropped out" line goes in the tracklist, and recording carries on in the same file once the 2i2 is back.
+- **Now playing:** tap it as a record goes on (the time is taken at the tap), then pick the record (recently played first, search by artist/title/label/track) and the track, or "Just the record", or "Type it in". "Next: A2 …" adds the next track on the same side in one tap. "Marker" adds a numbered marker. Tap a line to move it 5 s, change the text or delete it.
+- **Crate** (list of recordings, read straight from the project folders): each recording plays back (through the 2i2 if plugged in), shows its tracklist; tap a line to play from there or move it to where it's playing; add what's playing or a marker at the play position; rename (renames the folder too); share the tracklist as text for Mixcloud (music only, "0:00  Artist – Title"); share the WAV; export a zip to `Exports/<name>.zip` (WAV, full tracklist, Mixcloud tracklist, project.json) and share it (e.g. to Drive).
+- Project file format 2: projects say which tool made them. Old test projects are upgraded on open, with a backup in `backups/` first.
+- Tests: 15 new unit tests (WAV writing, clipping, repair after a cut-short write, the 4-hour limit, the format upgrade, tracklist text and times, "Next"), run in every cloud build with the Records tests.
+
+### Not in this version (later, or part b)
+- Level guide against each record and evening out levels afterwards, set review, drift, exact BPM and tempo maps (part b).
+- Automatic Drive backup (later; share/export by hand for now, as decided). FLAC and MP3 export (with Publish).
+- Push 2 marker/now-playing buttons (after the Push 2 test). Importing audio or video files. Splitting a side into tracks.
+- A Room index for Crate: the list reads the folders directly, fine for now; add the index when it gets slow.
+
+### Recorder test round 1 (hub + 2i2 + laptop, about 30 min)
+Cable: laptop headphone out → 3.5 mm stereo to 2 × 6.35 mm jack → 2i2 inputs 1 and 2 (line, gain low).
+1. Install the new version. First screen → Open Recorder. Allow the microphone and notifications.
+2. Mixer (2i2) selected; play music on the laptop. Do both meters move? Turn the 2i2 gain until it says "Good level".
+3. Record. Tap Now playing → pick any record and track (pretend it's playing). Try Next, and Marker. Search for a record by name.
+4. Lock the phone for 2 minutes. Unlock: is the clock still going, and the notification there?
+5. While recording, unplug the 2i2's USB from the hub for 5 seconds, plug it back. Red "Sound dropped out" line? Does the clock carry on and the meters come back?
+6. Stop. Tap Open it: play it back, tap a tracklist line → Play from here, then "Move it to where it's playing now". Rename it.
+7. Crash test: start a new recording, wait 30 s, then Settings → Apps → Crate → Force stop. Open Crate again → Open Recorder: "Recording rescued"? Does it play to the end?
+8. Other apps: select Other apps, Record, allow the capture, play YouTube for 30 s, Stop.
+9. Share the tracklist (to Keep or email yourself) and Export as zip → Drive. On the laptop, open the WAV: clean, no gaps?
+10. Tell me what's confusing, wrong or missing; bug report if something breaks.
+Phone-mic only (in the office): steps 3, 4, 6, 7 work with "Phone mic" too.
+
+## Session 4 notes from the start (11 Dec)
 - Drive backup: decided 11 Dec: share by hand first (a Share/Export button for a recording or a zip, as bug reports do now). Automatic backup on Wi-Fi, which needs a one-time Google Cloud sign-in set up by the user, comes later.
-- The user said go on 11 Dec ("Session 4, Recorder (a)"), to be built in a fresh session.
 - Session 2 is still open and also changes the audio engine (`core/audio`): pull main first, and keep changes there small.
 - The WARM2 and decks are lent out: first tests can record the laptop through the 2i2 (cable: 3.5 mm stereo to 2 × 6.35 mm mono jack, which the user has), other apps, or the phone mic.
 
