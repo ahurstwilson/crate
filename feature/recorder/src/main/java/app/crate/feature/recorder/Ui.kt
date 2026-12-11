@@ -180,11 +180,17 @@ internal class MeterView(context: Context) : View(context) {
     }
 }
 
-/** Plain words about the recording level, from the loudest moment of the last few seconds. */
+/**
+ * Plain words about the recording level, from the loudest moment of the last 30 seconds.
+ * Music, even a quiet intro, peaks well above −36 dB over 30 seconds at any sensible gain, so
+ * anything below that is hiss or hum from an input with nothing playing into it (seen 11 Dec:
+ * the 2i2 with no cable in read −40 dB, and "Quiet: turn the gain up" was the wrong advice).
+ */
 internal fun levelAdvice(peak: Float, clipsRecently: Boolean): String {
     val d = db(peak)
     return when {
         d < -60 -> "No sound coming in. Check the cable, the 2i2's input knob, and that the mixer's record out has sound."
+        d < -36 -> "Hardly any sound coming in (%.0f dB): just hiss. Is the music playing and the cable in? Then check the 2i2's input knob.".format(d)
         clipsRecently || d > -1 -> "Too loud: turn the 2i2's gain down until peaks sit around −6. Clipping can't be fixed later."
         d < -24 -> "Quiet (%.0f dB): turn the gain up. Aim for peaks around −6.".format(d)
         d < -12 -> "A bit quiet (%.0f dB): fine, but peaks around −6 are better.".format(d)

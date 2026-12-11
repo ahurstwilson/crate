@@ -92,3 +92,17 @@ class RecordingTest {
         assertEquals("340 MB", Tracklist.size(340_000_000))
     }
 }
+
+class LevelAdviceTest {
+    private fun at(db: Double) = Math.pow(10.0, db / 20).toFloat()
+
+    @Test fun words() {
+        assertTrue(levelAdvice(0f, false).startsWith("No sound"))
+        assertTrue(levelAdvice(at(-40.0), false).startsWith("Hardly any sound")) // the 2i2 with no cable in, 11 Dec
+        assertTrue(levelAdvice(at(-30.0), false).startsWith("Quiet"))
+        assertTrue(levelAdvice(at(-18.0), false).startsWith("A bit quiet"))
+        assertTrue(levelAdvice(at(-6.0), false).startsWith("Good level"))
+        assertTrue(levelAdvice(at(-0.5), false).startsWith("Too loud"))
+        assertTrue(levelAdvice(at(-6.0), true).startsWith("Too loud"))
+    }
+}
