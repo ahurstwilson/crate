@@ -70,6 +70,7 @@ class GearTestActivity : CrateActivity() {
 
     @Volatile private var running = false
     @Volatile private var restarting = false
+    @Volatile private var starting = false
     private var afterStart: (() -> Unit)? = null
     @Volatile private var recordingTest = false
     private var analysing = false
@@ -265,18 +266,22 @@ class GearTestActivity : CrateActivity() {
     /** Starts listening if it isn't already, then runs [then]. */
     private fun ensureRunning(then: (() -> Unit)? = null) {
         if (running) { then?.invoke(); return }
+        if (starting) return
         afterStart = then
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startEngine()
         else askMic.launch(Manifest.permission.RECORD_AUDIO)
     }
 
     private fun startEngine() {
+        if (starting) return // a second tap while starting would open the streams twice
+        starting = true
         val choice = AudioDevices.pick(this)
         deviceText.text = choice.describe()
         startButton.isEnabled = false
         thread(name = "engine-start") {
             val error = AudioEngine.startStreams(choice.input?.id ?: 0, choice.output?.id ?: 0, withInput = true)
             runOnUiThread {
+                starting = false
                 startButton.isEnabled = true
                 if (error == null) {
                     running = true
@@ -522,6 +527,15 @@ class GearTestActivity : CrateActivity() {
             appendLine("App ${AppInfo.version(this@GearTestActivity)} on ${AppInfo.device()}")
             appendLine()
             results.forEach(::appendLine)
+            appendLine()
+            appendLine("Numbers at the moment of saving")
+            appendLine(if (running) meterText.text.toString() else "Not running.")
+            appendLine()
+            appendLine("Screen pads: ${padText.text}")
+            appendLine("Push 2: ${pushText.text} ${pushPadsText.text}".trimEnd())
+            appendLine("Round trip: ${delayText.text.ifEmpty { "not run" }}")
+            appendLine("Recording test: ${recordText.text.ifEmpty { "not run" }}")
+            appendLine("Other apps: ${captureText.text.ifEmpty { "not run" }}")
         }
         thread {
             val msg = runCatching {
