@@ -100,7 +100,7 @@ The import stopped with "No internet connection" when the phone locked (Android 
 - Track screen → **Look up online**: Deezer (no key, BPM only) and GetSongBPM (free key, BPM and key; they ask for a credit link, shown as "BPM data from GetSongBPM.com"). Records → Discogs → More: GetSongBPM key, and "Look up BPMs online for tracks without one" (background, same notification as the import). Looked-up BPMs/keys are marked "looked up" and never overwrite tapped or listened ones. The GetSongBPM address (api.getsong.co) and fields couldn't be checked from the cloud session: check on the phone.
 - Track fields added (bpmSource, key, keySure, keySource); format still 1, older files read fine.
 
-### Review of the Records code (11 Dec)
+### Review of the Records code (11 Dec, v0.1.25)
 Fixed:
 - Safety: if records.json existed but couldn't be read, Records started empty, and the next save would have overwritten the collection. Now it opens the newest good copy from versions/, or refuses with a message; it never starts empty over a real file.
 - Listen through a phone mic (little bass) could give double the BPM (98.6 → 197.2 in tests): a fast result with a clear beat at half speed is now halved. Its "sure" measure called pure noise sure; now it measures how far the beat stands out (noise ≈ 0, music ≈ 1).
@@ -111,6 +111,15 @@ Fixed:
 - Android 15+ stops long data-sync services after about 6 hours; the import now stops cleanly then instead of crashing.
 Tests: 34 unit tests now, including Listen on made-up "phone across a room" audio, a record played fast, noise, the lookup matching, and opening a file saved by 0.1.13.
 Known, left for now: a pitch-guide deck remembers its track by position in the tracklist, so a re-import that reorders tracks can point it at a different track; a collection item Discogs sends that can't be read is marked "no longer in your Discogs collection".
+
+### Records test round 2 (no turntables or mixer needed; v0.1.25)
+1. Import: start Carry on / Import, lock the phone, come back later. Notification with progress? Did it finish?
+2. Listen with the phone mic: play a track from your collection on the laptop or iPad (YouTube is fine), Listen. Then tap along to the same track and compare. Listen twice: same answer?
+3. Listen through the 2i2, if a cable from the iPad/laptop headphone socket to a 2i2 input is to hand.
+4. Keys: Listen to two tracks you know mix well, then check "Goes well next" and the pitch guide say "works with".
+5. Look up online: one track, then Discogs → More → look up all. With a GetSongBPM key if you've got one. Compare a looked-up BPM with Listen.
+6. Pitch guide with those BPMs: do the numbers make sense? Does a 45 get a "play at 33" option, with a key check?
+Waits for the decks: Trainer, Listen from a turntable, the pitch guide for real.
 
 ### Not in this version
 - Tap BPM on a Push 2 pad (after the Push 2 test), cover pictures, writing BPMs back to Discogs notes, exact BPM and tempo maps (need recordings).
