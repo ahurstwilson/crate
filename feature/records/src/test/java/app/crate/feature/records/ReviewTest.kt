@@ -149,3 +149,48 @@ class ListenHarderTest {
         assertEquals(Keys.Fit.CLASHES, Keys.fit(0, 0.0, 2, 0.0, factor * 1.012)) // D major lands on A major: clashes with C
     }
 }
+
+/** After the first real Listen (11 Dec): Electric Relaxation came back 196.50 against 98.2 tapped. */
+class HipHopTest {
+    private val rate = 48_000
+
+    /** A laid-back hip-hop beat: kick on 1 and the "and" of 2, snare on 2 and 4, swung 16th hi-hats, phone mic in a room. */
+    fun boomBap(bpm: Double, seconds: Double, seed: Int = 5): FloatArray {
+        val n = (rate * seconds).toInt()
+        val dry = DoubleArray(n)
+        val rnd = Random(seed)
+        val beat = 60.0 / bpm
+        fun hit(at: Double, f: (Double) -> Double, len: Double) {
+            val s = (at * rate).toInt()
+            for (i in 0 until (len * rate).toInt()) if (s + i < n) dry[s + i] += f(i.toDouble() / rate)
+        }
+        var bar = 0.0
+        while (bar < seconds) {
+            val kick = { t: Double -> (sin(2 * PI * 55 * t) + 0.5 * sin(2 * PI * 150 * t)) * exp(-t * 14) }
+            val snare = { t: Double -> ((rnd.nextDouble() - 0.5) * 1.2 + 0.4 * sin(2 * PI * 200 * t)) * exp(-t * 22) }
+            val hat = { t: Double -> (rnd.nextDouble() - 0.5) * 0.7 * exp(-t * 70) }
+            hit(bar, kick, 0.3); hit(bar + 1.5 * beat, kick, 0.3); hit(bar + 2.75 * beat, kick, 0.3)
+            hit(bar + beat, snare, 0.2); hit(bar + 3 * beat, snare, 0.2)
+            for (k in 0 until 16) {
+                val swing = if (k % 2 == 1) 0.08 * beat else 0.0 // swung 16ths
+                hit(bar + k * beat / 4 + swing, hat, 0.05)
+            }
+            bar += 4 * beat
+        }
+        val x = FloatArray(n)
+        var hp = 0.0
+        var prev = 0.0
+        for (i in 0 until n) {
+            hp = 0.98 * (hp + dry[i] - prev); prev = dry[i]
+            x[i] = (hp * 0.05 + (rnd.nextDouble() - 0.5) * 0.004).toFloat()
+        }
+        return x
+    }
+
+    @Test fun hipHopIsntDoubled() {
+        for (bpm in listOf(88.0, 93.5, 98.2)) {
+            val (found, _) = Analysis.tempo(boomBap(bpm, 30.0), rate)
+            assertTrue("$bpm → $found", abs(found - bpm) < 0.15)
+        }
+    }
+}

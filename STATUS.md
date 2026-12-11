@@ -112,6 +112,9 @@ Fixed:
 Tests: 34 unit tests now, including Listen on made-up "phone across a room" audio, a record played fast, noise, the lookup matching, and opening a file saved by 0.1.13.
 Known, left for now: a pitch-guide deck remembers its track by position in the tracklist, so a re-import that reorders tracks can point it at a different track; a collection item Discogs sends that can't be read is marked "no longer in your Discogs collection".
 
+### First real Listen (11 Dec, v0.1.25)
+- Electric Relaxation through the phone mic (from the laptop): Listen 196.50, tapping 98.2. Half of 196.50 is 98.25, so the beat was measured right but doubled; the 0.1.25 halving rule wasn't firm enough for swung hip-hop. A made-up boom-bap test reproduced it (88 → 176); the rule is now firmer (anything over 150 is halved unless there's almost nothing at half speed). 35 tests.
+
 ### Records test round 2 (no turntables or mixer needed; v0.1.25)
 1. Import: start Carry on / Import, lock the phone, come back later. Notification with progress? Did it finish?
 2. Listen with the phone mic: play a track from your collection on the laptop or iPad (YouTube is fine), Listen. Then tap along to the same track and compare. Listen twice: same answer?

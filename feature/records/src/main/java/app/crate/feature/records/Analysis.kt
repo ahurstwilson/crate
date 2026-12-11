@@ -115,7 +115,9 @@ object Analysis {
         var best = coarse.maxBy { it.second }.first
         // Through a phone mic there's little bass, so the hi-hats between beats can win and give double
         // the tempo. If a fast result also has a clear beat at half that speed, the half is the real one.
-        if (best > 150 && beatStrength(env, fps, best / 2, 1) >= 0.3 * beatStrength(env, fps, best, 1)) best /= 2
+        // Most records sit between 75 and 150, so anything faster needs a beat with almost nothing at half speed
+        // (a steady four-to-the-floor at 172, say) to stay fast. Halve and Double on the track fix the rare miss.
+        if (best > 150 && beatStrength(env, fps, best / 2, 1) >= 0.1 * beatStrength(env, fps, best, 1)) best /= 2
         // Fine: every 0.005 BPM around the best.
         var fineBest = best
         var fineScore = -1.0
