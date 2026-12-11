@@ -92,6 +92,18 @@ class GearStatusReader(private val context: Context) {
         }.getOrElse { problems += "USB list: ${it.message}"; emptyList() }
 
         val inputs = tidy(audio.getDevices(AudioManager.GET_DEVICES_INPUTS))
+        // Seen on 11 Dec 2026: after the 2i2's Easy Start mode was switched off, the phone saw the 2i2 on
+        // USB, offering sound, but Android didn't set it up for sound until the phone was restarted.
+        val usbOffersSound = runCatching {
+            usb.deviceList.values.any { d -> (0 until d.interfaceCount).any { d.getInterface(it).interfaceClass == 1 } }
+        }.getOrDefault(false)
+        val androidHasUsbAudio = audio.getDevices(AudioManager.GET_DEVICES_ALL).any {
+            it.type == AudioDeviceInfo.TYPE_USB_DEVICE || it.type == AudioDeviceInfo.TYPE_USB_HEADSET
+        }
+        if (usbOffersSound && !androidHasUsbAudio) {
+            problems += "a USB sound device is plugged in, but Android hasn't set it up for sound. " +
+                "Unplug it and plug it back in; if that doesn't work, restart the phone with it plugged in."
+        }
         val outputs = tidy(audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS))
 
         val probe = runCatching { AudioEngine.probe() }

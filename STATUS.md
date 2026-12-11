@@ -53,6 +53,7 @@ Push 2 isn't available yet; the hub and 2i2 are available on the evening of 10 D
 - Pads on the phone speaker: sound, and they feel very quick.
 - Hub: charges the phone with the 2i2 connected. The user thinks the app saw the 2i2 (not confirmed).
 - Pads with headphones on the 2i2: no sound. Likely causes: listening was started before the 2i2 was plugged in, so the sound stayed on the phone or stopped when the route changed; or the 2i2's headphone knob was down. Fix in the next build: the test screen moves to the 2i2 by itself when it's plugged in or out (and after any route change), shows "Playing through" and "Listening to", and the pads start the sound themselves.
+- 2i2 not used for sound (11 Dec): the phone saw "Focusrite Scarlett 2i2 4th Gen" on USB, through the hub and directly, but Android listed no USB audio device and even YouTube stayed on the speaker. Holding 48V while plugging the 2i2 in (Focusrite's way to switch off Easy Start) left it offering sound, but nothing changed until **the phone was restarted**. After the restart, sound plays through the 2i2's headphones. The gear panel now shows what each USB device offers, and warns "plugged in, but Android hasn't set it up for sound" with this fix.
 - No mic to hand yet. Turntable, mixer, round-trip and FX loop tests wait until they're back.
 
 ### Cables (10 Dec)
