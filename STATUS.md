@@ -3,6 +3,7 @@
 Update this at the end of every session.
 
 ## Where we are
+Session 6 (Sampler, part a) first version built on 11 Dec 2026 (branch `claude/cool-dirac-uykkc5`), waiting for the cloud build and its first test round. The user said "Sampler now" after Recorder (a): Recorder part b (Session 5: levels, set review, drift) is skipped for now, not dropped.
 Session 4 (Recorder, part a) first version is in release v0.1.29 (11 Dec 2026), waiting for its first test round. Session 2 (Test app) is still open for the gear tests. Session 3 (Records) first version done (v0.1.26); its deck tests wait until the turntables and mixer are back. Session 1 (Setup) is done. Release v0.1.4 installed on the Pixel on 10 Dec 2026, and v0.1.6 installed over it as an update (same key works).
 
 ### Done in Session 1
@@ -200,6 +201,35 @@ Phone-mic only (in the office): steps 3, 4, 6, 7 work with "Phone mic" too.
 4. Crash test: record with Phone mic for 30 s, then Settings → Apps → Crate → Force stop. Reopen → Recorder: "Recording rescued"? Plays to the end?
 5. Other apps: YouTube for 30 s.
 6. Share the tracklist; Export as zip → Drive; open the WAV on the laptop.
+
+## Session 6, Sampler (a): first version built (11 Dec 2026)
+Chopping and pads. Part b (sample packs and drum kits, Push 2 note mode with scale lock and chords) comes later, as do note repeat, the 16-step sequencer and resampling.
+
+### Built
+- First screen: "Open Sampler". Sampler screen: "New kit from a recording", "New kit from a file (MP3, WAV, FLAC…)", and your kits.
+- **Pick the part** (up to 2 minutes): an overview of the whole recording or file, tap to start there, lengths 2 s to 2 min, nudge buttons, Listen, and for recordings "Start at a track" from the tracklist. "Chop it" makes the kit. Files other than WAV are decoded first (Android's own decoders; first 20 minutes of very long files).
+- **Kits** are projects (tool "kit") in `Projects/<name>/`: `project.json` (where the sound came from, down to the track playing then; the cuts; the 64 pads' settings) and `audio/sample.wav`, the kit's own copy (24-bit 48 kHz stereo; 44.1 kHz files are converted). The original is never touched. Saves itself 1.5 s after each change; last 20 versions kept.
+- **Cutting:** Hits (with a fewer/more slider), Equal (2–64 parts), Beat (BPM found from the beat, or from the length for short loops; ±1/±0.1, Tap, Half, Double; a slice every ¼ beat to a bar; drag the first cut and the grid follows), By hand (long-press the wave to add, drag a cut's tab to move, "Remove this pad's cut"). Cuts snap to a zero crossing, a touch early, so slices don't click. Undo (one step). Pinch or buttons to zoom.
+- **Pads:** banks A–D of 16 (blue, green, red, grey), pad 1 bottom left like Push 2. Several fingers at once; sound starts on touch-down. Tap the wave to play the slice there.
+- **Per pad:** pitch ±24 (faster/slower, like a record), volume to 200%, pan, filter (darker ← off → thinner), attack and release fades, reverse, One-shot / Hold / Loop, cut-off groups 1–4. Each pad cuts itself off when hit again.
+- **Push 2:** connects by itself on the kit screen. All 64 pads at once (A bottom left, B bottom right, C top left, D top right), velocity, lit in the bank colours, white while held. The first six knobs: pitch, filter, attack, release, volume, pan of the last pad played. Not tried on a real Push 2 yet.
+- **Export pads as WAVs:** `Exports/<kit name>/A01.wav…`, raw slices with a 2 ms fade at each end (pad settings not applied).
+- **Engine** (`engine.cpp`): one stereo sample, 64 slices, 32 voices, 4-point interpolation for pitch, state-variable filter, equal-power pan, soft limiting above −1 dB. With no input running, what's played goes into the 30 s bug-report memory, so reports from the Sampler have sound. If the Recorder is recording, the Sampler stays silent (they share the sound engine) and says so.
+- Tests: 15 unit tests (hits found within 5 ms before each hit, also with a chord behind them; sensitivity; equal parts; beat grid; BPM from a loop's length and from the beat; resampling 44.1→48 kHz; kit save/open; Push grid). The engine's sampler was also run on the build machine with stand-in streams: one-shot, loop and release, cut-off groups, pitch, reverse, pan, filter, many pads at once staying under full scale.
+
+### Sampler test round 1 (phone only, headphones or the 2i2, about 30 min)
+1. Install the new version. First screen → Open Sampler.
+2. New kit from a recording: pick one with music in it. Tap the picture somewhere with drums, choose 10 s, Listen. Move it with the nudge buttons until it starts on a beat. Chop it.
+3. Hits: tap the pads. Move the fewer/more slider: do the cuts land on the drums?
+4. Equal → 8, then Beat: is the BPM right? Try Tap, Half/Double, and a slice every ½ beat.
+5. By hand: long-press the wave to add a cut; drag a cut's tab; Undo.
+6. One pad: pitch up and down, filter both ways, Reverse, Loop (hold the pad), Hold. Put two pads in cut-off group 1 and hit one then the other.
+7. Two fingers at once on different pads. Does it feel quick enough to play?
+8. Leave the kit and open it again from the Sampler screen: all as you left it?
+9. New kit from a file (an MP3 from the phone, or a WAV).
+10. Export pads as WAVs; check `Exports/<kit>/` on the laptop.
+11. With the Push 2 when it's available: pads, how hard you hit, lights, the six knobs.
+12. Tell me what's confusing, wrong or missing; bug report (it now holds the last 30 s of what the Sampler played) if something breaks.
 
 ## Session 4 notes from the start (11 Dec)
 - Drive backup: decided 11 Dec: share by hand first (a Share/Export button for a recording or a zip, as bug reports do now). Automatic backup on Wi-Fi, which needs a one-time Google Cloud sign-in set up by the user, comes later.
