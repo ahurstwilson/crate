@@ -13,6 +13,10 @@ data class Project(
     val appVersion: String,
     /** Audio files in the project's "audio" folder. Originals are never changed. */
     val audioFiles: List<String> = emptyList(),
+    /** Which tool made it: "test", "recording", and later "kit", "edit"… */
+    val tool: String = "",
+    /** The tool's own data, as JSON text (the Recorder keeps its tracklist here). */
+    val data: String = "{}",
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("formatVersion", ProjectFormat.CURRENT_VERSION)
@@ -23,6 +27,8 @@ data class Project(
         .put("saveCount", saveCount)
         .put("appVersion", appVersion)
         .put("audioFiles", JSONArray(audioFiles))
+        .put("tool", tool)
+        .put("data", JSONObject(data))
 
     companion object {
         fun fromJson(o: JSONObject): Project = Project(
@@ -33,6 +39,8 @@ data class Project(
             saveCount = o.optInt("saveCount", 0),
             appVersion = o.optString("appVersion", ""),
             audioFiles = o.optJSONArray("audioFiles")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList(),
+            tool = o.optString("tool"),
+            data = (o.optJSONObject("data") ?: JSONObject()).toString(),
         )
     }
 }
@@ -43,11 +51,12 @@ data class Project(
  * ProjectStore keeps a backup copy of the file before upgrading it.
  */
 object ProjectFormat {
-    const val CURRENT_VERSION = 1
+    const val CURRENT_VERSION = 2
 
-    /** Key n upgrades a project from version n to n + 1. None yet. */
+    /** Key n upgrades a project from version n to n + 1. */
     private val migrations: Map<Int, (JSONObject) -> JSONObject> = mapOf(
-        // 1 to { json -> json.put("newField", "default") },
+        // 2 (Recorder, Dec 2026): projects say which tool made them. Version 1 only had test projects.
+        1 to { json -> json.put("tool", "test").put("data", JSONObject()) },
     )
 
     fun versionOf(json: JSONObject): Int = json.optInt("formatVersion", 1)

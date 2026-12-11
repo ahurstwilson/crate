@@ -124,6 +124,8 @@ class MainActivity : CrateActivity() {
         )
         column.addView(card("Tools (coming one at a time)",
             button("Open Records") { RecordsTool.open(this) },
+            button("Open Recorder") { RecorderTool.open(this) },
+            button("Open Crate (your recordings)") { RecorderTool.openCrate(this) },
             TextView(this).apply { text = tools.joinToString("\n") { (n, s) -> "• $n: $s" } }))
 
         column.addView(TextView(this).apply {

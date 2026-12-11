@@ -31,7 +31,31 @@ class ProjectStore(private val context: Context, private val folder: StorageFold
         return SafeFiles.folder(root, PROJECTS)
     }
 
-    fun create(name: String): Pair<Handle, Project> {
+    /** Every project folder, newest name last. Reads only the folder list, not the files. */
+    fun list(): List<Handle> =
+        projectsDir().listFiles().filter { it.isDirectory }.sortedBy { it.name }.map(::Handle)
+
+    /** The project folder called [folderName], if it's there. */
+    fun find(folderName: String): Handle? =
+        projectsDir().findFile(folderName)?.takeIf { it.isDirectory }?.let(::Handle)
+
+    /** The project's audio folder (made if missing). */
+    fun audioDir(handle: Handle): DocumentFile = SafeFiles.folder(handle.dir, AUDIO)
+
+    /**
+     * Renames the project, and its folder too when that name is free. Returns the (possibly new) handle.
+     * The folder keeps its old name if Android won't rename it; the project name changes either way.
+     */
+    fun rename(handle: Handle, project: Project, newName: String): Pair<Handle, Project> {
+        val saved = save(handle, project.copy(name = newName))
+        val wanted = SafeFiles.safeName(newName)
+        if (wanted == handle.folderName || projectsDir().findFile(wanted) != null) return handle to saved
+        val renamed = runCatching { handle.dir.renameTo(wanted) }.getOrDefault(false)
+        val dir = if (renamed) projectsDir().findFile(wanted) ?: handle.dir else handle.dir
+        return Handle(dir) to saved
+    }
+
+    fun create(name: String, tool: String = "test", data: String = "{}"): Pair<Handle, Project> {
         val parent = projectsDir()
         var dirName = SafeFiles.safeName(name)
         var n = 2
@@ -39,7 +63,7 @@ class ProjectStore(private val context: Context, private val folder: StorageFold
         val dir = parent.createDirectory(dirName) ?: throw IOException("Couldn't create project folder")
         SafeFiles.folder(dir, AUDIO)
         val now = System.currentTimeMillis()
-        val project = Project(UUID.randomUUID().toString(), name, now, now, 0, appVersion)
+        val project = Project(UUID.randomUUID().toString(), name, now, now, 0, appVersion, tool = tool, data = data)
         val handle = Handle(dir)
         return handle to save(handle, project)
     }

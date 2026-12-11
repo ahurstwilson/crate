@@ -17,4 +17,6 @@ android {
 dependencies {
     implementation(libs.androidx.core.ktx)
     api(libs.androidx.documentfile)
+    testImplementation(libs.junit)
+    testImplementation(libs.json) // the real org.json, since Android's is only a stub in unit tests
 }
