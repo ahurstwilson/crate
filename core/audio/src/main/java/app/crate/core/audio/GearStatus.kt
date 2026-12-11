@@ -77,7 +77,17 @@ class GearStatusReader(private val context: Context) {
         val usbDevices = runCatching {
             usb.deviceList.values.map { d ->
                 val name = listOfNotNull(d.manufacturerName, d.productName).joinToString(" ").ifBlank { "Unknown device" }
-                "$name (%04x:%04x)".format(d.vendorId, d.productId)
+                // What the device offers the phone: sound, MIDI, a USB drive… Tells "not set up as audio" apart from "not seen".
+                val offers = (0 until d.interfaceCount).map { d.getInterface(it) }.map { i ->
+                    when (i.interfaceClass) {
+                        1 -> if (i.interfaceSubclass == 3) "MIDI" else "sound"
+                        8 -> "USB drive"
+                        3 -> "buttons (HID)"
+                        255 -> "maker-specific"
+                        else -> "class ${i.interfaceClass}"
+                    }
+                }.distinct().joinToString("/").ifEmpty { "nothing listed" }
+                "$name (%04x:%04x, offers: $offers)".format(d.vendorId, d.productId)
             }.sorted()
         }.getOrElse { problems += "USB list: ${it.message}"; emptyList() }
 
