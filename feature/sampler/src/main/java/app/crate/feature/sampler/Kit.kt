@@ -11,7 +11,7 @@ import org.json.JSONObject
  *       audio/sample.wav   the sound that was chopped: a copy, 24-bit 48 kHz stereo. The original is never changed.
  *
  * The cuts split the sample into slices: slice n runs from cut n to the next cut (the last one to
- * the end). Slice n plays on pad n: bank A has pads 0–15, B 16–31, C 32–47, D 48–63.
+ * the end), or stops earlier if its end has been trimmed. Slice n plays on pad n: bank A has pads 0–15, B 16–31, C 32–47, D 48–63.
  */
 class Kit(
     var file: String = FILE,
@@ -32,13 +32,35 @@ class Kit(
     /** For [BEAT]: how many beats each slice is (0.25 to 4). */
     var beatsPerSlice: Double = 1.0,
     val cuts: MutableList<Long> = ArrayList(),
+    /**
+     * Trimmed ends: a slice's start (its cut) to where it stops, if earlier than the next cut.
+     * Keyed by the cut, so moving or removing a cut drops its trim.
+     */
+    val ends: MutableMap<Long, Long> = HashMap(),
+    /** Where the useful sound starts, in frames: before it is dead space, left off the pads. */
+    var trimStart: Long = 0,
+    /** Where the useful sound ends (0 = the very end). */
+    var trimEnd: Long = 0,
     val pads: List<PadSettings> = List(PADS) { PadSettings() },
 ) {
     /** Slices as start (inclusive) to end (exclusive) frames, in order. */
     fun slices(): List<LongRange> {
-        val c = cuts.filter { it in 0 until frames }.distinct().sorted()
-        return c.mapIndexed { i, start -> start until (c.getOrNull(i + 1) ?: frames) }
+        val stop = soundEnd
+        val c = cuts.filter { it in trimStart until stop }.distinct().sorted()
+        return c.mapIndexed { i, start ->
+            val next = c.getOrNull(i + 1) ?: stop
+            val end = ends[start]?.takeIf { it > start + MIN_SLICE && it < next } ?: next
+            start until end
+        }
     }
+
+    /** Where the slice starting at [start] would end without a trim. */
+    fun untrimmedEnd(start: Long): Long = cuts.filter { it > start && it < soundEnd }.minOrNull() ?: soundEnd
+
+    /** The end of the useful sound, after trimming. */
+    val soundEnd: Long get() = if (trimEnd in (trimStart + 1)..frames) trimEnd else frames
+
+    val trimmed: Boolean get() = trimStart > 0 || soundEnd < frames
 
     fun toJson(): JSONObject = JSONObject()
         .put("file", file)
@@ -52,6 +74,9 @@ class Kit(
         .put("firstBeat", firstBeat)
         .put("beatsPerSlice", beatsPerSlice)
         .put("cuts", JSONArray(cuts.sorted()))
+        .put("trimStart", trimStart)
+        .put("trimEnd", trimEnd)
+        .put("ends", JSONObject().apply { ends.toSortedMap().forEach { (k, v) -> put(k.toString(), v) } })
         .put("pads", JSONArray().apply { pads.forEach { put(it.toJson()) } })
 
     companion object {
@@ -62,6 +87,8 @@ class Kit(
         const val BANK = 16
         /** Longest sound a kit can hold. Plenty for breaks and phrases, and keeps the phone quick. */
         const val MAX_SECONDS = 120
+        /** A trimmed slice is at least 10 ms long. */
+        const val MIN_SLICE = RATE / 100L
 
         const val HITS = "hits"
         const val EQUAL = "equal"
@@ -82,6 +109,11 @@ class Kit(
                 firstBeat = o.optLong("firstBeat"),
                 beatsPerSlice = o.optDouble("beatsPerSlice", 1.0),
                 cuts = o.optJSONArray("cuts").let { a -> if (a == null) ArrayList() else MutableList(a.length()) { a.getLong(it) } },
+                trimStart = o.optLong("trimStart"),
+                trimEnd = o.optLong("trimEnd"),
+                ends = HashMap<Long, Long>().apply {
+                    o.optJSONObject("ends")?.let { e -> e.keys().forEach { k -> k.toLongOrNull()?.let { put(it, e.getLong(k)) } } }
+                },
                 pads = List(PADS) { i -> padsJson?.optJSONObject(i)?.let(PadSettings::fromJson) ?: PadSettings() },
             )
         }

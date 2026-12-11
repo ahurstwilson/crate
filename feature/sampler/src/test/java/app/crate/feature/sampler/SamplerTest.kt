@@ -147,6 +147,36 @@ class SamplerTest {
         assertEquals(Kit.PADS, back.pads.size)
     }
 
+    @Test fun trimmedEndsShortenSlicesAndSurviveSaving() {
+        val kit = Kit(frames = 96_000)
+        kit.cuts.addAll(listOf(0L, 24_000L, 48_000L))
+        kit.ends[24_000L] = 30_000L   // middle slice stops early
+        kit.ends[48_000L] = 90_000L   // the last one cuts off the tail
+        kit.ends[0L] = 50_000L        // past the next cut: ignored
+        assertEquals(listOf(0L until 24_000L, 24_000L until 30_000L, 48_000L until 90_000L), kit.slices())
+        val back = Kit.fromData(kit.toJson().toString())
+        assertEquals(kit.slices(), back.slices())
+        assertEquals(48_000L, back.untrimmedEnd(24_000L))
+        // Moving a cut drops its trim (the trim belongs to the cut).
+        back.cuts[1] = 25_000L
+        assertEquals(25_000L until 48_000L, back.slices()[1])
+    }
+
+    @Test fun deadSpaceAtBothEndsIsFound() {
+        // 1.5 s of near-silence, a second of music, 2 s of near-silence: a YouTube recording.
+        val rnd = Random(3)
+        val x = FloatArray(rate * 9 / 2) { (rnd.nextFloat() - 0.5f) * 0.0005f }
+        for (i in rate * 3 / 2 until rate * 5 / 2) x[i] += (0.6 * sin(2 * PI * 220 * i / rate)).toFloat()
+        val s = Slicer.sound(x, rate)
+        assertTrue("starts at ${s.first}", s.first in (rate * 3 / 2 - rate / 100)..(rate * 3 / 2L))
+        assertTrue("ends at ${s.last}", s.last in (rate * 5 / 2L)..(rate * 5 / 2L + rate / 10))
+        val kit = Kit(frames = x.size.toLong(), trimStart = s.first, trimEnd = s.last + 1)
+        kit.cuts.addAll(listOf(0L, s.first, rate * 2L, rate * 4L))
+        // Cuts in the dead space aren't pads; the last slice stops where the sound does.
+        assertEquals(listOf(s.first until rate * 2L, rate * 2L until s.last + 1), kit.slices())
+        assertEquals(kit.slices(), Kit.fromData(kit.toJson().toString()).slices())
+    }
+
     @Test fun pushGridMatchesTheBanks() {
         assertEquals(0 to 0, PushLayout.cell(0))        // A1 bottom left
         assertEquals(3 to 3, PushLayout.cell(15))       // A16

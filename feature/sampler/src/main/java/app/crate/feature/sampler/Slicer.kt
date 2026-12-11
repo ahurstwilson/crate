@@ -93,6 +93,22 @@ object Slicer {
         return options.minByOrNull { abs(it - 100) } ?: 0.0
     }
 
+    /**
+     * Where the sound really starts and ends, leaving off dead space (a YouTube recording's silent
+     * start and end, say). Anything quieter than about −50 dB, or 1% of the loudest moment, counts
+     * as silence. The start is a touch early and the end lets the last sound ring out a little.
+     */
+    fun sound(x: FloatArray, rate: Int): LongRange {
+        val peak = x.maxOfOrNull { abs(it) } ?: 0f
+        if (peak < 1e-4f) return 0L until x.size.toLong()
+        val floor = maxOf(0.003f, peak * 0.01f)
+        val first = x.indexOfFirst { abs(it) > floor }
+        val last = x.indexOfLast { abs(it) > floor }
+        val start = snap(x, first - rate * 5L / 1000, rate).coerceIn(0, first.toLong())
+        val end = (last + rate / 20L).coerceAtMost(x.size.toLong())
+        return start until end
+    }
+
     /** The first hit, for where the beat grid starts. */
     fun firstHit(x: FloatArray, rate: Int): Long = hits(x, rate, 0.4f, 4).firstOrNull() ?: 0L
 

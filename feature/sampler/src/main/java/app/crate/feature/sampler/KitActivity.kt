@@ -49,8 +49,7 @@ class KitActivity : CrateActivity() {
     private var mono = FloatArray(0)
     private var bank = 0
     private var selectedPad = 0
-    private var undoCuts: List<Long>? = null
-    private var undoCutBy: String = Kit.HITS
+    private var undoState: Snapshot? = null
 
     private lateinit var nameText: TextView
     private lateinit var infoText: TextView
@@ -143,7 +142,14 @@ class KitActivity : CrateActivity() {
                 val it = store.open(folder) ?: error("Couldn't find that kit")
                 val sound = store.loadSound(it)
                 val m = Slicer.mono(sound)
-                if (it.kit.cuts.isEmpty()) it.kit.cuts.addAll(Slicer.hits(m, Kit.RATE, it.kit.sensitivity))
+                if (it.kit.cuts.isEmpty()) {
+                    // A new kit: leave off silence at either end, then cut on the hits.
+                    val sound = Slicer.sound(m, Kit.RATE)
+                    it.kit.trimStart = sound.first
+                    it.kit.trimEnd = sound.last + 1
+                    val sub = m.copyOfRange(sound.first.toInt(), (sound.last + 1).toInt())
+                    it.kit.cuts.addAll(Slicer.hits(sub, Kit.RATE, it.kit.sensitivity).map { c -> c + sound.first })
+                }
                 Triple(it, sound, m)
             }
             runOnUiThread {
@@ -295,6 +301,7 @@ class KitActivity : CrateActivity() {
                 }
                 override fun onLongPress(frame: Long) = addCut(frame)
                 override fun onCutMoved(index: Int, frame: Long) = moveCut(index, frame)
+                override fun onEndMoved(index: Int, frame: Long) = moveEnd(index, frame)
             }
         }
         undoButton = ui.button("Undo") { undo() }.apply { isEnabled = false }
@@ -355,7 +362,9 @@ class KitActivity : CrateActivity() {
         content.addView(ui.gap(6))
         content.addView(wave)
         content.addView(ui.row(ui.button("− Zoom") { wave.zoomBy(0.5f) }, ui.button("+ Zoom") { wave.zoomBy(2f) }, undoButton))
-        content.addView(ui.text("Tap the wave to play that slice. Long-press to add a cut. Drag a cut's tab to move it. Pinch to zoom.", 12f, 0.6f))
+        content.addView(ui.text("Tap the wave to play that slice. Long-press to add a cut. Drag a cut's tab (top) to move it, or the end tab (bottom) to trim where that slice stops. Pinch to zoom. Grey isn't on any pad.", 12f, 0.6f))
+        content.addView(ui.row(ui.button("Trim silence") { trimSilence() }, ui.button("Untrim") { untrim() }))
+        content.addView(ui.text("Trim silence cuts off dead space at the start and end. Fine-tune by dragging the first cut (the start) and the last slice's end tab (the end).", 12f, 0.6f))
         content.addView(ui.heading("Cut by"))
         content.addView(cutRow)
         content.addView(cutBox)
@@ -428,7 +437,7 @@ class KitActivity : CrateActivity() {
         if (selectedPad / Kit.BANK != bank) showBank(selectedPad / Kit.BANK)
         pads.selected = selectedPad
         wave.selected = selectedPad
-        if (!fromPush) kit.cuts.sorted().getOrNull(selectedPad)?.let { wave.show(it) }
+        if (!fromPush) kit.slices().getOrNull(selectedPad)?.let { wave.show(it.first) }
         showPad()
     }
 
@@ -462,17 +471,18 @@ class KitActivity : CrateActivity() {
 
     private fun showCuts() {
         val slices = kit.slices()
-        wave.cuts = kit.cuts
+        wave.setSlices(slices)
         pads.slices = slices.size
         showBank(bank)
-        undoButton.isEnabled = undoCuts != null
+        undoButton.isEnabled = undoState != null
         val from = kit.from
         val source = when {
             from.what.isNotBlank() -> from.what
             from.kind == From.RECORDING -> "${from.name}, at ${Tracklist.time(from.startMs)}"
             else -> from.name
         }
-        infoText.text = "${slices.size} slices · %.1f s".format(kit.frames / Kit.RATE.toDouble()) +
+        val trim = if (kit.trimmed) " (using %.1f–%.1f s)".format(kit.trimStart / Kit.RATE.toDouble(), kit.soundEnd / Kit.RATE.toDouble()) else ""
+        infoText.text = "${slices.size} slices · %.1f s".format(kit.frames / Kit.RATE.toDouble()) + trim +
             (if (source.isNotBlank()) " · from $source" else "") + "\nTap the name to rename."
         if (::padHeading.isInitialized) showPad()
     }
@@ -487,12 +497,16 @@ class KitActivity : CrateActivity() {
         )
     }
 
-    private fun setCuts(cuts: List<Long>, by: String) {
-        undoCuts = kit.cuts.toList()
-        undoCutBy = kit.cutBy
-        kit.cuts.clear()
-        kit.cuts.addAll(cuts.distinct().sorted().take(Kit.PADS))
-        kit.cutBy = by
+    /** What Undo goes back to: the cuts, the trims and how it was cut. */
+    private class Snapshot(val cuts: List<Long>, val ends: Map<Long, Long>, val trimStart: Long, val trimEnd: Long, val cutBy: String)
+
+    private fun snapshot() = Snapshot(kit.cuts.toList(), HashMap(kit.ends), kit.trimStart, kit.trimEnd, kit.cutBy)
+
+    /** Makes a change to the cuts or trims, then tidies, shows, plays and saves it. */
+    private fun change(remember: Boolean = true, block: () -> Unit) {
+        if (remember) undoState = snapshot()
+        block()
+        tidyCuts()
         sendSlices()
         showCuts()
         showCutBy()
@@ -500,34 +514,84 @@ class KitActivity : CrateActivity() {
         scheduleSave()
     }
 
+    /** Keeps the cuts inside the trimmed sound (at most 64), and drops trims of cuts that are gone. */
+    private fun tidyCuts() {
+        val inside = kit.cuts.filter { it >= kit.trimStart && it < kit.soundEnd - Kit.MIN_SLICE }.distinct().sorted().take(Kit.PADS)
+        kit.cuts.clear()
+        kit.cuts.addAll(inside.ifEmpty { listOf(kit.trimStart) })
+        kit.ends.keys.retainAll(kit.cuts.toSet())
+    }
+
+    private fun setCuts(cuts: List<Long>, by: String, remember: Boolean = true) = change(remember) {
+        kit.cuts.clear()
+        kit.cuts.addAll(cuts)
+        kit.cutBy = by
+    }
+
     private fun undo() {
-        val old = undoCuts ?: return
-        val by = undoCutBy
-        setCuts(old, by)
-        undoCuts = null
+        val old = undoState ?: return
+        change(remember = false) {
+            kit.cuts.clear(); kit.cuts.addAll(old.cuts)
+            kit.ends.clear(); kit.ends.putAll(old.ends)
+            kit.trimStart = old.trimStart; kit.trimEnd = old.trimEnd; kit.cutBy = old.cutBy
+        }
+        undoState = null
         undoButton.isEnabled = false
+        select(selectedPad.coerceAtMost(maxOf(0, kit.slices().size - 1)))
     }
 
     private fun sliceAt(frame: Long): Int = kit.slices().indexOfFirst { frame in it }
 
     private fun addCut(frame: Long) {
         if (kit.cuts.size >= Kit.PADS) return toast("All 64 pads are used. Remove a cut first.")
+        if (frame < kit.trimStart || frame >= kit.soundEnd) return toast("That's in the trimmed-off part. Drag the first cut or the last end tab to bring it back, or tap Untrim.")
         val at = Slicer.snap(mono, frame, Kit.RATE)
         if (kit.cuts.any { abs(it - at) < Kit.RATE / 100 }) return
         setCuts(kit.cuts + at, Kit.HAND)
-        select(kit.cuts.sorted().indexOf(at))
+        select(kit.cuts.sorted().indexOf(at).coerceAtLeast(0))
     }
 
     private fun moveCut(index: Int, frame: Long) {
         val sorted = kit.cuts.sorted()
         if (index !in sorted.indices) return
         val at = Slicer.snap(mono, frame, Kit.RATE)
-        if (kit.cutBy == Kit.BEAT && index == 0) {
-            // Moving the first beat moves the whole grid.
-            kit.firstBeat = at
-            return recut()
+        if (index == 0) {
+            // The first cut is where the sound starts: what's before it is trimmed off.
+            if (kit.cutBy == Kit.BEAT) {
+                // Moving the first beat moves the whole grid.
+                undoState = snapshot()
+                kit.trimStart = at
+                kit.firstBeat = at
+                return recut(remember = false)
+            }
+            return change {
+                kit.trimStart = at
+                kit.ends.remove(sorted[0])?.let { if (it > at + Kit.MIN_SLICE) kit.ends[at] = it }
+                kit.cuts.remove(sorted[0]); kit.cuts.add(at)
+                kit.cutBy = Kit.HAND
+            }.also { select(0) }
         }
-        setCuts(sorted.toMutableList().also { it[index] = at }, Kit.HAND)
+        change {
+            kit.ends.remove(sorted[index])?.let { if (it > at + Kit.MIN_SLICE) kit.ends[at] = it }
+            kit.cuts.remove(sorted[index]); kit.cuts.add(at)
+            kit.cutBy = Kit.HAND
+        }
+        select(index)
+    }
+
+    /** The selected slice's end tab was dragged. On the last slice, that's where the whole sound ends. */
+    private fun moveEnd(index: Int, frame: Long) {
+        val slices = kit.slices()
+        if (index !in slices.indices) return
+        val start = slices[index].first
+        val at = Slicer.snap(mono, frame, Kit.RATE).coerceAtLeast(start + Kit.MIN_SLICE + 1)
+        change {
+            if (index == slices.size - 1) {
+                kit.ends.remove(start)
+                kit.trimEnd = if (at >= kit.frames - Kit.MIN_SLICE) 0 else at
+            } else if (at >= kit.untrimmedEnd(start) - Kit.MIN_SLICE) kit.ends.remove(start)
+            else kit.ends[start] = at
+        }
         select(index)
     }
 
@@ -537,6 +601,30 @@ class KitActivity : CrateActivity() {
         if (sorted.size == 1) return toast("That's the only cut: there'd be nothing left on the pads.")
         setCuts(sorted.filterIndexed { i, _ -> i != pad }, Kit.HAND)
         select(maxOf(0, pad - 1))
+    }
+
+    /** Cuts off the silence at both ends (a recording from YouTube, say), then cuts again. */
+    private fun trimSilence() {
+        val m = mono
+        work.execute {
+            val range = Slicer.sound(m, Kit.RATE)
+            main.post {
+                undoState = snapshot()
+                kit.trimStart = range.first
+                kit.trimEnd = range.last + 1
+                if (kit.cutBy == Kit.HAND) change(remember = false) {} else recut(remember = false)
+                val cut = (range.first + kit.frames - range.last - 1) * 1000 / Kit.RATE
+                toast(if (cut < 50) "No silence to trim." else "Trimmed %.1f s of silence.".format(cut / 1000.0))
+            }
+        }
+    }
+
+    private fun untrim() {
+        undoState = snapshot()
+        kit.trimStart = 0
+        kit.trimEnd = 0
+        kit.ends.clear()
+        if (kit.cutBy == Kit.HAND) change(remember = false) {} else recut(remember = false)
     }
 
     private fun chooseCutBy(by: String) {
@@ -550,9 +638,12 @@ class KitActivity : CrateActivity() {
             showCutBy()
             (cutBox.getChildAt(0) as? TextView)?.text = "Finding the beat…"
             val m = mono
+            val a = kit.trimStart.toInt()
+            val b = kit.soundEnd.toInt()
             work.execute {
-                val bpm = Slicer.guessBpm(m, Kit.RATE)
-                val first = Slicer.firstHit(m, Kit.RATE)
+                val sub = m.copyOfRange(a, b)
+                val bpm = Slicer.guessBpm(sub, Kit.RATE)
+                val first = Slicer.firstHit(sub, Kit.RATE) + a
                 main.post {
                     kit.bpm = if (bpm > 0) (bpm * 10).roundToInt() / 10.0 else 100.0
                     kit.firstBeat = first
@@ -564,26 +655,29 @@ class KitActivity : CrateActivity() {
         recut()
     }
 
-    /** Cuts again the way [Kit.cutBy] says, with its current settings. */
-    private fun recut() {
+    /** Cuts again the way [Kit.cutBy] says, with its current settings, inside the trimmed sound. */
+    private fun recut(remember: Boolean = true) {
         val by = kit.cutBy
         val m = mono
         val sensitivity = kit.sensitivity
         val parts = kit.equalParts
         val bpm = kit.bpm
-        val first = kit.firstBeat
+        val first = kit.firstBeat.coerceAtLeast(kit.trimStart)
         val beats = kit.beatsPerSlice
+        val a = kit.trimStart.toInt()
+        val b = kit.soundEnd.toInt()
         work.execute {
+            val sub = m.copyOfRange(a, b)
             val cuts = when (by) {
-                Kit.HITS -> Slicer.hits(m, Kit.RATE, sensitivity)
-                Kit.EQUAL -> Slicer.equal(m, Kit.RATE, parts)
-                Kit.BEAT -> Slicer.beats(m, Kit.RATE, bpm, first, beats)
+                Kit.HITS -> Slicer.hits(sub, Kit.RATE, sensitivity).map { it + a }
+                Kit.EQUAL -> Slicer.equal(sub, Kit.RATE, parts).map { it + a }
+                Kit.BEAT -> Slicer.beats(sub, Kit.RATE, bpm, first - a, beats).map { it + a }
                 else -> null
             }
             if (cuts != null) main.post {
                 if (isDestroyed) return@post
-                setCuts(cuts, by)
-                if (selectedPad >= cuts.size) select(0) else select(selectedPad)
+                setCuts(cuts, by, remember)
+                select(if (selectedPad >= kit.slices().size) 0 else selectedPad)
             }
         }
     }

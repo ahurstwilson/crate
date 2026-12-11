@@ -22,8 +22,9 @@ internal object BankColours {
 }
 
 /**
- * The sample's waveform with its cuts. Tap: play the slice there. Long-press: add a cut. Drag a
- * cut's handle (the coloured tab at the top): move it. Drag elsewhere: scroll. Pinch: zoom.
+ * The sample's waveform with its slices. Tap: play the slice there. Long-press: add a cut. Drag a
+ * cut's tab (at the top): move it. Drag the selected slice's end tab (at the bottom): trim its end.
+ * Drag elsewhere: scroll. Pinch: zoom. Sound that isn't on any pad is grey.
  */
 @SuppressLint("ClickableViewAccessibility")
 internal class WaveView(context: Context) : View(context) {
@@ -31,6 +32,7 @@ internal class WaveView(context: Context) : View(context) {
         fun onTap(frame: Long)
         fun onLongPress(frame: Long)
         fun onCutMoved(index: Int, frame: Long)
+        fun onEndMoved(index: Int, frame: Long)
     }
 
     var listener: Listener? = null
@@ -45,8 +47,18 @@ internal class WaveView(context: Context) : View(context) {
     private var maxs = FloatArray(0)
     private var frames = 0L
 
+    /** Slice starts, in order. */
     var cuts: List<Long> = emptyList()
-        set(v) { field = v.sorted(); invalidate() }
+        private set
+    /** Slice ends (exclusive), matching [cuts]. */
+    var ends: List<Long> = emptyList()
+        private set
+
+    fun setSlices(slices: List<LongRange>) {
+        cuts = slices.map { it.first }
+        ends = slices.map { it.last + 1 }
+        invalidate()
+    }
     /** The selected slice (by index), highlighted. */
     var selected = -1
         set(v) { field = v; invalidate() }
@@ -116,12 +128,10 @@ internal class WaveView(context: Context) : View(context) {
         // The selected slice, shaded.
         if (selected in cuts.indices) {
             val a = xOf(cuts[selected])
-            val b = xOf(cuts.getOrNull(selected + 1) ?: frames)
+            val b = xOf(ends[selected])
             paint.color = (BankColours.of(selected) and 0x00FFFFFF) or 0x33000000
             canvas.drawRect(a, top, b, h, paint)
         }
-        // What's before the first cut isn't on a pad: greyed.
-        val firstX = xOf(cuts.firstOrNull() ?: frames)
         // Waveform
         val fpp = framesPerPixel
         paint.strokeWidth = maxOf(1f, density * 0.8f)
@@ -131,7 +141,7 @@ internal class WaveView(context: Context) : View(context) {
             val b1 = ((f0 + fpp) / BLOCK).toInt().coerceIn(b0, mins.size - 1)
             var lo = 0f; var hi = 0f
             for (b in b0..b1) { lo = minOf(lo, mins[b]); hi = maxOf(hi, maxs[b]) }
-            paint.color = if (x < firstX) 0xFF666666.toInt() else 0xFFCFD8DC.toInt()
+            paint.color = if (onPad((f0 + fpp / 2).toLong())) 0xFFCFD8DC.toInt() else 0xFF555555.toInt()
             canvas.drawLine(x.toFloat(), mid - hi * amp, x.toFloat(), mid - lo * amp + 1, paint)
         }
         // Cuts, with a numbered tab in the bank's colour.
@@ -144,6 +154,16 @@ internal class WaveView(context: Context) : View(context) {
             val r = RectF(x, 0f, x + 22 * density, top)
             canvas.drawRoundRect(r, 4 * density, 4 * density, paint)
             canvas.drawText(Kit.padName(i), r.centerX(), top - 5 * density, text)
+        }
+        // The selected slice's end, with a tab at the bottom to trim it.
+        if (selected in ends.indices) {
+            val x = xOf(ends[selected])
+            paint.color = BankColours.of(selected)
+            paint.strokeWidth = 1.5f * density
+            canvas.drawLine(x, top, x, h, paint)
+            val r = RectF(x - 22 * density, h - 18 * density, x, h)
+            canvas.drawRoundRect(r, 4 * density, 4 * density, paint)
+            canvas.drawText("end", r.centerX(), h - 5 * density, text)
         }
         if (playhead >= 0) {
             paint.color = 0xFFFFFFFF.toInt()
@@ -160,6 +180,7 @@ internal class WaveView(context: Context) : View(context) {
     private var downX = 0f
     private var lastX = 0f
     private var dragging = -1   // cut being dragged
+    private var draggingEnd = false // the selected slice's end is being dragged
     private var scrolling = false
     private var longPressed = false
     private var scaling = false
@@ -180,17 +201,26 @@ internal class WaveView(context: Context) : View(context) {
                 parent?.requestDisallowInterceptTouchEvent(true)
                 downX = e.x; lastX = e.x
                 scrolling = false; longPressed = false; scaling = false
-                dragging = nearestCut(e.x, e.y)
-                if (dragging < 0) main.postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
+                draggingEnd = nearEnd(e.x, e.y)
+                dragging = if (draggingEnd) -1 else nearestCut(e.x, e.y)
+                if (dragging < 0 && !draggingEnd) main.postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
             }
             MotionEvent.ACTION_MOVE -> {
                 if (scaling) return true
-                if (dragging >= 0) {
+                if (draggingEnd) {
+                    val list = ends.toMutableList()
+                    val lo = cuts[selected] + MIN_GAP
+                    val hi = maxOf(lo, if (selected + 1 < cuts.size) cuts[selected + 1] else frames)
+                    list[selected] = frameAt(e.x).coerceIn(lo, hi)
+                    ends = list
+                    invalidate()
+                } else if (dragging >= 0) {
                     val list = cuts.toMutableList()
                     val lo = (list.getOrNull(dragging - 1) ?: -MIN_GAP) + MIN_GAP
                     val hi = (list.getOrNull(dragging + 1) ?: (frames + MIN_GAP)) - MIN_GAP
                     list[dragging] = frameAt(e.x).coerceIn(lo, maxOf(lo, hi))
                     cuts = list
+                    invalidate()
                 } else if (scrolling || abs(e.x - downX) > slop) {
                     if (!scrolling) main.removeCallbacks(longPress)
                     scrolling = true
@@ -203,14 +233,28 @@ internal class WaveView(context: Context) : View(context) {
             MotionEvent.ACTION_UP -> {
                 main.removeCallbacks(longPress)
                 when {
+                    draggingEnd -> listener?.onEndMoved(selected, ends[selected])
                     dragging >= 0 -> listener?.onCutMoved(dragging, cuts[dragging])
                     !scrolling && !longPressed && !scaling -> listener?.onTap(frameAt(e.x))
                 }
                 dragging = -1
+                draggingEnd = false
             }
-            MotionEvent.ACTION_CANCEL -> { main.removeCallbacks(longPress); dragging = -1 }
+            MotionEvent.ACTION_CANCEL -> { main.removeCallbacks(longPress); dragging = -1; draggingEnd = false }
         }
         return true
+    }
+
+    /** Whether the finger is on the selected slice's end tab (bottom of the wave). */
+    private fun nearEnd(x: Float, y: Float): Boolean {
+        if (selected !in ends.indices || y < height * 0.6f) return false
+        return abs(xOf(ends[selected]) - 11 * density - x) < 24 * density
+    }
+
+    /** Whether a frame is on a pad (inside a slice). */
+    private fun onPad(frame: Long): Boolean {
+        val i = cuts.binarySearch(frame).let { if (it >= 0) it else -it - 2 }
+        return i >= 0 && frame < ends[i]
     }
 
     /** A cut whose tab (or line, near the top) is under the finger. */
