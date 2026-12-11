@@ -190,7 +190,7 @@ Phone-mic only (in the office): steps 3, 4, 6, 7 work with "Phone mic" too.
 ### Recorder: still to test when the 2i2 is connected again
 - 2i2 unplug test: 2i2 on the hub, Mixer (2i2), Record ~20 s, pull its USB out (red "waiting for the 2i2"), plug back after ~5 s: red "Sound dropped out" line, clock carries on, file plays start to end.
 - With the laptop-to-2i2 cable (3.5 mm stereo to 2 × 6.35 mm jack): set the gain with real music until "Good level"; a long recording (30+ min) with the screen off; check the WAV on the laptop.
-- Level advice on the new build: Phone mic in a quiet room should say "Hardly any sound coming in", not mention the 2i2.
+- Level advice (v0.1.35): Phone mic in a quiet room should say "Hardly any sound coming in", not mention the 2i2.
 - With the decks back: record a real vinyl set with Now playing.
 
 ### Recorder test round 1, no cable version (11 Dec: no laptop-to-2i2 cable to hand)
