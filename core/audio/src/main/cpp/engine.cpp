@@ -290,10 +290,11 @@ public:
     // (0 idle, 1 running, 2 ready to analyse), 11 screen pad hits, 12 screen avg ms (touch to
     // buffer), 13 screen max ms, 14 disconnected, 15 inChannels, 16 outDeviceId, 17 inDeviceId,
     // 18 exclusive out, 19 recording dropped samples, 20 input underflow frames,
-    // 21 Push 2 pad hits, 22 Push 2 avg ms (MIDI arrival to buffer), 23 Push 2 max ms
+    // 21 Push 2 pad hits, 22 Push 2 avg ms (MIDI arrival to buffer), 23 Push 2 max ms,
+    // 24 pad hits not counted (waited over 0.5 s: the sound was starting)
     std::vector<double> status() {
         std::lock_guard<std::mutex> lock(control_);
-        std::vector<double> s(24, 0.0);
+        std::vector<double> s(25, 0.0);
         s[0] = running_.load() && output_ ? 1 : 0;
         s[1] = input_ ? 1 : 0;
         s[7] = -1;
@@ -327,6 +328,7 @@ public:
         s[14] = disconnected_.load() ? 1 : 0;
         s[15] = inChannels_;
         s[19] = recDropped_.load();
+        s[24] = padSkipped_.load();
         s[20] = underflowFrames_.load();
         return s;
     }
@@ -406,6 +408,7 @@ public:
 
     void resetPadStats() {
         for (int src = 0; src < 2; ++src) { padHits_[src].store(0); padSumNs_[src].store(0); padMaxNs_[src].store(0); }
+        padSkipped_.store(0);
     }
 
     void recordStart() { fifo_.clear(); recDropped_.store(0); recording_.store(true); }
@@ -445,6 +448,9 @@ public:
                 voiceGain_[p] = padVelocity_[p].load();
                 const int src = padSource_[p].load();
                 const int64_t d = std::max<int64_t>(0, callbackNs - t);
+                // A hit that waited over half a second landed while the sound was starting or
+                // switching device: it still plays, but would distort the timing, so it isn't counted.
+                if (d > 500000000LL) { padSkipped_.fetch_add(1); continue; }
                 padHits_[src].fetch_add(1);
                 padSumNs_[src].fetch_add(d);
                 if (d > padMaxNs_[src].load()) padMaxNs_[src].store(d);
@@ -597,6 +603,7 @@ private:
     std::atomic<int> padHits_[2];
     std::atomic<int64_t> padSumNs_[2];
     std::atomic<int64_t> padMaxNs_[2];
+    std::atomic<int> padSkipped_{0};
 };
 
 Engine &engine() {

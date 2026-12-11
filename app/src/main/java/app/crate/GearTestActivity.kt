@@ -360,6 +360,7 @@ class GearTestActivity : CrateActivity() {
             val out = s.outputDelayMs ?: 0.0
             padText.text = "Hits: ${s.padHits}\nTouch → sound starts in the app: avg %.1f ms, worst %.1f ms\nPlus the output: %.1f ms\nAbout %.0f ms in total after the screen sees your finger (the screen itself adds a little more)"
                 .format(s.padAverageMs, s.padMaxMs, out, s.padAverageMs + out)
+            if (s.padsNotCounted > 0) padText.text = "${padText.text}\n(${s.padsNotCounted} hit(s) not counted: they landed while the sound was starting)"
         }
         if (s.delayTestState == 2 && !analysing) {
             analysing = true

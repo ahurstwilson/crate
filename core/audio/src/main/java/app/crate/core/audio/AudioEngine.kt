@@ -89,6 +89,7 @@ object AudioEngine {
             pushHits = s[21].toInt(),
             pushAverageMs = s[22],
             pushMaxMs = s[23],
+            padsNotCounted = s[24].toInt(),
         )
     }
 
@@ -163,6 +164,7 @@ object AudioEngine {
         val pushHits: Int,
         val pushAverageMs: Double,
         val pushMaxMs: Double,
+        val padsNotCounted: Int,
     )
 
     data class RoundTrip(
