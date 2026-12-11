@@ -193,6 +193,7 @@ object Resample {
 
     /** Any channels at any rate to interleaved stereo at [to]. Mono is copied to both sides; more than 2 channels keep the first 2. */
     fun toStereo(interleaved: FloatArray, channels: Int, from: Int, to: Int): FloatArray {
+        if (channels == 2 && from == to) return interleaved // already right: no copies (2 minutes is 46 MB)
         val frames = interleaved.size / channels
         val left = FloatArray(frames) { interleaved[it * channels] }
         val right = if (channels == 1) left else FloatArray(frames) { interleaved[it * channels + 1] }
