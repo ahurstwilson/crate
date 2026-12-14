@@ -3,7 +3,7 @@
 Update this at the end of every session.
 
 ## Where we are
-Session 6 (Sampler, part a) first version is in release v0.1.38 (11 Dec 2026); v0.1.40 (14 Dec) adds trimming (Trim silence, end tabs). Waiting for its first test round. Sampler part b (note mode, sample packs, drum kits) is in release v0.1.42 (14 Dec). Crate's own drums and Recorder part b's first half (levels) are in release v0.1.45 (14 Dec). **Session 5 (Recorder part b): both halves built; set review is in release v0.1.47 (14 Dec). Next in the plan: Editor (Session 7), not started until the user says go. Testing backlog: Sampler rounds 1–2, Recorder round 1 (2i2 parts), Recorder round 2 (levels), set review (needs decks), Records deck tests.** The user will test the whole Sampler afterwards (rounds 1 and 2). The user said "Sampler now" after Recorder (a): Recorder part b (Session 5: levels, set review, drift) is skipped for now, not dropped.
+Session 6 (Sampler, part a) first version is in release v0.1.38 (11 Dec 2026); v0.1.40 (14 Dec) adds trimming (Trim silence, end tabs). Waiting for its first test round. Sampler part b (note mode, sample packs, drum kits) is in release v0.1.42 (14 Dec). Crate's own drums and Recorder part b's first half (levels) are in release v0.1.45 (14 Dec). **Session 5 (Recorder part b): both halves built; set review is in release v0.1.47 (14 Dec). Session 7 (Editor, part a) is built (14 Dec), on the branch, waiting for the user's go to release. Testing backlog: Editor round, Sampler rounds 1–2, Recorder round 1 (2i2 parts), Recorder round 2 (levels), set review (needs decks), Records deck tests.** The user will test the whole Sampler afterwards (rounds 1 and 2). The user said "Sampler now" after Recorder (a): Recorder part b (Session 5: levels, set review, drift) is skipped for now, not dropped.
 Session 4 (Recorder, part a) first version is in release v0.1.29 (11 Dec 2026), waiting for its first test round. Session 2 (Test app) is still open for the gear tests. Session 3 (Records) first version done (v0.1.26); its deck tests wait until the turntables and mixer are back. Session 1 (Setup) is done. Release v0.1.4 installed on the Pixel on 10 Dec 2026, and v0.1.6 installed over it as an update (same key works).
 
 ### Done in Session 1
@@ -317,6 +317,33 @@ Needs music with records at different volumes: play songs from the laptop, some 
 4. For the blend you let drift: does the graph go amber/red when you heard it come apart? Is the advice the right way round?
 5. Record a 10-minute stretch with two records but tap only the first. Does it find the second and suggest it?
 6. Save a BPM for a record you played at 0%.
+
+## Session 7, Editor (a): built 14 Dec 2026 (the user chose it over testing first)
+Open Editor from the first screen.
+
+### Built
+- **New edit:** from a recording (the whole thing, or one track from its tracklist, up to 20 minutes) or from any sound file on the phone. The sound is copied into the edit's own project folder (Projects/<name>/audio/source.wav), so the original is never changed. MP3s and other files are turned into WAV first.
+- **Finding the grid and sections:** it works out the tempo, where the beats fall and where bar 1 starts (from the bass), then splits the track into sections at the bars where the sound changes (always a multiple of 4 bars). Sections that sound alike get the same letter (A, B, A…); quiet ones are "Break", the first and last can be "Intro" and "Outro". All of this takes a few seconds.
+- **The screen:** the original's sections on top, your edit below, as coloured blocks (same name, same colour). It starts as the whole track.
+  - The original: tap a section, then Hear it / Add to the end / Add after the picked block; Rename, Join with the next, Split in half.
+  - Your edit: tap a block to pick it; hold one and drag it to move it. ◀ Move ▶, Copy, Delete, Split (where it's playing, else in the middle), First half / Second half, Shorter / Longer, Earlier / Later (by a bar, or a beat when Snap says beat).
+  - Joins: per block, quick cut / 1 beat / 1 bar / 4 bars crossfade. Fade out at the end: none / 4 / 8 / 16 bars.
+  - Undo, as many steps as you like (for this visit to the screen).
+  - Play the edit, or play from the picked block; the playhead moves along the strip.
+- **Beat grid:** BPM ±0.1 / ±1, Half, Double, nudge ±10 ms, "the one is a beat earlier / later", Find the sections again.
+- **Saving:** saves itself 1.5 s after each change (the usual safe saving, last 20 versions kept). **Export WAV** writes Exports/<name>.wav (24-bit) in your folder and opens the share sheet.
+- Not in this version: changing tempo or key, keeping the key when the tempo changes, pulling out drums/vocals (stems), warp markers for records that drift, a waveform picture, and undo that survives leaving the screen.
+- Tests: 5 (finding the grid and bar 1 on a made-up track with a lead-in; finding sections; blocks playing in the right order; crossfade loudness; saving and loading).
+
+### Editor test round (phone, headphones; about 20 min)
+1. Open Editor → New edit from a recording → pick a recording with a tracklist → pick one track. How long until the edit screen opened?
+2. Look at the sections: do the cuts land where the music changes? Do repeats get the same letter?
+3. Play the edit. Then play a section of the original from the top strip.
+4. Make a short edit: Delete the intro, Copy a chorus, drag a block to a new place, set one join to "1 bar". Does each join land on the beat? Any clicks?
+5. If the joins are off the beat, try the grid buttons (±0.1 BPM, ±10 ms, "the one is a beat…"). Did that fix it?
+6. Undo a few times. Leave the screen and come back: is your edit still there?
+7. Export WAV and share it to Drive. Play it on the laptop.
+8. Make an edit from an MP3 or other file on the phone.
 
 ## Session 4 notes from the start (11 Dec)
 - Drive backup: decided 11 Dec: share by hand first (a Share/Export button for a recording or a zip, as bug reports do now). Automatic backup on Wi-Fi, which needs a one-time Google Cloud sign-in set up by the user, comes later.
