@@ -304,4 +304,27 @@ class PartBTest {
         // Older kits, saved before note mode, follow nothing.
         assertEquals(-1, Kit.fromData("{}").matchKey)
     }
+
+    @Test fun starterDrumsMakeAFullKit() {
+        val all = StarterDrums.all()
+        for ((name, x) in all) {
+            val peak = x.maxOf { kotlin.math.abs(it) }
+            assertTrue("$name peak $peak", peak in 0.8f..0.9f)
+            assertTrue("$name ends quietly", kotlin.math.abs(x.last()) < 0.01f)
+            assertTrue("$name not empty", x.size > Kit.RATE / 20)
+        }
+        val sounds = all.map { (name, x) -> Sound(name, Categories.of(name), false, x.size / Kit.RATE.toDouble()) }
+        assertEquals(Categories.KICK, Categories.of("Kick 2 deep.wav"))
+        assertEquals(Categories.HAT, Categories.of("Closed hat 1.wav"))
+        assertEquals(Categories.OPEN_HAT, Categories.of("Open hat.wav"))
+        assertEquals(Categories.SHAKER, Categories.of("Shaker.wav"))
+        assertEquals(Categories.CYMBAL, Categories.of("Ride.wav"))
+        assertEquals(Categories.PERC, Categories.of("Cowbell.wav"))
+        // Every place in bank A's drum layout is filled.
+        val rack = DrumRack.layout(sounds)
+        assertTrue(rack.size >= 16)
+        assertTrue(rack.take(16).all { it != null })
+        assertEquals("Kick 1 punchy", rack[0]!!.name)
+        assertEquals("Open hat", rack[3]!!.name)
+    }
 }

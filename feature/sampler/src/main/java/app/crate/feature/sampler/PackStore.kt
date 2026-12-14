@@ -6,12 +6,14 @@ import android.media.MediaFormat
 import android.net.Uri
 import android.util.Log
 import androidx.documentfile.provider.DocumentFile
+import app.crate.core.storage.GrowingWav
 import app.crate.core.storage.SafeFiles
 import app.crate.core.storage.StorageFolder
 import app.crate.core.storage.Wav
 import org.json.JSONObject
 import java.io.File
 import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.io.IOException
 import java.util.zip.ZipInputStream
 
@@ -132,6 +134,29 @@ class PackStore(context: Context) {
         SafeFiles.writeAtomically(app, packDir, Pack.FILE, pack.toJson().toString(2).toByteArray())
         Log.i(KitStore.TAG, "Imported pack $folderName: ${pack.sounds.size} sounds, ${pack.documents.size} documents, $skipped other files, $skippedAiff AIFF")
         return Imported(Item(packDir, pack), skipped, skippedAiff)
+    }
+
+    /** True once Crate's own drums are in Samples/. */
+    fun hasStarter(): Boolean = samples().findFile(StarterDrums.PACK_NAME) != null
+
+    /** Writes Crate's own drums (see [StarterDrums]) into Samples/Crate drums/ as 24-bit WAVs, like an imported pack. */
+    fun addStarter(): Item {
+        val samples = samples()
+        samples.findFile(StarterDrums.PACK_NAME)?.let { existing -> read(existing)?.let { return it } }
+        val dir = SafeFiles.folder(samples, StarterDrums.PACK_NAME)
+        val pack = Pack(StarterDrums.PACK_NAME, source = "made by Crate")
+        for ((name, mono) in StarterDrums.all()) {
+            val stereo = FloatArray(mono.size * 2) { mono[it / 2] }
+            dir.findFile(name)?.delete()
+            val file = dir.createFile("application/octet-stream", name) ?: throw IOException("Couldn't create $name")
+            app.contentResolver.openFileDescriptor(file.uri, "rw")!!.use { pfd ->
+                GrowingWav(FileOutputStream(pfd.fileDescriptor).channel, Kit.RATE, 2).use { it.write(stereo, stereo.size) }
+            }
+            val path = file.name ?: name
+            pack.sounds += Sound(path, Categories.of(path), false, mono.size / Kit.RATE.toDouble())
+        }
+        SafeFiles.writeAtomically(app, dir, Pack.FILE, pack.toJson().toString(2).toByteArray())
+        return Item(dir, pack)
     }
 
     /** Copies [from] into [dir] as [name]; returns its path inside the pack. */

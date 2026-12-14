@@ -44,6 +44,7 @@ class SoundsActivity : CrateActivity() {
     private lateinit var packTools: LinearLayout
     private lateinit var makeButton: Button
     private lateinit var listBox: LinearLayout
+    private lateinit var starterButton: Button
     private var busy = false
 
     private val pickZip = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -70,10 +71,12 @@ class SoundsActivity : CrateActivity() {
         ).apply { visibility = View.GONE }
         makeButton = ui.button("") { makeFromPicked() }.apply { visibility = View.GONE }
         listBox = ui.column()
+        starterButton = ui.button("Add Crate's own drums (made by the app, free to use)") { addStarter() }.apply { visibility = View.GONE }
         setContentView(ui.page(
             ui.title("Sounds"),
             ui.text("Sample packs you've imported. Tap a sound to hear it. Pick sounds to make a kit of them: each goes on its own pad.", 14f, 0.7f),
             ui.button("Import a sample pack (zip)") { if (!busy) pickZip.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
+            starterButton,
             status,
             ui.row(packButton, kindButton),
             searchBox,
@@ -96,6 +99,7 @@ class SoundsActivity : CrateActivity() {
                 if (isDestroyed) return@runOnUiThread
                 result.onSuccess {
                     packs = it
+                    starterButton.visibility = if (it.any { p -> p.pack.name == StarterDrums.PACK_NAME }) View.GONE else View.VISIBLE
                     if (packShown >= packs.size) packShown = -1
                     showList()
                 }.onFailure {
@@ -139,6 +143,32 @@ class SoundsActivity : CrateActivity() {
         }
     }
 
+    /** Writes Crate's own drums into Samples/, then offers the drum kit straight away. */
+    private fun addStarter() {
+        if (busy) return
+        busy = true
+        status.text = "Making the drums…"
+        thread(name = "starter-drums") {
+            val result = runCatching { store.addStarter() }
+            runOnUiThread {
+                busy = false
+                if (isDestroyed) return@runOnUiThread
+                result.onSuccess { item ->
+                    AlertDialog.Builder(this).setTitle("${item.pack.sounds.size} drums added")
+                        .setMessage("They're in Samples/${StarterDrums.PACK_NAME} in your folder, made by Crate, so they're yours to use anywhere. Make a kit of them now?")
+                        .setPositiveButton("Make the kit") { _, _ ->
+                            makeKit("${StarterDrums.PACK_NAME} kit", DrumRack.layout(item.pack.sounds).map { s -> s?.let { item to it } }, "Crate's own drums")
+                        }
+                        .setNegativeButton("Not now", null).show()
+                    load()
+                }.onFailure {
+                    Log.e(KitStore.TAG, "Couldn't add the drums", it)
+                    status.text = "Couldn't add the drums: ${it.message}"
+                }
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- browsing
 
     private fun shownPacks(): List<PackStore.Item> = if (packShown in packs.indices) listOf(packs[packShown]) else packs
@@ -169,7 +199,7 @@ class SoundsActivity : CrateActivity() {
         showPicked()
         listBox.removeAllViews()
         if (packs.isEmpty()) {
-            status.text = "No packs yet. Import one: a zip of WAV or MP3 sounds, as sample packs usually come."
+            status.text = "No packs yet. Import one (a zip of WAV or MP3 sounds, as sample packs usually come), or add Crate's own drums."
             return
         }
         val sounds = shownPacks().flatMap { item -> item.pack.sounds.map { item to it } }.filter { (_, s) ->
