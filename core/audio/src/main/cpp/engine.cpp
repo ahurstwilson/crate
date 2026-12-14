@@ -203,7 +203,10 @@ struct Voice {
     float releaseDec = 0;
     float s1[2] = {0, 0}, s2[2] = {0, 0};  // filter state, per channel
     uint32_t age = 0;
+    int note = -1;     // note mode: which note started it (-1 for a pad hit)
+    float semis = 0;   // note mode: pitch on top of the pad's own
 };
+constexpr int kNotes = 256;  // note ids: one per pad on Push 2 and the phone, three each for chords
 
 static inline float hermite(float xm1, float x0, float x1, float x2, float t) {
     const float c = (x1 - xm1) * 0.5f;
@@ -252,6 +255,10 @@ public:
             smpHit_[p].store(0); smpVel_[p].store(1.f); smpSource_[p].store(0); smpRelease_[p].store(0);
             for (int k = 0; k < sampler::kParams; ++k) smpParam_[p][k].store(0.f);
             smpParam_[p][sampler::kVolume].store(1.f);
+        }
+        for (int id = 0; id < sampler::kNotes; ++id) {
+            noteHit_[id].store(0); noteVoicePad_[id].store(-1); noteSemis_[id].store(0.f);
+            noteVel_[id].store(1.f); noteSource_[id].store(0); noteOff_[id].store(0);
         }
         smpBuf_.assign(kMaxFrames * 2, 0.f);
         outTmp_.assign(kMaxFrames * 2, 0);
@@ -508,6 +515,21 @@ public:
 
     void samplerStopAll() { smpStopAll_.store(true); }
 
+    // Note mode: note [id] (0..255) plays pad [pad]'s slice [semis] semitones up (or down).
+    void samplerNote(int id, int pad, float semis, float velocity, int64_t eventNanos, int source) {
+        if (id < 0 || id >= sampler::kNotes || pad < 0 || pad >= sampler::kPads) return;
+        noteVoicePad_[id].store(pad);
+        noteSemis_[id].store(std::clamp(semis, -48.f, 48.f));
+        noteVel_[id].store(std::clamp(velocity, 0.05f, 1.f));
+        noteSource_[id].store(source == 1 ? 1 : 0);
+        noteHit_[id].store(eventNanos > 0 ? eventNanos : nowNanos());
+    }
+
+    void samplerNoteOff(int id) {
+        if (id < 0 || id >= sampler::kNotes) return;
+        noteOff_[id].store(1);
+    }
+
     // 0 playing pads 0-31 (bits), 1 playing pads 32-63, 2 last pad started (-1), 3 its position
     // in frames, 4 voices playing
     std::vector<double> samplerStatus() {
@@ -656,6 +678,32 @@ private:
         v.releaseDec = v.env / std::max(1.f, frames);
     }
 
+    // Audio thread: starts a voice for pad [p] on slice [a, b), taking a free voice or the oldest.
+    void startVoice(int p, int64_t a, int64_t b, float velocity, int note, float semis, int mode) {
+        using namespace sampler;
+        Voice *slot = nullptr;
+        for (auto &v : voices_) if (!v.active) { slot = &v; break; }
+        if (!slot) {
+            slot = &voices_[0];
+            for (auto &v : voices_) if (v.age < slot->age) slot = &v;
+        }
+        Voice &v = *slot;
+        v = Voice();
+        v.active = true;
+        v.pad = p;
+        v.start = a;
+        v.end = b;
+        v.reverse = smpParam_[p][kReverse].load() > 0.5f;
+        v.pos = v.reverse ? double(b - 1) : double(a);
+        v.mode = mode;
+        v.choke = int(smpParam_[p][kChoke].load());
+        v.velocity = velocity;
+        v.attackInc = 1.f / std::max(kMinFadeFrames, smpParam_[p][kAttack].load() * kRate / 1000.f);
+        v.age = ++voiceAge_;
+        v.note = note;
+        v.semis = semis;
+    }
+
     // Audio thread: mixes the sampler's voices into smpBuf_ (stereo).
     void renderSampler(int n, int64_t callbackNs) {
         using namespace sampler;
@@ -663,7 +711,7 @@ private:
         const bool ready = smpReady_.load(std::memory_order_acquire);
         if (!ready || smpKill_.exchange(false) || smpStopAll_.exchange(false)) {
             for (auto &v : voices_) v.active = false;
-            if (!ready) { for (auto &h : smpHit_) h.store(0); smpPlaying_.store(0); smpVoiceCount_.store(0); return; }
+            if (!ready) { for (auto &h : smpHit_) h.store(0); for (auto &h : noteHit_) h.store(0); smpPlaying_.store(0); smpVoiceCount_.store(0); return; }
         }
         const float *data = smpData_.data();
         const int64_t total = smpFrames_;
@@ -677,27 +725,9 @@ private:
             const int choke = int(smpParam_[p][kChoke].load());
             for (auto &v : voices_) {
                 // A pad cuts itself off, and its choke group.
-                if (v.active && (v.pad == p || (choke > 0 && v.choke == choke))) startRelease(v, kQuickFadeFrames);
+                if (v.active && ((v.pad == p && v.note < 0) || (choke > 0 && v.choke == choke && v.note < 0))) startRelease(v, kQuickFadeFrames);
             }
-            Voice *slot = nullptr;
-            for (auto &v : voices_) if (!v.active) { slot = &v; break; }
-            if (!slot) {
-                slot = &voices_[0];
-                for (auto &v : voices_) if (v.age < slot->age) slot = &v;
-            }
-            Voice &v = *slot;
-            v = Voice();
-            v.active = true;
-            v.pad = p;
-            v.start = a;
-            v.end = b;
-            v.reverse = smpParam_[p][kReverse].load() > 0.5f;
-            v.pos = v.reverse ? double(b - 1) : double(a);
-            v.mode = int(smpParam_[p][kMode].load());
-            v.choke = choke;
-            v.velocity = smpVel_[p].load();
-            v.attackInc = 1.f / std::max(kMinFadeFrames, smpParam_[p][kAttack].load() * kRate / 1000.f);
-            v.age = ++voiceAge_;
+            startVoice(p, a, b, smpVel_[p].load(), -1, 0.f, int(smpParam_[p][kMode].load()));
             smpLastPad_.store(p);
             smpRelease_[p].store(0);
             const int src = smpSource_[p].load();
@@ -710,7 +740,35 @@ private:
         for (int p = 0; p < sampler::kPads; ++p) {
             if (!smpRelease_[p].exchange(0)) continue;
             const float rel = std::max(kMinFadeFrames, smpParam_[p][kRelease].load() * kRate / 1000.f);
-            for (auto &v : voices_) if (v.active && v.pad == p && v.mode != kOneShot) startRelease(v, rel);
+            for (auto &v : voices_) if (v.active && v.pad == p && v.note < 0 && v.mode != kOneShot) startRelease(v, rel);
+        }
+        // Note mode: a slice played at a pitch. Notes stop when let go (or loop, on a Loop pad);
+        // several can sound at once, so chords work.
+        for (int id = 0; id < kNotes; ++id) {
+            const int64_t t = noteHit_[id].exchange(0);
+            if (t == 0) continue;
+            const int p = noteVoicePad_[id].load();
+            if (p < 0 || p >= sampler::kPads) continue;
+            const int64_t a = smpStart_[p].load(), b = std::min<int64_t>(smpEnd_[p].load(), total);
+            if (b - a < 2) continue;
+            for (auto &v : voices_) if (v.active && v.note == id) startRelease(v, kQuickFadeFrames);
+            const int mode = int(smpParam_[p][kMode].load()) == kLoop ? kLoop : kHold;
+            startVoice(p, a, b, noteVel_[id].load(), id, noteSemis_[id].load(), mode);
+            noteOff_[id].store(0);
+            smpLastPad_.store(p);
+            const int src = noteSource_[id].load();
+            const int64_t d = std::max<int64_t>(0, callbackNs - t);
+            if (d > 500000000LL) { padSkipped_.fetch_add(1); continue; }
+            padHits_[src].fetch_add(1);
+            padSumNs_[src].fetch_add(d);
+            if (d > padMaxNs_[src].load()) padMaxNs_[src].store(d);
+        }
+        for (int id = 0; id < kNotes; ++id) {
+            if (!noteOff_[id].exchange(0)) continue;
+            for (auto &v : voices_) {
+                if (!v.active || v.note != id) continue;
+                startRelease(v, std::max(kMinFadeFrames, smpParam_[v.pad][kRelease].load() * kRate / 1000.f));
+            }
         }
 
         uint64_t playing = 0;
@@ -720,7 +778,7 @@ private:
         for (auto &v : voices_) {
             if (!v.active) continue;
             const auto &P = smpParam_[v.pad];
-            const double step = std::pow(2.0, std::clamp(P[kPitch].load(), -48.f, 48.f) / 12.0);
+            const double step = std::pow(2.0, std::clamp(P[kPitch].load() + v.semis, -60.f, 60.f) / 12.0);
             const float vol = std::clamp(P[kVolume].load(), 0.f, 2.f) * v.velocity;
             const float angle = (std::clamp(P[kPan].load(), -1.f, 1.f) + 1.f) * float(M_PI) / 4.f;
             const float gl = vol * std::cos(angle) * float(M_SQRT2), gr = vol * std::sin(angle) * float(M_SQRT2);
@@ -898,6 +956,12 @@ private:
     std::atomic<float> smpVel_[sampler::kPads];
     std::atomic<int> smpSource_[sampler::kPads];
     std::atomic<int> smpRelease_[sampler::kPads];
+    std::atomic<int64_t> noteHit_[sampler::kNotes];
+    std::atomic<int> noteVoicePad_[sampler::kNotes];
+    std::atomic<float> noteSemis_[sampler::kNotes];
+    std::atomic<float> noteVel_[sampler::kNotes];
+    std::atomic<int> noteSource_[sampler::kNotes];
+    std::atomic<int> noteOff_[sampler::kNotes];
     std::atomic<uint64_t> smpPlaying_{0};
     std::atomic<int> smpVoiceCount_{0};
     std::atomic<int> smpLastPad_{-1};
@@ -1032,6 +1096,17 @@ Java_app_crate_core_audio_AudioEngine_nativeSamplerRelease(JNIEnv *, jobject, ji
 JNIEXPORT void JNICALL
 Java_app_crate_core_audio_AudioEngine_nativeSamplerStopAll(JNIEnv *, jobject) {
     crate::engine().samplerStopAll();
+}
+
+JNIEXPORT void JNICALL
+Java_app_crate_core_audio_AudioEngine_nativeSamplerNote(JNIEnv *, jobject, jint id, jint pad, jfloat semis,
+                                                        jfloat velocity, jlong eventNanos, jint source) {
+    crate::engine().samplerNote(id, pad, semis, velocity, eventNanos, source);
+}
+
+JNIEXPORT void JNICALL
+Java_app_crate_core_audio_AudioEngine_nativeSamplerNoteOff(JNIEnv *, jobject, jint id) {
+    crate::engine().samplerNoteOff(id);
 }
 
 JNIEXPORT jdoubleArray JNICALL

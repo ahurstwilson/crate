@@ -36,6 +36,7 @@ class SamplerActivity : CrateActivity() {
             ui.gap(8),
             ui.button("New kit from a recording") { pickRecording() },
             ui.button("New kit from a file (MP3, WAV, FLAC…)") { pickFile.launch(arrayOf("audio/*")) },
+            ui.button("Sample packs and sounds") { SoundsActivity.open(this) },
             ui.heading("Your kits"),
             status,
             listBox,

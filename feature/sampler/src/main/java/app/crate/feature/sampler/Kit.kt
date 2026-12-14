@@ -42,6 +42,10 @@ class Kit(
     /** Where the useful sound ends (0 = the very end). */
     var trimEnd: Long = 0,
     val pads: List<PadSettings> = List(PADS) { PadSettings() },
+    /** Note mode: the record whose key the notes follow (its key as a number, never shown), or -1 for the slice's own. */
+    var matchKey: Int = -1,
+    /** That record, for the screen: "Artist – Title". */
+    var matchName: String = "",
 ) {
     /** Slices as start (inclusive) to end (exclusive) frames, in order. */
     fun slices(): List<LongRange> {
@@ -78,6 +82,8 @@ class Kit(
         .put("trimEnd", trimEnd)
         .put("ends", JSONObject().apply { ends.toSortedMap().forEach { (k, v) -> put(k.toString(), v) } })
         .put("pads", JSONArray().apply { pads.forEach { put(it.toJson()) } })
+        .put("matchKey", matchKey)
+        .put("matchName", matchName)
 
     companion object {
         const val TOOL = "kit"
@@ -115,6 +121,8 @@ class Kit(
                     o.optJSONObject("ends")?.let { e -> e.keys().forEach { k -> k.toLongOrNull()?.let { put(it, e.getLong(k)) } } }
                 },
                 pads = List(PADS) { i -> padsJson?.optJSONObject(i)?.let(PadSettings::fromJson) ?: PadSettings() },
+                matchKey = o.optInt("matchKey", -1),
+                matchName = o.optString("matchName", ""),
             )
         }
 
@@ -127,7 +135,7 @@ class Kit(
 
 /** Where a kit's sound came from. */
 class From(
-    /** "recording" or "file". */
+    /** "recording", "file" or "pack" (sounds from sample packs). */
     var kind: String = "",
     /** The recording's or file's name. */
     var name: String = "",
@@ -145,6 +153,7 @@ class From(
     companion object {
         const val RECORDING = "recording"
         const val FILE = "file"
+        const val PACK = "pack"
 
         fun fromJson(o: JSONObject) = From(
             kind = o.optString("kind"), name = o.optString("name"), folder = o.optString("folder"),

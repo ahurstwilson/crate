@@ -296,6 +296,12 @@ internal class PadGridView(context: Context) : View(context) {
         set(v) { field = v; invalidate() }
     var playing = 0L
         set(v) { if (v != field) { field = v; invalidate() } }
+    /**
+     * Note mode: null for pads. Otherwise the 16 cells are notes (0 bottom left, along then up),
+     * and true marks the "home" notes (the key's root), drawn blue.
+     */
+    var notes: BooleanArray? = null
+        set(v) { field = v; invalidate() }
 
     private val density = context.resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -318,7 +324,7 @@ internal class PadGridView(context: Context) : View(context) {
         if (x < 0 || y < 0 || x >= width || y >= height) return -1
         val col = (x / (width / 4f)).toInt().coerceIn(0, 3)
         val rowFromTop = (y / (height / 4f)).toInt().coerceIn(0, 3)
-        return bank * Kit.BANK + (3 - rowFromTop) * 4 + col
+        return (if (notes != null) 0 else bank * Kit.BANK) + (3 - rowFromTop) * 4 + col
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -329,6 +335,14 @@ internal class PadGridView(context: Context) : View(context) {
             val col = n % 4
             val rowFromTop = 3 - n / 4
             val r = RectF(col * cw + gap / 2, rowFromTop * ch + gap / 2, (col + 1) * cw - gap / 2, (rowFromTop + 1) * ch - gap / 2)
+            notes?.let { home ->
+                val down = held.containsValue(n)
+                paint.style = Paint.Style.FILL
+                paint.color = when { down -> 0xFFFFFFFF.toInt(); home.getOrElse(n) { false } -> 0xFF3D6FD8.toInt(); else -> 0xFF4A4A52.toInt() }
+                canvas.drawRoundRect(r, 10 * density, 10 * density, paint)
+                return@let
+            }
+            if (notes != null) continue
             val has = pad < slices
             val on = (playing and (1L shl pad)) != 0L || held.containsValue(pad)
             paint.style = Paint.Style.FILL

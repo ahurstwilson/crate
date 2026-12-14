@@ -149,6 +149,14 @@ object AudioEngine {
         fun release(pad: Int) = AudioEngine.nativeSamplerRelease(pad)
         fun stopAll() = AudioEngine.nativeSamplerStopAll()
 
+        /** Note ids run 0–255; one id per key held, so the same note can be let go later. */
+        const val NOTES = 256
+
+        /** Note mode: plays [pad]'s slice [semitones] up or down until [noteOff] (several at once is fine). */
+        fun note(id: Int, pad: Int, semitones: Float, eventTimeNanos: Long, velocity: Float = 1f, fromPush: Boolean = false) =
+            AudioEngine.nativeSamplerNote(id, pad, semitones, velocity, eventTimeNanos, if (fromPush) 1 else 0)
+        fun noteOff(id: Int) = AudioEngine.nativeSamplerNoteOff(id)
+
         fun status(): State {
             val s = AudioEngine.nativeSamplerStatus()
             return State((s[0].toLong() and 0xFFFFFFFFL) or (s[1].toLong() shl 32), s[2].toInt(), s[3].toLong(), s[4].toInt())
@@ -246,6 +254,8 @@ object AudioEngine {
     private external fun nativeSamplerRelease(pad: Int)
     private external fun nativeSamplerStopAll()
     private external fun nativeSamplerStatus(): DoubleArray
+    private external fun nativeSamplerNote(id: Int, pad: Int, semis: Float, velocity: Float, eventNanos: Long, source: Int)
+    private external fun nativeSamplerNoteOff(id: Int)
     private external fun nativeRecordStart()
     private external fun nativeRecordStop()
     private external fun nativeRecordRead(buffer: FloatArray): Int

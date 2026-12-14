@@ -15,7 +15,9 @@ import android.util.Log
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ArrayAdapter
 import android.widget.LinearLayout
+import android.widget.ListView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
@@ -23,6 +25,8 @@ import app.crate.core.audio.AudioDevices
 import app.crate.core.audio.AudioEngine
 import app.crate.core.bugreport.CrateActivity
 import app.crate.core.push.Push2
+import app.crate.feature.records.Analysis
+import app.crate.feature.records.RecordsRepo
 import app.crate.feature.recorder.RecorderService
 import app.crate.feature.recorder.Tracklist
 import app.crate.feature.recorder.Ui
@@ -68,6 +72,25 @@ class KitActivity : CrateActivity() {
     private lateinit var pushText: TextView
     private lateinit var exportText: TextView
     private lateinit var content: LinearLayout
+
+    // ---------------------------------------------------------------- note mode
+
+    /** Pads (each pad its own slice) or Notes (the selected pad's slice played up and down, in key). */
+    @Volatile private var noteMode = false
+    @Volatile private var octave = 0
+    @Volatile private var chords = false
+    /** The key found in each slice (start to end), or -1: worked out once, in the background. */
+    private val sliceKeys = HashMap<LongRange, Int>()
+    @Volatile private var wholeKey: Int? = null
+    private var keyJob = 0
+    private lateinit var bankRow: LinearLayout
+    private lateinit var notesBox: LinearLayout
+    private lateinit var notesText: TextView
+    private lateinit var chordsButton: Button
+    private lateinit var octaveText: TextView
+    private val playModeButtons = ArrayList<Button>()
+    /** Push cells being held in note mode, for their lights. */
+    private val pushHeld = HashSet<Int>()
 
     // ---------------------------------------------------------------- sound and Push
 
@@ -221,6 +244,13 @@ class KitActivity : CrateActivity() {
         if (push != null) return
         push = Push2(this, object : Push2.Listener {
             override fun onPadDown(row: Int, col: Int, velocity: Int, timeNanos: Long) {
+                if (noteMode) {
+                    val cell = row * 8 + col
+                    noteOn(cell, Notes.degree(row, col, PUSH_ROW_STEP, octave), timeNanos, velocity / 127f, fromPush = true)
+                    push?.setPad(row, col, Push2.Colour.GREEN)
+                    main.post { pushHeld.add(cell) }
+                    return
+                }
                 val pad = PushLayout.pad(row, col)
                 AudioEngine.Sampler.hit(pad, timeNanos, velocity / 127f, fromPush = true)
                 push?.setPad(row, col, Push2.Colour.WHITE)
@@ -228,6 +258,12 @@ class KitActivity : CrateActivity() {
             }
 
             override fun onPadUp(row: Int, col: Int) {
+                if (noteMode) {
+                    val cell = row * 8 + col
+                    noteOff(cell)
+                    main.post { pushHeld.remove(cell); lightNote(row, col) }
+                    return
+                }
                 val pad = PushLayout.pad(row, col)
                 AudioEngine.Sampler.release(pad)
                 main.post { lightPad(pad) }
@@ -237,12 +273,26 @@ class KitActivity : CrateActivity() {
                 main.post { knob(index, delta) }
             }
 
+            override fun onButton(cc: Int, pressed: Boolean) {
+                if (!pressed) return
+                main.post {
+                    when (cc) {
+                        Push2.Button.NOTE -> setNoteMode(!noteMode)
+                        Push2.Button.SESSION -> setNoteMode(false)
+                        Push2.Button.OCTAVE_DOWN -> setOctave(octave - 1)
+                        Push2.Button.OCTAVE_UP -> setOctave(octave + 1)
+                        Push2.Button.SCALE -> setChords(!chords)
+                    }
+                }
+            }
+
             override fun onState(text: String, connected: Boolean) {
                 main.post {
                     pushConnected = connected
                     if (::pushText.isInitialized) pushText.text = if (connected)
                         "Push 2 connected: its 64 pads are all four banks (A bottom left, B bottom right, C top left, D top right). " +
-                            "The first six knobs above the screen: pitch, filter, attack, release, volume, pan of the last pad played."
+                            "The first six knobs above the screen: pitch, filter, attack, release, volume, pan of the last pad played.\n" +
+                            "Note button: switch between pads and notes. Octave up/down: higher or lower notes. Scale button: chords on or off."
                     else text
                     if (connected) lightAll()
                 }
@@ -264,7 +314,176 @@ class KitActivity : CrateActivity() {
     }
 
     private fun lightAll() {
-        for (p in 0 until Kit.PADS) lightPad(p)
+        if (!pushConnected) return
+        if (noteMode) for (r in 0 until 8) for (c in 0 until 8) lightNote(r, c)
+        else for (p in 0 until Kit.PADS) lightPad(p)
+        lightButtons()
+    }
+
+    /** Note mode on Push: home notes blue, the rest grey, held ones green. */
+    private fun lightNote(row: Int, col: Int) {
+        if (!pushConnected || !noteMode) return
+        val colour = when {
+            (row * 8 + col) in pushHeld -> Push2.Colour.GREEN
+            Notes.isRoot(Notes.degree(row, col, PUSH_ROW_STEP, octave)) -> Push2.Colour.BLUE
+            else -> Push2.Colour.DARK_GREY
+        }
+        push?.setPad(row, col, colour)
+    }
+
+    private fun lightButtons() {
+        val p = push ?: return
+        p.setButton(Push2.Button.NOTE, if (noteMode) Push2.Button.LIT else Push2.Button.DIM)
+        p.setButton(Push2.Button.SESSION, if (noteMode) Push2.Button.DIM else Push2.Button.LIT)
+        p.setButton(Push2.Button.SCALE, if (chords) Push2.Button.LIT else Push2.Button.DIM)
+        p.setButton(Push2.Button.OCTAVE_DOWN, if (noteMode && octave > -MAX_OCTAVE) Push2.Button.LIT else 0)
+        p.setButton(Push2.Button.OCTAVE_UP, if (noteMode && octave < MAX_OCTAVE) Push2.Button.LIT else 0)
+    }
+
+    // ---------------------------------------------------------------- notes
+
+    /**
+     * Starts a note (or a chord) on the selected pad's slice. [cell] is a Push cell (0–63) or a
+     * screen cell (64–79); each has three note ids, for the three notes of a chord.
+     */
+    private fun noteOn(cell: Int, degree: Int, timeNanos: Long, velocity: Float, fromPush: Boolean) {
+        val pad = selectedPad
+        if (pad >= sliceCount) return
+        val key = sliceKey
+        val target = kit.matchKey
+        val steps = if (chords) Notes.chord(degree) else intArrayOf(degree)
+        steps.forEachIndexed { i, d ->
+            val semis = Notes.pitch(d, key, target).coerceIn(-48, 48)
+            AudioEngine.Sampler.note(cell * 3 + i, pad, semis.toFloat(), timeNanos, velocity, fromPush)
+        }
+        if (!fromPush && !soundOn) main.post { startSound() }
+    }
+
+    private fun noteOff(cell: Int) {
+        for (i in 0 until 3) AudioEngine.Sampler.noteOff(cell * 3 + i)
+    }
+
+    // Read by the Push thread: kept up to date on the main thread.
+    @Volatile private var sliceCount = 0
+    @Volatile private var sliceKey = -1
+
+    private fun setNoteMode(on: Boolean) {
+        if (on == noteMode) return
+        AudioEngine.Sampler.stopAll()
+        pushHeld.clear()
+        noteMode = on
+        showNoteMode()
+        lightAll()
+    }
+
+    private fun setOctave(o: Int) {
+        octave = o.coerceIn(-MAX_OCTAVE, MAX_OCTAVE)
+        showNotes()
+        lightAll()
+    }
+
+    private fun setChords(on: Boolean) {
+        chords = on
+        showNotes()
+        lightButtons()
+    }
+
+    private fun showNoteMode() {
+        playModeButtons.forEachIndexed { i, b -> mark(b, (i == 1) == noteMode) }
+        bankRow.visibility = if (noteMode) View.GONE else View.VISIBLE
+        notesBox.visibility = if (noteMode) View.VISIBLE else View.GONE
+        pads.notes = if (noteMode) BooleanArray(Kit.BANK) { Notes.isRoot(Notes.degree(it / 4, it % 4, SCREEN_ROW_STEP, octave)) } else null
+        if (noteMode) findKey() else showBank(bank)
+    }
+
+    /** Works out the selected slice's key in the background (or the whole sound's, if the slice is unclear). */
+    private fun findKey() {
+        val slice = kit.slices().getOrNull(selectedPad) ?: return showNotes()
+        sliceKeys[slice]?.let { sliceKey = it; return showNotes() }
+        val job = ++keyJob
+        notesText.text = "Listening to pad ${Kit.padName(selectedPad)} to find what it works with…"
+        val m = mono
+        val a = kit.trimStart.toInt()
+        val b = kit.soundEnd.toInt()
+        work.execute {
+            val part = m.copyOfRange(slice.first.toInt(), minOf(m.size, (slice.last + 1).toInt()))
+            val (k, sure) = if (part.size >= Kit.RATE / 4) Analysis.key(part, Kit.RATE) else -1 to 0.0
+            val found = if (k >= 0 && sure >= KEY_SURE) k else wholeKey ?: run {
+                val (wk, ws) = Analysis.key(m.copyOfRange(a, minOf(b, a + 60 * Kit.RATE)), Kit.RATE)
+                (if (wk >= 0 && ws >= KEY_SURE) wk else -1).also { wholeKey = it }
+            }
+            main.post {
+                if (isDestroyed) return@post
+                sliceKeys[slice] = found
+                if (job == keyJob) { sliceKey = found; showNotes() }
+            }
+        }
+    }
+
+    private fun showNotes() {
+        if (!::notesText.isInitialized) return
+        pads.notes = if (noteMode) BooleanArray(Kit.BANK) { Notes.isRoot(Notes.degree(it / 4, it % 4, SCREEN_ROW_STEP, octave)) } else null
+        mark(chordsButton, chords)
+        octaveText.text = when {
+            octave == 0 -> "Octave: as recorded"
+            octave > 0 -> "Octave: +$octave (higher)"
+            else -> "Octave: $octave (lower)"
+        }
+        val pad = Kit.padName(selectedPad)
+        val following = when {
+            kit.matchKey >= 0 -> "Following ${kit.matchName.ifBlank { "a record" }}: every pad works with that record."
+            sliceKey >= 0 -> "Following the slice's own key: every pad works with the others."
+            else -> "No clear key in this slice, so the notes follow a major scale from the slice as recorded. They may clash."
+        }
+        notesText.text = "The pads play pad $pad's slice as notes, low at the bottom left. Blue pads are the home note.\n$following" +
+            if (chords) "\nChords: each pad plays three notes that work together." else ""
+    }
+
+    /** Pick a record from Records (one whose key is known) for the notes to follow. */
+    private fun matchRecord() {
+        RecordsRepo.load(this) {
+            if (isDestroyed) return@load
+            val tracks = RecordsRepo.collection?.allTracks()?.filter { it.second.key >= 0 }.orEmpty()
+            if (tracks.isEmpty()) {
+                return@load toast(RecordsRepo.loadError?.let { "Couldn't open Records: $it" }
+                    ?: "No tracks with a known key yet. In Records, open a track and use Listen.")
+            }
+            val names = tracks.map { (r, t) -> "${t.artist.ifBlank { r.artist }} – ${t.title}" + if (t.position.isNotBlank()) " (${t.position})" else "" }
+            val shown = ArrayList(names.indices.toList())
+            val adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, ArrayList(names))
+            val search = EditText(this).apply { hint = "Search artist or title"; inputType = InputType.TYPE_CLASS_TEXT }
+            val list = ListView(this).apply {
+                this.adapter = adapter
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(360))
+            }
+            val box = ui.column(search, list)
+            val dialog = AlertDialog.Builder(this).setTitle("Notes follow which record?").setView(box)
+                .setNeutralButton("Off (the slice's own)") { _, _ -> setMatch(-1, "") }
+                .setNegativeButton("Cancel", null).show()
+            search.addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(e: android.text.Editable?) {
+                    val q = e.toString().trim().lowercase()
+                    shown.clear()
+                    names.forEachIndexed { i, n -> if (q.isEmpty() || n.lowercase().contains(q)) shown.add(i) }
+                    adapter.clear()
+                    adapter.addAll(shown.map { names[it] })
+                }
+            })
+            list.setOnItemClickListener { _, _, pos, _ ->
+                val i = shown.getOrNull(pos) ?: return@setOnItemClickListener
+                setMatch(tracks[i].second.key, names[i])
+                dialog.dismiss()
+            }
+        }
+    }
+
+    private fun setMatch(key: Int, name: String) {
+        kit.matchKey = key
+        kit.matchName = name
+        showNotes()
+        scheduleSave()
     }
 
     /** Push 2's knobs: 1 pitch, 2 filter, 3 attack, 4 release, 5 volume, 6 pan, for the selected pad. */
@@ -311,15 +530,32 @@ class KitActivity : CrateActivity() {
             ui.button(label) { chooseCutBy(k) }.also { cutByButtons[k] = it }
         }.toTypedArray())
 
-        val bankRow = ui.row(*(0..3).map { b -> ui.button("${'A' + b}") { showBank(b) }.also { bankButtons += it } }.toTypedArray())
+        bankRow = ui.row(*(0..3).map { b -> ui.button("${'A' + b}") { showBank(b) }.also { bankButtons += it } }.toTypedArray())
+        playModeButtons.clear()
+        val playModeRow = ui.row(
+            ui.button("Pads") { setNoteMode(false) }.also { playModeButtons += it },
+            ui.button("Notes") { setNoteMode(true) }.also { playModeButtons += it },
+        )
+        chordsButton = ui.button("Chords") { setChords(!chords) }
+        octaveText = ui.text("", 14f)
+        notesText = ui.text("", 13f, 0.7f)
+        notesBox = ui.column(
+            ui.row(ui.button("− Octave") { setOctave(octave - 1) }, ui.button("+ Octave") { setOctave(octave + 1) }, chordsButton),
+            octaveText,
+            ui.button("Match a record…") { matchRecord() },
+            notesText,
+        ).apply { visibility = View.GONE }
         pads = PadGridView(this).apply {
             listener = object : PadGridView.Listener {
                 override fun onPadDown(pad: Int, timeNanos: Long) {
+                    if (noteMode) {
+                        return noteOn(SCREEN_CELLS + pad, Notes.degree(pad / 4, pad % 4, SCREEN_ROW_STEP, octave), timeNanos, 1f, fromPush = false)
+                    }
                     AudioEngine.Sampler.hit(pad, timeNanos)
                     if (!soundOn) startSound()
                     if (pad < kit.slices().size) select(pad)
                 }
-                override fun onPadUp(pad: Int) = AudioEngine.Sampler.release(pad)
+                override fun onPadUp(pad: Int) = if (noteMode) noteOff(SCREEN_CELLS + pad) else AudioEngine.Sampler.release(pad)
             }
         }
 
@@ -369,7 +605,9 @@ class KitActivity : CrateActivity() {
         content.addView(cutRow)
         content.addView(cutBox)
         content.addView(ui.heading("Pads"))
+        content.addView(playModeRow)
         content.addView(bankRow)
+        content.addView(notesBox)
         content.addView(pads)
         content.addView(padHeading)
         content.addView(ui.text("Plays", 14f, 0.7f))
@@ -390,6 +628,7 @@ class KitActivity : CrateActivity() {
         showCutBy()
         showCuts()
         select(0)
+        showNoteMode()
     }
 
     /** One labelled slider for a pad setting. */
@@ -439,6 +678,7 @@ class KitActivity : CrateActivity() {
         wave.selected = selectedPad
         if (!fromPush) kit.slices().getOrNull(selectedPad)?.let { wave.show(it.first) }
         showPad()
+        if (noteMode && ::notesBox.isInitialized) { sliceKey = -1; findKey() }
     }
 
     private fun showPad() {
@@ -471,6 +711,7 @@ class KitActivity : CrateActivity() {
 
     private fun showCuts() {
         val slices = kit.slices()
+        sliceCount = slices.size
         wave.setSlices(slices)
         pads.slices = slices.size
         showBank(bank)
@@ -506,6 +747,7 @@ class KitActivity : CrateActivity() {
     private fun change(remember: Boolean = true, block: () -> Unit) {
         if (remember) undoState = snapshot()
         block()
+        wholeKey = null
         tidyCuts()
         sendSlices()
         showCuts()
@@ -800,6 +1042,14 @@ class KitActivity : CrateActivity() {
 
     companion object {
         private const val EXTRA_FOLDER = "folder"
+        /** Push 2's rows go up 3 scale steps (like its own note layout); the phone's 4 so its 16 run in order. */
+        private const val PUSH_ROW_STEP = 3
+        private const val SCREEN_ROW_STEP = 4
+        /** Screen cells' note ids start after Push's 64 cells. */
+        private const val SCREEN_CELLS = 64
+        private const val MAX_OCTAVE = 2
+        /** Below this, a slice's key is too unclear to use. */
+        private const val KEY_SURE = 0.1
         /** The kit whose sound is in the engine now. */
         @Volatile private var loadedKit: String? = null
 

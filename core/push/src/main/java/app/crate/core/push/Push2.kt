@@ -28,6 +28,8 @@ class Push2(context: Context, private val listener: Listener) {
         fun onPadUp(row: Int, col: Int)
         /** One of the 8 knobs above the screen turned: [index] 0–7 from the left, [delta] steps (+ clockwise). */
         fun onKnob(index: Int, delta: Int) {}
+        /** A button pressed or let go: [cc] is its number (see [Button]). */
+        fun onButton(cc: Int, pressed: Boolean) {}
         /** Anything else (buttons, encoders, touch strip), as hex, for the test screen. */
         fun onOtherMessage(hex: String) {}
         /** Plain-language state: found, not found, unplugged… */
@@ -171,8 +173,29 @@ class Push2(context: Context, private val listener: Listener) {
                 listener.onKnob(d1 - 71, if (d2 < 64) d2 else d2 - 128)
                 listener.onOtherMessage("%02X %02X %02X".format(status, d1, d2))
             }
+            type == 0xB0 -> {
+                // Buttons send 127 when pressed and 0 when let go.
+                listener.onButton(d1, d2 > 0)
+                listener.onOtherMessage("%02X %02X %02X".format(status, d1, d2))
+            }
             else -> listener.onOtherMessage("%02X %02X %02X".format(status, d1, d2))
         }
+    }
+
+    /** Lights a button (most are white only: 0 off, 1–127 brighter). */
+    fun setButton(cc: Int, value: Int) {
+        send(byteArrayOf(0xB0.toByte(), cc.coerceIn(0, 127).toByte(), value.coerceIn(0, 127).toByte()))
+    }
+
+    /** Some of Push 2's buttons, by the number they send (from Ableton's Push 2 MIDI notes). */
+    object Button {
+        const val NOTE = 50
+        const val SESSION = 51
+        const val OCTAVE_DOWN = 54
+        const val OCTAVE_UP = 55
+        const val SCALE = 58
+        const val LIT = 127
+        const val DIM = 10
     }
 
     /** A few colours from Push 2's built-in palette. */

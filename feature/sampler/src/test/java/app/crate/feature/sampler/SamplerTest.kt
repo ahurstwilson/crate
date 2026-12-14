@@ -187,3 +187,121 @@ class SamplerTest {
         assertEquals("B3", Kit.padName(18))
     }
 }
+
+class PartBTest {
+    @Test fun scaleStepsAreInKey() {
+        assertEquals(listOf(0, 2, 4, 5, 7, 9, 11, 12), (0..7).map { Notes.semitones(it, minor = false) })
+        assertEquals(listOf(0, 2, 3, 5, 7, 8, 10, 12), (0..7).map { Notes.semitones(it, minor = true) })
+        assertEquals(-1, Notes.semitones(-1, minor = false)) // the step below the root
+        assertEquals(-12, Notes.semitones(-7, minor = true))
+    }
+
+    @Test fun pushRowsGoUpAFourthAndThePhoneRunsInOrder() {
+        assertEquals(3, Notes.degree(1, 0, rowStep = 3))
+        assertEquals(15, Notes.degree(3, 3, rowStep = 4)) // the phone's top-right pad: 16th step
+        assertEquals(7, Notes.degree(0, 0, rowStep = 3, octave = 1))
+        assertTrue(Notes.isRoot(7) && Notes.isRoot(-7) && !Notes.isRoot(3))
+    }
+
+    @Test fun chordsStayInKey() {
+        // Triad on the root of a major key: 0, 4, 7. On step 2 (the third): a minor chord.
+        assertEquals(listOf(0, 4, 7), Notes.chord(0).map { Notes.semitones(it, false) })
+        assertEquals(listOf(4, 7, 11), Notes.chord(2).map { Notes.semitones(it, false) })
+    }
+
+    @Test fun followingARecordMovesTheSliceTheShortWay() {
+        assertEquals(0, Notes.shift(5, -1))      // no record chosen: as recorded
+        assertEquals(2, Notes.shift(0, 2))       // C to D: up 2
+        assertEquals(-1, Notes.shift(0, 11))     // C to B: down 1, not up 11
+        assertEquals(-3, Notes.shift(12 + 9, 6)) // minor A to major F#: down 3
+        assertTrue(Notes.minor(0, 12 + 4))       // the record's minor wins
+        assertEquals(2 + 3, Notes.pitch(2, 0, 12 + 2)) // C slice, D minor record, 3rd step: up 2 then a minor third
+    }
+
+    @Test fun soundsAreSortedByKind() {
+        val cases = mapOf(
+            "Drums/Kicks/Kick 01.wav" to Categories.KICK,
+            "BD_Hard.wav" to Categories.KICK,
+            "Snares/snr_tight.wav" to Categories.SNARE,
+            "Hats/OH_02.wav" to Categories.OPEN_HAT,
+            "Open Hat 3.wav" to Categories.OPEN_HAT,
+            "Hats/hh_closed_1.wav" to Categories.HAT,
+            "CH 05.wav" to Categories.HAT,
+            "Clap - Big.wav" to Categories.CLAP,
+            "Percussion/Conga Hi.wav" to Categories.PERC,
+            "808 Long C.wav" to Categories.BASS,
+            "Bass Drum 2.wav" to Categories.KICK,
+            "Vox/Yeah.wav" to Categories.VOCAL,
+            "Keys/Rhodes Chord Am.wav" to Categories.KEYS,
+            "FX/Riser 8 bars.wav" to Categories.FX,
+            "Crash 1.wav" to Categories.CYMBAL,
+            "Tom Low.wav" to Categories.TOM,
+            "Stuff/Abdul 1.wav" to Categories.OTHER, // "bd" inside a word isn't a kick
+        )
+        for ((path, kind) in cases) assertEquals(path, kind, Categories.of(path))
+    }
+
+    @Test fun loopsAndBpmFromNames() {
+        assertEquals(92.0, Categories.bpm("Loops/Funk Drums 92 BPM.wav"), 0.0)
+        assertEquals(120.0, Categories.bpm("drums_120bpm_full.wav"), 0.0)
+        assertEquals(0.0, Categories.bpm("Kick 808.wav"), 0.0)
+        assertTrue(Categories.isLoop("Drum Loops/Break 1.wav", 4.0))
+        assertTrue(Categories.isLoop("Funk 95bpm.wav", 5.0))
+        assertTrue(!Categories.isLoop("Kick 95bpm.wav", 0.4))
+    }
+
+    @Test fun drumRackLayout() {
+        fun s(p: String) = Sound(p, Categories.of(p), loop = false, seconds = 0.5)
+        val sounds = listOf(s("Kick 1.wav"), s("Kick 2.wav"), s("Snare 1.wav"), s("Closed Hat.wav"), s("Clap.wav"),
+            s("Crash.wav"), Sound("Loops/Beat 90bpm.wav", Categories.KICK, loop = true, seconds = 4.0), s("Rhodes Chord.wav"))
+        val pads = DrumRack.layout(sounds)
+        assertEquals("Kick 1", pads[0]?.name)
+        assertEquals("Snare 1", pads[1]?.name)
+        assertEquals("Closed Hat", pads[2]?.name)
+        assertEquals(null, pads[3])           // no open hat: its pad stays empty, so the rack is the same in every kit
+        assertEquals("Clap", pads[4]?.name)
+        assertEquals("Crash", pads[12]?.name)
+        assertEquals("Kick 2", pads[14]?.name)
+        assertTrue(pads.none { it?.loop == true }) // loops aren't drum hits
+        assertTrue(pads.none { it?.category == Categories.KEYS })
+        assertEquals(15, pads.size)
+    }
+
+    @Test fun joinedSoundsGetASliceEach() {
+        val a = FloatArray(4800 * 2) { 0.5f } // 0.1 s
+        val b = FloatArray(9600 * 2) { -0.5f } // 0.2 s
+        val r = KitJoin.join(listOf(a, null, b))
+        assertEquals(3, r.cuts.size)
+        val kit = Kit(frames = r.stereo.size / 2L)
+        kit.cuts.addAll(r.cuts); kit.ends.putAll(r.ends)
+        val slices = kit.slices()
+        assertEquals(4800L, slices[0].last - slices[0].first + 1)
+        assertEquals(9600L, slices[2].last - slices[2].first + 1)
+        assertEquals(-0.5f, r.stereo[(slices[2].first * 2).toInt()], 0f)
+        assertEquals(0f, r.stereo[((slices[0].last + 1) * 2).toInt()], 0f) // the gap is silent
+    }
+
+    @Test fun joiningTooMuchShortensEverySoundEqually() {
+        val long = FloatArray(Kit.RATE * 10 * 2) { 0.1f } // 10 s each
+        val r = KitJoin.join(List(20) { long }, maxSeconds = 120)
+        assertTrue(r.stereo.size / 2 <= Kit.RATE * 120)
+        assertEquals(20, r.shortened)
+    }
+
+    @Test fun packSavesAndOpens() {
+        val p = Pack("Free Funk Kit", source = "funk.zip")
+        p.sounds.add(Sound("Kicks/K1.wav", Categories.KICK, false, 0.4))
+        p.documents.add("License.txt")
+        val back = Pack.fromJson(p.toJson())
+        assertEquals(p.toJson().toString(), back.toJson().toString())
+    }
+
+    @Test fun kitRemembersTheRecordItFollows() {
+        val k = Kit(matchKey = 21, matchName = "Someone – Something")
+        val back = Kit.fromData(k.toJson().toString())
+        assertEquals(21, back.matchKey)
+        assertEquals("Someone – Something", back.matchName)
+        // Older kits, saved before note mode, follow nothing.
+        assertEquals(-1, Kit.fromData("{}").matchKey)
+    }
+}
