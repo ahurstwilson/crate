@@ -3,7 +3,7 @@
 Update this at the end of every session.
 
 ## Where we are
-Session 6 (Sampler, part a) first version is in release v0.1.38 (11 Dec 2026); v0.1.40 (14 Dec) adds trimming (Trim silence, end tabs). Waiting for its first test round. Sampler part b (note mode, sample packs, drum kits) is in release v0.1.42 (14 Dec). Crate's own drums and Recorder part b's first half (levels) are in release v0.1.45 (14 Dec). **Session 5 (Recorder part b): both halves built. Set review is on the branch, build passing, waiting for the user's go to release. The user tests everything afterwards.** The user will test the whole Sampler afterwards (rounds 1 and 2). The user said "Sampler now" after Recorder (a): Recorder part b (Session 5: levels, set review, drift) is skipped for now, not dropped.
+Session 6 (Sampler, part a) first version is in release v0.1.38 (11 Dec 2026); v0.1.40 (14 Dec) adds trimming (Trim silence, end tabs). Waiting for its first test round. Sampler part b (note mode, sample packs, drum kits) is in release v0.1.42 (14 Dec). Crate's own drums and Recorder part b's first half (levels) are in release v0.1.45 (14 Dec). **Session 5 (Recorder part b): both halves built; set review is in release v0.1.47 (14 Dec). Next in the plan: Editor (Session 7), not started until the user says go. Testing backlog: Sampler rounds 1–2, Recorder round 1 (2i2 parts), Recorder round 2 (levels), set review (needs decks), Records deck tests.** The user will test the whole Sampler afterwards (rounds 1 and 2). The user said "Sampler now" after Recorder (a): Recorder part b (Session 5: levels, set review, drift) is skipped for now, not dropped.
 Session 4 (Recorder, part a) first version is in release v0.1.29 (11 Dec 2026), waiting for its first test round. Session 2 (Test app) is still open for the gear tests. Session 3 (Records) first version done (v0.1.26); its deck tests wait until the turntables and mixer are back. Session 1 (Setup) is done. Release v0.1.4 installed on the Pixel on 10 Dec 2026, and v0.1.6 installed over it as an update (same key works).
 
 ### Done in Session 1
@@ -269,7 +269,7 @@ The user asked for drums built in, so there's something to play without download
 ## Session 5 (Recorder part b): started 14 Dec 2026
 The user said go ("start recorder session 4b") after Sampler b. Split into two halves:
 1. **Levels** (built 14 Dec, in v0.1.45): level guide while recording, Even out levels afterwards, Records remembers how loud each record ran.
-2. **Set review** (built 14 Dec, on the branch): the set as a row of records with the blends between, drift in each blend, the fader change that would have held it, exact BPMs from the recording, suggested records where none was tapped.
+2. **Set review** (built 14 Dec, in v0.1.47): the set as a row of records with the blends between, drift in each blend, the fader change that would have held it, exact BPMs from the recording, suggested records where none was tapped.
 Not in part b: splitting a side into tracks, video, click and crackle reduction, importing audio and video files, automatic Drive backup.
 
 ### Built (first half: levels)
