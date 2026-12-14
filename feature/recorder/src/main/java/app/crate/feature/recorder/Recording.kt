@@ -12,6 +12,7 @@ import java.util.Locale
  *   <your folder>/Projects/<name>/
  *       project.json         name, dates, and this (source, length, tracklist)
  *       audio/recording.wav  the sound, 24-bit, never changed after recording
+ *       audio/levelled.wav   after "Even out levels": a new copy, levelled (the original stays as it was)
  */
 class Recording(
     /** [MIXER], [MIC] or [APPS]. */
@@ -31,6 +32,14 @@ class Recording(
     /** Moments at full scale (clipping). */
     var clips: Int = 0,
     val entries: MutableList<Entry> = ArrayList(),
+    /** The evened-out copy in audio/, or "" if not made. */
+    var levelledFile: String = "",
+    /** How loud the evened-out copy is (streaming loudness). */
+    var levelledLoudness: Double = 0.0,
+    /** What "Even out levels" did to each part of the set. */
+    val levels: MutableList<LevelPart> = ArrayList(),
+    /** True once this set's record levels have gone into Records (so they're counted once). */
+    var levelsInRecords: Boolean = false,
 ) {
     /** Entries in time order. */
     fun sorted(): List<Entry> = entries.sortedBy { it.atMs }
@@ -53,6 +62,10 @@ class Recording(
         .put("peak", peak.toDouble())
         .put("clips", clips)
         .put("tracklist", JSONArray().apply { sorted().forEach { put(it.toJson()) } })
+        .put("levelledFile", levelledFile)
+        .put("levelledLoudness", levelledLoudness)
+        .put("levels", JSONArray().apply { levels.forEach { put(it.toJson()) } })
+        .put("levelsInRecords", levelsInRecords)
 
     companion object {
         const val MIXER = "mixer"
@@ -88,9 +101,26 @@ class Recording(
             entries = o.optJSONArray("tracklist").let { a ->
                 if (a == null) ArrayList() else MutableList(a.length()) { Entry.fromJson(a.getJSONObject(it)) }
             },
+            levelledFile = o.optString("levelledFile"),
+            levelledLoudness = o.optDouble("levelledLoudness", 0.0).takeIf { !it.isNaN() } ?: 0.0,
+            levels = o.optJSONArray("levels").let { a ->
+                if (a == null) ArrayList() else MutableList(a.length()) { LevelPart.fromJson(a.getJSONObject(it)) }
+            },
+            levelsInRecords = o.optBoolean("levelsInRecords"),
         )
 
         fun fromData(data: String): Recording = fromJson(JSONObject(data))
+    }
+}
+
+/** One part of a set after "Even out levels": from [startMs], how loud it was, and how much it was moved. */
+class LevelPart(val startMs: Long, val loudness: Double, val gainDb: Double, val label: String) {
+    fun toJson(): JSONObject = JSONObject().put("startMs", startMs).put("loudness", loudness).put("gainDb", gainDb).put("label", label)
+
+    companion object {
+        fun fromJson(o: JSONObject) = LevelPart(
+            o.optLong("startMs"), o.optDouble("loudness", 0.0), o.optDouble("gainDb", 0.0), o.optString("label"),
+        )
     }
 }
 

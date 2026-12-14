@@ -58,6 +58,8 @@ class RecorderService : Service() {
         /** Set while something's wrong but recording goes on, e.g. "2i2 unplugged". */
         @Volatile var problem: String? = null
         @Volatile var saving = false
+        /** How loud it is (see [LoudnessMeter]): fed by the recording thread, read by the screen. */
+        val meter = LoudnessMeter(sampleRate, 2)
         /** The recording itself: change it on the main thread only, through the companion's functions. */
         var recording: Recording? = null
         private val secondPeaks = FloatArray(30)
@@ -288,6 +290,7 @@ class RecorderService : Service() {
             return false
         }
         wav.write(buf, n)
+        l.meter.add(buf, n)
         var pl = 0f
         var pr = 0f
         var clipped = false

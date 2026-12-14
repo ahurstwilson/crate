@@ -121,7 +121,19 @@ class Track(
     var keySure: Double = 0.0,
     /** "listen" or "lookup". */
     var keySource: String = "",
+    /**
+     * How loud this track ran in recorded sets, in dB against the rest of each set (−3 = 3 dB
+     * quieter than the set's usual level). An average over [levelSets] sets; 0 sets = not known.
+     */
+    var levelDb: Double = 0.0,
+    var levelSets: Int = 0,
 ) {
+    /** Adds one set's measurement to the running average. */
+    fun addLevel(db: Double) {
+        levelDb = (levelDb * levelSets + db) / (levelSets + 1)
+        levelSets++
+    }
+
     /** Where the BPM came from, for older saves that didn't say. */
     val bpmFrom: String get() = bpmSource.ifBlank { if (bpmTaps > 0) "tap" else "typed" }
     /** The side letter(s) from the position: "A1" → "A", "AA" → "AA", "1" → "". */
@@ -142,6 +154,8 @@ class Track(
         .put("key", key)
         .put("keySure", keySure)
         .put("keySource", keySource)
+        .put("levelDb", levelDb)
+        .put("levelSets", levelSets)
 
     companion object {
         fun fromJson(o: JSONObject) = Track(
@@ -157,6 +171,8 @@ class Track(
             key = o.optInt("key", -1),
             keySure = o.optDouble("keySure", 0.0).takeIf { !it.isNaN() } ?: 0.0,
             keySource = o.optString("keySource"),
+            levelDb = o.optDouble("levelDb", 0.0).takeIf { !it.isNaN() } ?: 0.0,
+            levelSets = o.optInt("levelSets"),
         )
     }
 }

@@ -42,6 +42,8 @@ class RecorderActivity : CrateActivity() {
     private lateinit var formatText: TextView
     private lateinit var meter: MeterView
     private lateinit var adviceText: TextView
+    private lateinit var guideText: TextView
+    private var lastGuideAt = 0L
     private lateinit var problemText: TextView
     private lateinit var recordButton: Button
     private lateinit var liveBox: LinearLayout
@@ -129,6 +131,7 @@ class RecorderActivity : CrateActivity() {
         ui.gap(8),
         MeterView(this).also { meter = it },
         ui.text("", 14f).also { adviceText = it },
+        ui.text("", 14f).also { guideText = it },
         ui.text("", 14f).also { problemText = it; it.setTextColor(Ui.RED) },
         ui.gap(8),
         ui.bigButton("● Record", Ui.RED) { recordPressed() }.also { recordButton = it },
@@ -436,6 +439,37 @@ class RecorderActivity : CrateActivity() {
             levelAdvice(peak, System.currentTimeMillis() < clipShownUntil, live?.source ?: source) +
                 if (live != null && live.clips > 0) "  Clipped ${live.clips}× so far." else ""
         } else ""
+        val now = System.currentTimeMillis()
+        if (live == null) guideText.text = ""
+        else if (now - lastGuideAt > 1000) { lastGuideAt = now; guideText.text = levelGuide(live) }
+    }
+
+    /**
+     * The level guide: how loud it is now, this record against the last, and what Records
+     * remembers about this record from earlier sets.
+     */
+    private fun levelGuide(live: RecorderService.Live): String {
+        val lines = ArrayList<String>()
+        LevelGuide.now(live.meter.shortTerm()).takeIf { it.isNotEmpty() }?.let { lines += it }
+        val music = live.recording?.sorted()?.filter { it.isMusic }.orEmpty()
+        val current = music.lastOrNull()
+        if (current != null) {
+            val at = live.elapsedMs
+            val since = at - current.atMs
+            val previous = music.getOrNull(music.size - 2)
+            val skip = Leveller.SKIP_MS
+            if (previous != null && since >= skip + 20_000 && current.atMs - previous.atMs >= 60_000) {
+                val b = { ms: Long -> (ms / 100).toInt() }
+                val mine = live.meter.integrated(b(current.atMs + skip), b(at))
+                val before = live.meter.integrated(b(previous.atMs + skip), b(current.atMs))
+                if (mine > Loudness.SILENT && before > Loudness.SILENT) lines += LevelGuide.vsLast(mine - before)
+            } else if (since < skip + 20_000 && current.instanceId != 0L) {
+                RecordsRepo.collection?.record(current.instanceId)?.tracks
+                    ?.firstOrNull { it.position == current.position && it.levelSets > 0 }
+                    ?.let { lines += LevelGuide.remembered(it.levelDb, it.levelSets) }
+            }
+        }
+        return lines.joinToString("\n")
     }
 
     override fun onDestroy() {

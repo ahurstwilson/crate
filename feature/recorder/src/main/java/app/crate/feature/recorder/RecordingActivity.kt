@@ -9,6 +9,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
+import android.view.View
+import android.view.WindowManager
 import android.util.Log
 import android.widget.Button
 import android.widget.EditText
@@ -21,6 +23,7 @@ import app.crate.core.bugreport.CrateActivity
 import app.crate.core.storage.ProjectStore
 import app.crate.core.storage.SafeFiles
 import app.crate.core.storage.StorageFolder
+import app.crate.feature.records.RecordsRepo
 import java.io.BufferedOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -52,6 +55,14 @@ class RecordingActivity : CrateActivity() {
     private lateinit var trackHeading: TextView
     private lateinit var trackList: LinearLayout
     private lateinit var shareText: TextView
+    private lateinit var levelButton: Button
+    private lateinit var levelText: TextView
+    private lateinit var hearButton: Button
+    private lateinit var shareLevelledButton: Button
+    /** True while hearing the evened-out copy. */
+    private var hearingLevelled = false
+    @Volatile private var levelling = false
+    @Volatile private var closing = false
     private var dragging = false
 
     private val pickNowPlaying = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -87,6 +98,10 @@ class RecordingActivity : CrateActivity() {
         trackHeading = ui.heading("Tracklist")
         trackList = ui.column()
         shareText = ui.text("", 14f, 0.8f)
+        levelButton = ui.button("Even out levels") { evenOut() }
+        levelText = ui.text("", 14f, 0.8f)
+        hearButton = ui.button("") { switchHearing() }.apply { visibility = View.GONE }
+        shareLevelledButton = ui.button("Share the evened-out recording (WAV)") { shareLevelled() }.apply { visibility = View.GONE }
         setContentView(ui.page(
             nameText,
             infoText,
@@ -100,9 +115,15 @@ class RecordingActivity : CrateActivity() {
             ui.text("Tap a line to play from there, move it, or change it.", 13f, 0.6f),
             trackList,
             ui.row(ui.button("Add what's playing here…") { addHere() }, ui.button("Marker here") { markerHere() }),
+            ui.heading("Levels"),
+            ui.text("Evens out how loud each record is, using the tracklist, with the changes spread over the blends, then brings the whole set up to the level streaming sites use. It makes a new copy: your recording stays as it is.", 13f, 0.6f),
+            levelButton,
+            levelText,
+            hearButton,
             ui.heading("Share and export"),
             ui.button("Share the tracklist (for Mixcloud)") { shareTracklist() },
             ui.button("Share the recording (WAV)") { shareWav() },
+            shareLevelledButton,
             ui.button("Export as zip (WAV + tracklist)") { exportZip() },
             shareText,
             ui.text("Your original recording is never changed. Files are in your folder under Projects/$folder.", 13f, 0.6f),
@@ -142,6 +163,7 @@ class RecordingActivity : CrateActivity() {
     }
 
     override fun onDestroy() {
+        closing = true
         player?.release()
         io.shutdown()
         super.onDestroy()
@@ -160,6 +182,7 @@ class RecordingActivity : CrateActivity() {
             if (r.state == Recording.RECOVERED) append("\nRescued after Crate stopped while recording.")
         }
         showTracklist()
+        showLevels()
     }
 
     private fun showTracklist() {
@@ -272,6 +295,121 @@ class RecordingActivity : CrateActivity() {
             }
             .setNegativeButton("Cancel", null)
             .show()
+    }
+
+    // ------------------------------------------------------------------ levels
+
+    private fun showLevels() {
+        val r = item?.recording ?: return
+        val made = r.levelledFile.isNotEmpty()
+        levelButton.text = if (made) "Even out levels again (after changing the tracklist)" else "Even out levels"
+        levelButton.isEnabled = !levelling
+        hearButton.visibility = if (made) View.VISIBLE else View.GONE
+        hearButton.text = if (hearingLevelled) "Hearing: evened out. Tap to hear the original" else "Hearing: the original. Tap to hear it evened out"
+        shareLevelledButton.visibility = if (made) View.VISIBLE else View.GONE
+        if (!levelling) levelText.text = if (made) levelSummary(r) else
+            if (r.trackCount == 0) "Works best with a tracklist: without one, the whole set is treated as one record." else ""
+    }
+
+    private fun levelSummary(r: Recording): String = buildString {
+        val moved = r.levels.filter { kotlin.math.abs(it.gainDb) >= 0.5 }
+        if (moved.isEmpty()) append("The records were already even.")
+        else {
+            append("Changed:\n")
+            moved.forEach { p ->
+                val what = p.label.ifBlank { "Before the first record" }
+                append("${Tracklist.time(p.startMs)}  $what: ${if (p.gainDb > 0) "up" else "down"} ${"%.1f".format(kotlin.math.abs(p.gainDb))} dB\n")
+            }
+        }
+        append("\nThe evened-out copy is at streaming loudness ${"%.0f".format(r.levelledLoudness)} (streaming sites aim for −14).")
+    }
+
+    private fun evenOut() {
+        val current = item ?: return
+        if (levelling) return
+        levelling = true
+        player?.pause()
+        levelButton.isEnabled = false
+        levelText.text = "Measuring… 0%"
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        thread(name = "levelling") {
+            val result = runCatching {
+                Levelling(this).run(store, current, { p ->
+                    runOnUiThread { levelText.text = (if (p < 40) "Measuring… " else "Writing the evened-out copy… ") + "$p%" }
+                }, { closing })
+            }
+            runOnUiThread {
+                levelling = false
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                if (isDestroyed) return@runOnUiThread
+                result.onSuccess { res -> levelsDone(res) }.onFailure { e ->
+                    Log.e(RecordingStore.TAG, "Levelling failed", e)
+                    levelText.text = "Couldn't even out the levels: ${e.message}"
+                    levelButton.isEnabled = true
+                }
+            }
+        }
+    }
+
+    private fun levelsDone(res: Levelling.Result) {
+        val r = item?.recording ?: return
+        r.levelledFile = res.file
+        r.levelledLoudness = res.plan.after
+        r.levels.clear()
+        res.plan.parts.forEach { r.levels += LevelPart(it.startMs, it.loudness, it.gainDb, it.label) }
+        rememberLevels(r, res.plan)
+        changed()
+        showLevels()
+        if (hearingLevelled) { hearingLevelled = false; switchHearing() }
+    }
+
+    /**
+     * Tells Records how loud each record ran against the set's usual level, so next time the
+     * Recorder can say what gain to start at. Once per recording.
+     */
+    private fun rememberLevels(r: Recording, plan: Leveller.Plan) {
+        if (r.levelsInRecords) return
+        val byStart = r.sorted().filter { it.isMusic && it.instanceId != 0L }.associateBy { it.atMs }
+        val found = plan.parts.mapNotNull { p ->
+            val e = byStart[p.startMs] ?: return@mapNotNull null
+            if (p.endMs - p.startMs < 60_000 || p.loudness <= Loudness.SILENT) null else e to p.loudness - plan.usual
+        }
+        if (found.isEmpty()) return
+        r.levelsInRecords = true
+        RecordsRepo.load(this) {
+            val c = RecordsRepo.collection ?: return@load
+            var n = 0
+            for ((e, db) in found) {
+                val record = c.record(e.instanceId) ?: continue
+                val tracks = if (e.kind == Entry.TRACK) record.tracks.filter { it.position == e.position } else record.tracks
+                tracks.forEach { it.addLevel(db) }
+                if (tracks.isNotEmpty()) n++
+            }
+            if (n > 0) { RecordsRepo.save(); Log.i(RecordingStore.TAG, "Saved levels for $n records") }
+        }
+    }
+
+    /** Swaps between the original and the evened-out copy, at the same place. */
+    private fun switchHearing() {
+        val current = item ?: return
+        val r = current.recording
+        val wantLevelled = !hearingLevelled
+        val dir = current.handle.dir.findFile(ProjectStore.AUDIO)
+        val file = if (wantLevelled) dir?.findFile(r.levelledFile) else store.audioFile(current)
+        if (file == null) return toast("That file is missing.")
+        val at = player?.positionMs ?: 0
+        val wasPlaying = player?.isPlaying == true
+        player?.release()
+        player = runCatching { WavPlayer(this, file.uri) }.onFailure { Log.e(RecordingStore.TAG, "Can't play", it) }.getOrNull()
+        player?.let { p -> seek.max = p.lengthMs.toInt(); p.seekTo(at); if (wasPlaying) p.play() }
+        hearingLevelled = wantLevelled
+        showLevels()
+    }
+
+    private fun shareLevelled() {
+        val current = item ?: return
+        val file = current.handle.dir.findFile(ProjectStore.AUDIO)?.findFile(current.recording.levelledFile) ?: return toast("The evened-out file is missing.")
+        shareFile(file.uri, "audio/wav", SafeFiles.safeName(current.name) + " (evened out).wav")
     }
 
     // ------------------------------------------------------------------ sharing
