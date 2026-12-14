@@ -14,6 +14,7 @@
         <activity android:name=".NowPlayingActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".LibraryActivity" android:exported="false" />
         <activity android:name=".RecordingActivity" android:exported="false" />
+        <activity android:name=".SetReviewActivity" android:exported="false" />
         <service
             android:name=".RecorderService"
             android:exported="false"

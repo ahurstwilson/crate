@@ -72,6 +72,17 @@ class RecordingActivity : CrateActivity() {
         changed()
     }
 
+    /** Set review can add records to the tracklist: read the recording again when it closes. */
+    private val review = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { reload() }
+
+    private fun reload() {
+        val folder = item?.folderName ?: return
+        io.execute {
+            val fresh = runCatching { store.open(folder) }.getOrNull() ?: return@execute
+            main.post { if (!isDestroyed) { item = fresh; show() } }
+        }
+    }
+
     private val tick = object : Runnable {
         override fun run() {
             showPosition()
@@ -115,6 +126,9 @@ class RecordingActivity : CrateActivity() {
             ui.text("Tap a line to play from there, move it, or change it.", 13f, 0.6f),
             trackList,
             ui.row(ui.button("Add what's playing here…") { addHere() }, ui.button("Marker here") { markerHere() }),
+            ui.heading("Set review"),
+            ui.text("The set as a row of records with the blends between them: each record's tempo, and how far apart the beats were in each blend.", 13f, 0.6f),
+            ui.button("Review the set") { item?.let { review.launch(SetReviewActivity.intent(this, it.folderName)) } },
             ui.heading("Levels"),
             ui.text("Evens out how loud each record is, using the tracklist, with the changes spread over the blends, then brings the whole set up to the level streaming sites use. It makes a new copy: your recording stays as it is.", 13f, 0.6f),
             levelButton,

@@ -40,6 +40,8 @@ class Recording(
     val levels: MutableList<LevelPart> = ArrayList(),
     /** True once this set's record levels have gone into Records (so they're counted once). */
     var levelsInRecords: Boolean = false,
+    /** The last set review (see SetReview.Result), as JSON text, or "". */
+    var review: String = "",
 ) {
     /** Entries in time order. */
     fun sorted(): List<Entry> = entries.sortedBy { it.atMs }
@@ -66,6 +68,7 @@ class Recording(
         .put("levelledLoudness", levelledLoudness)
         .put("levels", JSONArray().apply { levels.forEach { put(it.toJson()) } })
         .put("levelsInRecords", levelsInRecords)
+        .put("review", review)
 
     companion object {
         const val MIXER = "mixer"
@@ -107,6 +110,7 @@ class Recording(
                 if (a == null) ArrayList() else MutableList(a.length()) { LevelPart.fromJson(a.getJSONObject(it)) }
             },
             levelsInRecords = o.optBoolean("levelsInRecords"),
+            review = o.optString("review"),
         )
 
         fun fromData(data: String): Recording = fromJson(JSONObject(data))
