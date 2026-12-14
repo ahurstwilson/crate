@@ -3,7 +3,7 @@
 Update this at the end of every session.
 
 ## Where we are
-Session 6 (Sampler, part a) first version is in release v0.1.38 (11 Dec 2026); v0.1.40 (14 Dec) adds trimming (Trim silence, end tabs). Waiting for its first test round. Sampler part b (note mode, sample packs, drum kits) is in release v0.1.42 (14 Dec). Crate's own drums added after (on the branch). **Session 5 (Recorder part b) started 14 Dec: first half (levels) built on the branch; second half (set review and drift) next.** The user will test the whole Sampler afterwards (rounds 1 and 2). The user said "Sampler now" after Recorder (a): Recorder part b (Session 5: levels, set review, drift) is skipped for now, not dropped.
+Session 6 (Sampler, part a) first version is in release v0.1.38 (11 Dec 2026); v0.1.40 (14 Dec) adds trimming (Trim silence, end tabs). Waiting for its first test round. Sampler part b (note mode, sample packs, drum kits) is in release v0.1.42 (14 Dec). Crate's own drums and Recorder part b's first half (levels) are in release v0.1.45 (14 Dec). **Session 5 (Recorder part b): both halves built. Set review is on the branch, build passing, waiting for the user's go to release. The user tests everything afterwards.** The user will test the whole Sampler afterwards (rounds 1 and 2). The user said "Sampler now" after Recorder (a): Recorder part b (Session 5: levels, set review, drift) is skipped for now, not dropped.
 Session 4 (Recorder, part a) first version is in release v0.1.29 (11 Dec 2026), waiting for its first test round. Session 2 (Test app) is still open for the gear tests. Session 3 (Records) first version done (v0.1.26); its deck tests wait until the turntables and mixer are back. Session 1 (Setup) is done. Release v0.1.4 installed on the Pixel on 10 Dec 2026, and v0.1.6 installed over it as an update (same key works).
 
 ### Done in Session 1
@@ -268,8 +268,8 @@ The user asked for drums built in, so there's something to play without download
 
 ## Session 5 (Recorder part b): started 14 Dec 2026
 The user said go ("start recorder session 4b") after Sampler b. Split into two halves:
-1. **Levels** (built 14 Dec, on the branch): level guide while recording, Even out levels afterwards, Records remembers how loud each record ran.
-2. **Set review** (next): the set as a row of records with the blends between, drift in each blend, the fader change that would have held it, exact BPMs from the recording, suggested records where none was tapped.
+1. **Levels** (built 14 Dec, in v0.1.45): level guide while recording, Even out levels afterwards, Records remembers how loud each record ran.
+2. **Set review** (built 14 Dec, on the branch): the set as a row of records with the blends between, drift in each blend, the fader change that would have held it, exact BPMs from the recording, suggested records where none was tapped.
 Not in part b: splitting a side into tracks, video, click and crackle reduction, importing audio and video files, automatic Drive backup.
 
 ### Built (first half: levels)
@@ -296,6 +296,27 @@ Needs music with records at different volumes: play songs from the laptop, some 
 4. Tap the Hearing button to switch between the original and the evened-out copy around the second song's start. Can you hear the change happen? Is the evened-out copy louder overall, and not squashed or distorted?
 5. Share the evened-out WAV to Drive and play it on the laptop.
 6. Record again picking one of the same records: in its first 50 s, does it say how loud it ran last time?
+
+### Built (second half: set review)
+- A recording's screen → **Review the set**. It needs a tracklist (Now playing taps). It takes about a minute, and the result is kept with the recording until the tracklist changes; "Review again" redoes it.
+- **Each record:** its tempo in the set, measured from a stretch where it plays alone (after the blend in, before the blend out). If Records knows its tempo at 0%, the pitch it was played at ("Played at about +1.2%"). **Save … BPM to Records** stores the measured tempo as the track's exact BPM, only if it was played at 0%. "Play from here".
+- **Each blend** (up to 2 minutes after the record went on):
+  - A graph of how far apart the two records' beats were: green together (within 20 ms), amber, red.
+  - "The beats came apart after 0:41, up to 60 ms."
+  - From the two records' tempos either side: "The incoming record ran 0.3% faster than the outgoing one: about −0.3% on the incoming deck would have held it."
+  - "Play the blend".
+- **Records you didn't tap:** in any stretch of 8 minutes or more without a tap, it checks the tempo every 30 s. Where it moves and stays moved, it says "? 23:40 The tempo changed here (122 → 118 BPM): a record you didn't tap?", with up to 5 records from your collection whose saved tempo fits within ±8% (closest to 0% first). Tap one to add it to the tracklist there.
+- **How it works, and its limits:** the drum hits in each 6 s of the blend are stacked over one beat. One pile means together; two piles mean apart, by the gap between them. Under about 20 ms apart can't be measured from the mix. More than a fifth of a beat apart can't be told from off-beat hi-hats, so a blend that wrecks reads as "up to 100 ms". It can't tell from the mix which record was ahead; the "would have held it" advice comes from comparing their tempos either side, so a pitch change mid-blend isn't seen. After the outgoing record is faded out the graph reads "together" again.
+- Not in this version: "Save fader note to Records" (notes on pairs of records), recognising records by their sound, and using each record's tempo map to tell which deck drifted.
+- Tests: 5 more, with made-up click tracks (beats slipping 1 ms a beat are found coming apart at the right time and read "0.2% faster"; matched beats stay together; tempo and pitch; spotting an untapped record change and suggesting records, including at half tempo; the review is kept).
+
+### Set review test round (needs a real vinyl set: decks and mixer)
+1. Record a set of 4–5 records through the 2i2, tapping Now playing as each goes on. Let at least one blend drift on purpose.
+2. Open it → Review the set. How long did it take?
+3. Are the tempos right? For records with a saved BPM, is the "played at" close to where your pitch fader was?
+4. For the blend you let drift: does the graph go amber/red when you heard it come apart? Is the advice the right way round?
+5. Record a 10-minute stretch with two records but tap only the first. Does it find the second and suggest it?
+6. Save a BPM for a record you played at 0%.
 
 ## Session 4 notes from the start (11 Dec)
 - Drive backup: decided 11 Dec: share by hand first (a Share/Export button for a recording or a zip, as bug reports do now). Automatic backup on Wi-Fi, which needs a one-time Google Cloud sign-in set up by the user, comes later.
