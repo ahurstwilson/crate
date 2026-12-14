@@ -3,7 +3,7 @@
 Update this at the end of every session.
 
 ## Where we are
-Session 6 (Sampler, part a) first version is in release v0.1.38 (11 Dec 2026); v0.1.40 (14 Dec) adds trimming (Trim silence, end tabs). Waiting for its first test round. Sampler part b (note mode, sample packs, drum kits) built on 14 Dec, on the branch, build passing; waiting for the user's go to release. The user will test the whole Sampler afterwards (rounds 1 and 2). The user said "Sampler now" after Recorder (a): Recorder part b (Session 5: levels, set review, drift) is skipped for now, not dropped.
+Session 6 (Sampler, part a) first version is in release v0.1.38 (11 Dec 2026); v0.1.40 (14 Dec) adds trimming (Trim silence, end tabs). Waiting for its first test round. Sampler part b (note mode, sample packs, drum kits) is in release v0.1.42 (14 Dec). The user will test the whole Sampler afterwards (rounds 1 and 2). The user said "Sampler now" after Recorder (a): Recorder part b (Session 5: levels, set review, drift) is skipped for now, not dropped.
 Session 4 (Recorder, part a) first version is in release v0.1.29 (11 Dec 2026), waiting for its first test round. Session 2 (Test app) is still open for the gear tests. Session 3 (Records) first version done (v0.1.26); its deck tests wait until the turntables and mixer are back. Session 1 (Setup) is done. Release v0.1.4 installed on the Pixel on 10 Dec 2026, and v0.1.6 installed over it as an update (same key works).
 
 ### Done in Session 1
@@ -235,7 +235,7 @@ Chopping and pads. Part b (sample packs and drum kits, Push 2 note mode with sca
 12. Tell me what's confusing, wrong or missing; bug report (it now holds the last 30 s of what the Sampler played) if something breaks.
 
 ## Sampler (b): built 14 Dec 2026 (the user said carry on building, test it all after)
-Built on the branch, checked by the cloud build; not released yet.
+In release v0.1.42.
 
 ### Built
 - **Pads / Notes switch** on the kit screen, above the pads. In Notes, the 16 pads play the selected pad's slice up and down, low at the bottom left, every pad in key ("scale lock"), so they all work together. Blue pads are the home note. − / + Octave (two each way), and **Chords**: each pad plays three notes that work together.
