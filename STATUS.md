@@ -3,7 +3,7 @@
 Update this at the end of every session.
 
 ## Where we are
-Session 6 (Sampler, part a) first version is in release v0.1.38 (11 Dec 2026); v0.1.40 (14 Dec) adds trimming (Trim silence, end tabs). Waiting for its first test round. Sampler part b (note mode, sample packs, drum kits) is in release v0.1.42 (14 Dec). The user will test the whole Sampler afterwards (rounds 1 and 2). The user said "Sampler now" after Recorder (a): Recorder part b (Session 5: levels, set review, drift) is skipped for now, not dropped.
+Session 6 (Sampler, part a) first version is in release v0.1.38 (11 Dec 2026); v0.1.40 (14 Dec) adds trimming (Trim silence, end tabs). Waiting for its first test round. Sampler part b (note mode, sample packs, drum kits) is in release v0.1.42 (14 Dec). Crate's own drums added after (on the branch). **Session 5 (Recorder part b) started 14 Dec: first half (levels) built on the branch; second half (set review and drift) next.** The user will test the whole Sampler afterwards (rounds 1 and 2). The user said "Sampler now" after Recorder (a): Recorder part b (Session 5: levels, set review, drift) is skipped for now, not dropped.
 Session 4 (Recorder, part a) first version is in release v0.1.29 (11 Dec 2026), waiting for its first test round. Session 2 (Test app) is still open for the gear tests. Session 3 (Records) first version done (v0.1.26); its deck tests wait until the turntables and mixer are back. Session 1 (Setup) is done. Release v0.1.4 installed on the Pixel on 10 Dec 2026, and v0.1.6 installed over it as an update (same key works).
 
 ### Done in Session 1
@@ -262,6 +262,40 @@ Velocity layers and round-robin (several takes of one hit), note repeat, the 16-
 8. Licence and read-me files: does it open them?
 9. With the Push 2: Note button, play notes, Octave, Scale (chords). Do the button lights make sense?
 10. Bug report if anything goes wrong; tell me what's confusing or missing.
+
+## Sampler extra: Crate's own drums (14 Dec)
+The user asked for drums built in, so there's something to play without downloading a pack. Sounds screen → **Add Crate's own drums**: 20 sounds made by the app with maths (3 kicks, 2 snares, clap, 2 closed hats, open hat, rim, 3 toms, crash, ride, cowbell, clave, 2 congas, shaker), written to `Samples/Crate drums/` as WAVs, then offers to make a drum kit of them in one tap. No licence issues: the app made them. They sound like a plain drum machine.
+
+## Session 5 (Recorder part b): started 14 Dec 2026
+The user said go ("start recorder session 4b") after Sampler b. Split into two halves:
+1. **Levels** (built 14 Dec, on the branch): level guide while recording, Even out levels afterwards, Records remembers how loud each record ran.
+2. **Set review** (next): the set as a row of records with the blends between, drift in each blend, the fader change that would have held it, exact BPMs from the recording, suggested records where none was tapped.
+Not in part b: splitting a side into tracks, video, click and crackle reduction, importing audio and video files, automatic Drive backup.
+
+### Built (first half: levels)
+- **Loudness** is measured the way streaming sites do (the "LUFS" standard): weighted like the ear hears, and averaged, with gaps and quiet bits left out.
+- **Level guide while recording**, under the meters, once a second:
+  - Loudness now: quiet / good / loud.
+  - Once a record has played 50 s (30 s for the blend, then 20 s to measure): "This record is 3 dB quieter than the last: bring its channel gain up a little" (or louder, or "about as loud as the last ✓").
+  - For the first 50 s of a record that Records knows: "Last time this record ran 2 dB quieter than usual: start with its gain up a little."
+- **Even out levels** (on a recording's screen, under Levels):
+  - Each record is measured (leaving out its first 30 s, the blend) and moved towards the set's usual level (the middle of the records' levels), at most 8 dB. The change is spread over the 20 s after the record went on, so you can't hear it move.
+  - Then the whole set is brought towards streaming level (−14), with a limiter holding peaks under −1 dB. If that would mean squashing the peaks a lot, it stays quieter instead.
+  - It makes a new file, `audio/levelled.wav`; the original is never changed. "Even out levels again" redoes it after a tracklist change.
+  - The screen lists what changed ("1:02:14 Artist – Title: up 3.0 dB").
+  - A button switches between the original and the evened-out copy at the same place. "Share the evened-out recording (WAV)".
+  - About a minute for an hour's set; the screen stays on while it works.
+- **Records remembers levels:** the first time a set is evened out, each record's level against the set's usual level goes into Records (`levelDb`, `levelSets` on each track), averaged over sets. That's what the guide uses.
+- Tests: 6 more (a full-scale tone reads 0 and a −20 dB one −20, gaps don't count, a quiet record in the middle is raised 6 dB with the change spread over the blend, the limiter holds peaks without clicks, the guide's words, recording files keep their levels).
+
+### Recorder test round 2 (levels; phone mic or the 2i2; about 20 min)
+Needs music with records at different volumes: play songs from the laptop, some quieter (turn the laptop volume down for one).
+1. Record about 6 minutes: three songs of about 2 minutes each, tapping Now playing at each new one (pick any records). Make the middle one quieter.
+2. While recording, read the lines under the meter: does the loudness line move? After about 50 s into the second song, does it say it's quieter than the last?
+3. Stop, open the recording → **Even out levels**. How long did it take? What does the list of changes say?
+4. Tap the Hearing button to switch between the original and the evened-out copy around the second song's start. Can you hear the change happen? Is the evened-out copy louder overall, and not squashed or distorted?
+5. Share the evened-out WAV to Drive and play it on the laptop.
+6. Record again picking one of the same records: in its first 50 s, does it say how loud it ran last time?
 
 ## Session 4 notes from the start (11 Dec)
 - Drive backup: decided 11 Dec: share by hand first (a Share/Export button for a recording or a zip, as bug reports do now). Automatic backup on Wi-Fi, which needs a one-time Google Cloud sign-in set up by the user, comes later.
