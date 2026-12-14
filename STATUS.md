@@ -3,7 +3,7 @@
 Update this at the end of every session.
 
 ## Where we are
-Session 6 (Sampler, part a) first version is in release v0.1.38 (11 Dec 2026), waiting for its first test round. The user said "Sampler now" after Recorder (a): Recorder part b (Session 5: levels, set review, drift) is skipped for now, not dropped.
+Session 6 (Sampler, part a) first version is in release v0.1.38 (11 Dec 2026); v0.1.40 (14 Dec) adds trimming (Trim silence, end tabs). Waiting for its first test round. The user said "Sampler now" after Recorder (a): Recorder part b (Session 5: levels, set review, drift) is skipped for now, not dropped.
 Session 4 (Recorder, part a) first version is in release v0.1.29 (11 Dec 2026), waiting for its first test round. Session 2 (Test app) is still open for the gear tests. Session 3 (Records) first version done (v0.1.26); its deck tests wait until the turntables and mixer are back. Session 1 (Setup) is done. Release v0.1.4 installed on the Pixel on 10 Dec 2026, and v0.1.6 installed over it as an update (same key works).
 
 ### Done in Session 1
@@ -218,7 +218,7 @@ Chopping and pads. Part b (sample packs and drum kits, Push 2 note mode with sca
 - Tests: 15 unit tests (hits found within 5 ms before each hit, also with a chord behind them; sensitivity; equal parts; beat grid; BPM from a loop's length and from the beat; resampling 44.1→48 kHz; kit save/open; Push grid). The engine's sampler was also run on the build machine with stand-in streams: one-shot, loop and release, cut-off groups, pitch, reverse, pan, filter, many pads at once staying under full scale.
 
 ### First feedback (11 Dec, v0.1.38)
-- "I need to be able to trim the sample": a sound recorded from YouTube has silence at the start and end. Added (next build): **Trim silence** (finds where the sound really starts and ends; new kits do it by themselves) and **Untrim**; cutting (Hits, Equal, Beat) works only inside the trimmed part, and the silence is grey on the wave. Fine-tune by dragging the first cut (the start) or the selected slice's **end tab** at the bottom of the wave. On the last slice that sets where the whole sound ends; on any other slice it trims just that slice, so it stops before the next cut. Undo covers trims too. Kit format: `trimStart`, `trimEnd`, `ends` (older kits read fine).
+- "I need to be able to trim the sample": a sound recorded from YouTube has silence at the start and end. Added in v0.1.40: **Trim silence** (finds where the sound really starts and ends; new kits do it by themselves) and **Untrim**; cutting (Hits, Equal, Beat) works only inside the trimmed part, and the silence is grey on the wave. Fine-tune by dragging the first cut (the start) or the selected slice's **end tab** at the bottom of the wave. On the last slice that sets where the whole sound ends; on any other slice it trims just that slice, so it stops before the next cut. Undo covers trims too. Kit format: `trimStart`, `trimEnd`, `ends` (older kits read fine).
 
 ### Sampler test round 1 (phone only, headphones or the 2i2, about 30 min)
 1. Install the new version. First screen → Open Sampler.
