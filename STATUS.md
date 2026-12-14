@@ -3,7 +3,7 @@
 Update this at the end of every session.
 
 ## Where we are
-Session 6 (Sampler, part a) first version is in release v0.1.38 (11 Dec 2026); v0.1.40 (14 Dec) adds trimming (Trim silence, end tabs). Waiting for its first test round. The user said "Sampler now" after Recorder (a): Recorder part b (Session 5: levels, set review, drift) is skipped for now, not dropped.
+Session 6 (Sampler, part a) first version is in release v0.1.38 (11 Dec 2026); v0.1.40 (14 Dec) adds trimming (Trim silence, end tabs). Waiting for its first test round. Sampler part b (note mode, sample packs, drum kits) built on 14 Dec, on the branch, build passing; waiting for the user's go to release. The user will test the whole Sampler afterwards (rounds 1 and 2). The user said "Sampler now" after Recorder (a): Recorder part b (Session 5: levels, set review, drift) is skipped for now, not dropped.
 Session 4 (Recorder, part a) first version is in release v0.1.29 (11 Dec 2026), waiting for its first test round. Session 2 (Test app) is still open for the gear tests. Session 3 (Records) first version done (v0.1.26); its deck tests wait until the turntables and mixer are back. Session 1 (Setup) is done. Release v0.1.4 installed on the Pixel on 10 Dec 2026, and v0.1.6 installed over it as an update (same key works).
 
 ### Done in Session 1
@@ -233,6 +233,35 @@ Chopping and pads. Part b (sample packs and drum kits, Push 2 note mode with sca
 10. Export pads as WAVs; check `Exports/<kit>/` on the laptop.
 11. With the Push 2 when it's available: pads, how hard you hit, lights, the six knobs.
 12. Tell me what's confusing, wrong or missing; bug report (it now holds the last 30 s of what the Sampler played) if something breaks.
+
+## Sampler (b): built 14 Dec 2026 (the user said carry on building, test it all after)
+Built on the branch, checked by the cloud build; not released yet.
+
+### Built
+- **Pads / Notes switch** on the kit screen, above the pads. In Notes, the 16 pads play the selected pad's slice up and down, low at the bottom left, every pad in key ("scale lock"), so they all work together. Blue pads are the home note. − / + Octave (two each way), and **Chords**: each pad plays three notes that work together.
+- **In key with what?** By itself, the slice's own key, found by listening to the slice (or the whole sound if the slice is unclear; if neither is clear, it says the notes may clash). **Match a record…** picks a track from Records whose key is known (search by artist or title): the notes move to work with that record. Kept in the kit (`matchKey`, `matchName`). Keys are never shown by name.
+- **Push 2 in Notes:** all 64 pads play notes, each row a few notes above the one below (like Push's own layout); home notes blue, others dark grey, green while held; velocity works. Buttons: **Note** switches pads/notes, **Session** goes back to pads, **Octave up/down**, **Scale** turns chords on and off. Button numbers taken from Ableton's Push 2 notes; not tried on a real Push yet.
+- **Sounds screen** (Sampler → "Sample packs and sounds"): **Import a sample pack (zip)** copies its sounds into `Samples/<pack>/` in your folder as they are (the zip's folders kept, one outer folder left out), plus licence and read-me files. A `pack.json` lists each sound with its kind (kick, snare, closed hat, open hat, clap, rim, tom, cymbal, percussion, shaker, bass, vocal, keys and synths, fx, other: from the file and folder names), length, loop or single hit, and BPM if the name says. AIFF files are left out (Android can't play them) and it says how many. If `pack.json` is missing, it's made again from the files.
+- Browse by pack and kind, search names, tap a sound to hear it. **Pick** up to 64, then **Make a kit from the picked sounds**: one sound per pad, silence trimmed off single hits (loops kept exactly as they are).
+- **Make a drum kit from this pack:** bank A is laid out like a drum kit (row 1: kick, snare, closed hat, open hat; row 2: clap, rim, percussion, shaker; row 3: toms and percussion; row 4: cymbals, a second kick and snare); gaps filled with other hits; banks B–D get the rest. A kit holds 2 minutes in all; long sounds are shortened to fit, and it says so.
+- **Licence and read-me files** button, with a reminder that most packs allow the sounds in your own music but not shared on their own.
+- Engine: notes are separate from pad hits (up to 32 sounds at once in all); a note retriggered cuts itself off smoothly; a note's let-go uses the pad's release fade.
+- Tests: 11 more (scale steps, layouts, chords, moving to a record's key, kinds from names, loops and BPM from names, drum kit layout, joining sounds, shortening, pack and kit files). Engine notes checked on the build machine (chords, note off, notes alongside pad hits).
+
+### Not in this part
+Velocity layers and round-robin (several takes of one hit), note repeat, the 16-step sequencer, resampling.
+
+### Sampler test round 2 (phone, headphones; Push 2 if it's there; about 30 min)
+1. Open a kit with a sung or played note on a pad (not a drum). Select that pad, tap **Notes**. Play the pads: does it sound in tune all over? Do the blue pads sound like "home"?
+2. − / + Octave. Turn on Chords and play a few pads.
+3. **Match a record…**: pick a track with a known key (one you've used Listen on). Play along with the record if you can: does it work with it?
+4. Sampler → Sample packs and sounds → **Import a sample pack (zip)**: any free pack from the phone's Downloads. How long did it take? Are the kinds right (kicks as kick, and so on)?
+5. Tap sounds to hear them; try a kind and a search.
+6. Open one pack → **Make a drum kit from this pack**. Play bank A: kick, snare, hats where you'd expect?
+7. Pick 6 sounds from different kinds → Make a kit. Do they all play on pads 1–6?
+8. Licence and read-me files: does it open them?
+9. With the Push 2: Note button, play notes, Octave, Scale (chords). Do the button lights make sense?
+10. Bug report if anything goes wrong; tell me what's confusing or missing.
 
 ## Session 4 notes from the start (11 Dec)
 - Drive backup: decided 11 Dec: share by hand first (a Share/Export button for a recording or a zip, as bug reports do now). Automatic backup on Wi-Fi, which needs a one-time Google Cloud sign-in set up by the user, comes later.
