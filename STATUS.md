@@ -3,7 +3,7 @@
 Update this at the end of every session.
 
 ## Where we are
-**15 Dec: big test round done (results under "Big test round results"). Its fixes (v0.1.51) and synth pads (v0.1.53) were tested and worked, except Tone on Keys (fixed, branch `claude/synth-tone`). Session 8 (Studio part a, layering) is on main (release v0.1.57), with the Tone fix: see "Session 8". Studio part b (pad patterns) is built on the branch `claude/studio-b`, waiting for the user's go to release: see "Session 9".**
+**15 Dec: big test round done (results under "Big test round results"). Its fixes (v0.1.51) and synth pads (v0.1.53) were tested and worked, except Tone on Keys (fixed, branch `claude/synth-tone`). Session 8 (Studio part a, layering) is on main (release v0.1.57), with the Tone fix: see "Session 8". Studio part b (pad patterns) is in release v0.1.59 (15 Dec), waiting for its test round: see "Session 9". Next, after that round: research the "What's playing here?" idea (see "Ideas to look into").**
 Session 6 (Sampler, part a) first version is in release v0.1.38 (11 Dec 2026); v0.1.40 (14 Dec) adds trimming (Trim silence, end tabs). Waiting for its first test round. Sampler part b (note mode, sample packs, drum kits) is in release v0.1.42 (14 Dec). Crate's own drums and Recorder part b's first half (levels) are in release v0.1.45 (14 Dec). **Session 5 (Recorder part b): both halves built; set review is in release v0.1.47 (14 Dec). Session 7 (Editor, part a) is built (14 Dec), on the branch, waiting for the user's go to release. Testing backlog: Editor round, Sampler rounds 1–2, Recorder round 1 (2i2 parts), Recorder round 2 (levels), set review (needs decks), Records deck tests.** The user will test the whole Sampler afterwards (rounds 1 and 2). The user said "Sampler now" after Recorder (a): Recorder part b (Session 5: levels, set review, drift) is skipped for now, not dropped.
 Session 4 (Recorder, part a) first version is in release v0.1.29 (11 Dec 2026), waiting for its first test round. Session 2 (Test app) is still open for the gear tests. Session 3 (Records) first version done (v0.1.26); its deck tests wait until the turntables and mixer are back. Session 1 (Setup) is done. Release v0.1.4 installed on the Pixel on 10 Dec 2026, and v0.1.6 installed over it as an update (same key works).
 
@@ -424,7 +424,7 @@ The user said go after the synth pads round. Chose "audio clips first" (pad patt
 9. **Undo** a few times, then **Redo**. Leave the screen and come back: is the song as you left it?
 10. Under **Song**: **Export WAV** → share to Drive → play it on the laptop.
 
-## Session 9, Studio (b): pad patterns, built 15 Dec 2026 (branch `claude/studio-b`)
+## Session 9, Studio (b): pad patterns, built 15 Dec 2026 (release v0.1.59)
 The user said "Start Studio part b: pad patterns".
 ### Built
 - **A pattern** (Picked track → "A pattern", under the other add buttons): pick a kit, then tick its pads (up to 16; the first 8 are ticked). A new clip appears at the cursor: one bar, empty. It's a clip like the others: Move, Copy, Repeats, Track ▲ ▼, Delete and clip volume all work. On the timeline its hits show as small marks.
