@@ -45,6 +45,13 @@ class SongActivity : CrateActivity() {
     private var song = Song()
     private val readers = java.util.concurrent.ConcurrentHashMap<String, SourceReader>()
     private val player = SongPlayer()
+    /** Plays a pad's sound when its name is tapped in a pattern. */
+    private val preview = SongPlayer()
+    /** Playing only the picked pattern, round and round. */
+    private var looping = false
+    private var loopClip: Clip? = null
+    private var patternBar = 0
+    private var pickedRow = 0
     private val undo = ArrayList<String>()
     private val redo = ArrayList<String>()
     private var pickedTrack = 0
@@ -72,6 +79,16 @@ class SongActivity : CrateActivity() {
     private lateinit var muteButton: Button
     private lateinit var soloButton: Button
     private lateinit var statusText: TextView
+    private lateinit var patternBox: LinearLayout
+    private lateinit var patternHeading: TextView
+    private lateinit var patternText: TextView
+    private lateinit var patternView: PatternView
+    private lateinit var barRow: LinearLayout
+    private lateinit var loopButton: Button
+    private lateinit var lengthButton: Button
+    private lateinit var swingSlider: Slider
+    private lateinit var rowText: TextView
+    private lateinit var rowVolume: Slider
     private lateinit var exportText: TextView
 
     private val pickFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) addFromFile(uri) }
@@ -79,11 +96,15 @@ class SongActivity : CrateActivity() {
     private val tick = object : Runnable {
         override fun run() {
             if (::timeline.isInitialized) {
-                if (player.isPlaying) {
+                if (player.isPlaying && looping) {
+                    timeline.playhead = -1.0
+                    timeText.text = "Looping the pattern"
+                } else if (player.isPlaying) {
                     val beat = player.positionFrames / song.framesPerBeat
                     timeline.playhead = beat
                     timeText.text = "Playing: bar ${(beat / song.beatsPerBar).toInt() + 1} · ${Tracklist.time((player.positionFrames * 1000 / Song.RATE))}"
                 } else timeline.playhead = -1.0
+                if (::patternView.isInitialized) patternView.playStep = playingStep()
             }
             main.postDelayed(this, 50)
         }
@@ -106,12 +127,14 @@ class SongActivity : CrateActivity() {
     override fun onStop() {
         main.removeCallbacks(tick)
         stopPlaying()
+        preview.stop()
         flushSave()
         super.onStop()
     }
 
     override fun onDestroy() {
         player.stop()
+        preview.stop()
         readers.values.forEach { runCatching { it.close() } }
         io.shutdown()
         super.onDestroy()
@@ -157,7 +180,7 @@ class SongActivity : CrateActivity() {
                 }
             }
         }
-        playButton = ui.button("▶ Play") { if (player.isPlaying) stopPlaying() else play() }
+        playButton = ui.button("▶ Play") { if (player.isPlaying && !looping) stopPlaying() else play() }
         snapButton = ui.button("") { timeline.snapBeats = if (timeline.snapBeats == 4.0) 1.0 else 4.0; showSnap() }
         undoButton = ui.button("Undo") { undo() }
         redoButton = ui.button("Redo") { redo() }
@@ -178,6 +201,50 @@ class SongActivity : CrateActivity() {
         statusText = ui.text("", 13f, 0.8f)
         exportText = ui.text("", 13f, 0.8f)
 
+        patternHeading = ui.heading("Pattern")
+        patternText = ui.text("", 14f)
+        patternView = PatternView(this).apply {
+            listener = object : PatternView.Listener {
+                override fun onEditStart() { remember() }
+                override fun onStep(row: Int, step: Int, on: Boolean) {
+                    val r = pattern()?.rows?.getOrNull(row) ?: return
+                    val steps = r.steps.copyOf()
+                    if (step in steps.indices) steps[step] = on
+                    r.steps = steps
+                    if (on && !player.isPlaying) hear(r)
+                    pickRow(row)
+                    timeline.invalidate()
+                    scheduleSave()
+                }
+                override fun onRowTap(row: Int) {
+                    pickRow(row)
+                    pattern()?.rows?.getOrNull(row)?.let { hear(it) }
+                }
+            }
+        }
+        barRow = ui.row()
+        loopButton = ui.button("▶ Loop pattern") { if (looping) stopPlaying() else loopPattern() }
+        lengthButton = ui.button("") { cycleLength() }
+        swingSlider = Slider("Swing", 50, { ((pattern()?.swing ?: 0f) * 100).roundToInt() }) { v -> pattern()?.swing = v / 100f }
+        rowText = ui.text("", 14f)
+        rowVolume = Slider("Row volume", 200, { pattern()?.rows?.getOrNull(pickedRow)?.volume?.times(100)?.roundToInt() ?: 100 }) { v ->
+            pattern()?.rows?.getOrNull(pickedRow)?.volume = v / 100f
+        }
+        patternBox = ui.column(
+            patternHeading,
+            patternText,
+            ui.text("Tap a square to put a hit there (tap again to take it away); drag along to do several. Each square is a 16th note; " +
+                "the brighter ones start each beat. Tap a pad's name to hear it.", 12f, 0.6f),
+            patternView,
+            barRow,
+            ui.row(loopButton, lengthButton, ui.button("Clear bar") { clearBar() }),
+            swingSlider.view,
+            ui.text("Swing pushes every second 16th note a little late, for a looser, shuffled feel.", 12f, 0.6f),
+            rowText,
+            rowVolume.view,
+            ui.row(ui.button("+ Pad rows") { addRows() }, ui.button("Remove row") { removeRow() }),
+        )
+
         clipBox = ui.column(
             clipText,
             ui.row(ui.button("◀ Move") { moveClip(-1) }, ui.button("Move ▶") { moveClip(1) }, ui.button("Copy") { copyClip() }, ui.button("Delete") { deleteClip() }),
@@ -195,11 +262,13 @@ class SongActivity : CrateActivity() {
 
         content.addView(ui.heading("Picked clip"))
         content.addView(clipBox)
+        content.addView(patternBox)
 
         content.addView(ui.heading("Picked track"))
         content.addView(trackText)
         content.addView(ui.text("Add a clip at the cursor, on this track:", 14f, 0.8f))
         content.addView(ui.row(ui.button("An edit") { addFromEdit() }, ui.button("A kit pad") { addFromKit() }, ui.button("A sound file") { if (!busy) pickFile.launch(arrayOf("audio/*")) }))
+        content.addView(ui.row(ui.button("A pattern") { addPattern() }))
         content.addView(statusText)
         content.addView(trackVolume.view)
         content.addView(trackPan.view)
@@ -299,11 +368,48 @@ class SongActivity : CrateActivity() {
         clipBox.alpha = if (c == null) 0.5f else 1f
         for (i in 0 until clipBox.childCount) setEnabledDeep(clipBox.getChildAt(i), c != null)
         clipText.text = if (c == null) "No clip picked: tap one on the timeline." else describe(c)
+        followButton.visibility = if (c?.pattern != null) View.GONE else View.VISIBLE
+        showPattern()
         followButton.text = if (c == null) "Follow the song's tempo" else
             if (c.follow) "✓ Follows the song's tempo (tap for as recorded)" else "Plays as recorded (tap to follow the song's tempo)"
         showMix()
         val t = track()
         trackText.text = if (t == null) "No tracks." else "Track ${pickedTrack + 1} of ${song.tracks.size}: ${t.name} · ${t.clips.size} clips"
+    }
+
+    private fun pattern(): Pattern? = clip()?.pattern
+
+    /** The pattern section: shown only while a pattern clip is picked. */
+    private fun showPattern() {
+        val p = pattern()
+        patternBox.visibility = if (p == null) View.GONE else View.VISIBLE
+        if (p == null) { if (looping) stopPlaying(); return }
+        if (looping && loopClip?.pattern !== p) stopPlaying()
+        patternBar = patternBar.coerceIn(0, p.bars - 1)
+        pickedRow = pickedRow.coerceIn(0, maxOf(0, p.rows.size - 1))
+        patternView.stepsPerBar = Pattern.stepsPerBar(song)
+        patternView.colour = TimelineView.colour(pickedTrack)
+        patternView.pattern = p
+        patternView.bar = patternBar
+        patternView.pickedRow = pickedRow
+        patternText.text = "From the kit ${p.kitName}: ${p.rows.size} pads. It always plays at the song's tempo."
+        barRow.removeAllViews()
+        if (p.bars > 1) for (b in 0 until p.bars) barRow.addView(ui.button("Bar ${b + 1}") { patternBar = b; showPattern() }.also { mark(it, b == patternBar) })
+        lengthButton.text = "Length: ${p.bars} bar" + if (p.bars > 1) "s" else ""
+        loopButton.text = if (looping) "■ Stop loop" else "▶ Loop pattern"
+        swingSlider.show(if (p.swing < 0.01f) "none" else "${(p.swing * 100).roundToInt()}%")
+        val r = p.rows.getOrNull(pickedRow)
+        rowText.text = if (r == null) "No pad rows: tap + Pad rows." else "Picked row: ${r.name}" + if (r.choke > 0) " (stops each other: group ${r.choke})" else ""
+        rowVolume.show(if (r == null) "–" else "${(r.volume * 100).roundToInt()}%", r != null)
+    }
+
+    private fun pickRow(row: Int) {
+        pickedRow = row
+        patternView.pickedRow = row
+        val p = pattern() ?: return
+        val r = p.rows.getOrNull(row) ?: return
+        rowText.text = "Picked row: ${r.name}" + if (r.choke > 0) " (stops each other: group ${r.choke})" else ""
+        rowVolume.show("${(r.volume * 100).roundToInt()}%")
     }
 
     private fun showMix() {
@@ -313,12 +419,23 @@ class SongActivity : CrateActivity() {
         trackVolume.show(if (t == null) "–" else "${(t.volume * 100).roundToInt()}%")
         val p = ((t?.pan ?: 0f) * 100).roundToInt()
         trackPan.show(when { abs(p) < 3 -> "middle"; p < 0 -> "left ${-p}%"; else -> "right $p%" })
+        if (::swingSlider.isInitialized && pattern() != null) {
+            val p = pattern()!!
+            swingSlider.show(if (p.swing < 0.01f) "none" else "${(p.swing * 100).roundToInt()}%")
+            p.rows.getOrNull(pickedRow)?.let { r -> rowVolume.show("${(r.volume * 100).roundToInt()}%") }
+        }
         mark(muteButton, t?.mute == true)
         mark(soloButton, t?.solo == true)
         timeline.invalidate()
     }
 
     private fun describe(c: Clip): String {
+        c.pattern?.let { p ->
+            val bars = if (c.repeats > 1) "${p.bars * c.repeats} bars (${p.bars} × ${c.repeats})" else "${p.bars} bar" + if (p.bars > 1) "s" else ""
+            return "${c.name} (a pad pattern)\nAt bar ${(c.at / song.beatsPerBar).toInt() + 1}" +
+                (if (c.at % song.beatsPerBar != 0.0) ", beat ${(c.at % song.beatsPerBar).roundToInt() + 1}" else "") +
+                ", $bars long. Its steps are below, under \"Pattern\"."
+        }
         val from = when (c.from) { "edit" -> "an edit"; "kit" -> "a kit pad"; "file" -> "a sound file"; else -> c.from }
         val lengthText = if (c.repeats > 1) "${bars(c.beats(song))} bars (${bars(c.beatsPerPass(song))} × ${c.repeats})" else "${bars(c.beats(song))} bars"
         val speed = when {
@@ -478,7 +595,11 @@ class SongActivity : CrateActivity() {
                     t.clips.add(clip)
                     pickedClip = t.clips.size - 1
                 }
-                statusText.text = "Added ${clip.name}." + if (clip.bpm <= 0) " Its tempo isn't known, so it plays as recorded." else ""
+                statusText.text = "Added ${clip.name}." + when {
+                    clip.pattern != null -> " Scroll up to \"Pattern\" to put in its hits."
+                    clip.bpm <= 0 -> " Its tempo isn't known, so it plays as recorded."
+                    else -> ""
+                }
                 setCursor(clip.end(song))
                 timeline.fitAll()
             }
@@ -540,6 +661,115 @@ class SongActivity : CrateActivity() {
         }
     }
 
+    // ---------------------------------------------------------------- pad patterns
+
+    /** Asks which of a kit's pads to use (up to [Pattern.MAX_ROWS]); the first few are ticked. */
+    private fun choosePads(kit: KitStore.Item, leaveOut: Set<Int>, room: Int, then: (List<Int>) -> Unit) {
+        val pads = store.patternPads(kit.kit).filter { it !in leaveOut }
+        if (pads.isEmpty()) { statusText.text = "That kit has no more pads a pattern can play (synth pads can't be in a pattern yet)."; return }
+        val slices = kit.kit.slices()
+        val names = pads.map { p -> "${Kit.padName(p)} · %.2f s".format((slices[p].last - slices[p].first + 1) / Kit.RATE.toDouble()) }
+        val ticked = BooleanArray(pads.size) { leaveOut.isEmpty() && it < minOf(8, room) }
+        AlertDialog.Builder(this).setTitle("Which pads? (up to $room)")
+            .setMultiChoiceItems(names.toTypedArray(), ticked) { _, i, on -> ticked[i] = on }
+            .setPositiveButton("OK") { _, _ ->
+                val chosen = pads.filterIndexed { i, _ -> ticked[i] }
+                when {
+                    chosen.isEmpty() -> toast("Tick at least one pad.")
+                    chosen.size > room -> toast("That's ${chosen.size}: $room at most.")
+                    else -> then(chosen)
+                }
+            }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun addPattern() {
+        val current = item ?: return
+        if (busy) return
+        thread(name = "kit-list") {
+            val result = runCatching { KitStore(this).list() }
+            runOnUiThread {
+                val kits = result.getOrElse { statusText.text = "Couldn't read your kits: ${it.message}"; return@runOnUiThread }
+                if (kits.isEmpty()) { statusText.text = "No kits yet: make one in the Sampler first."; return@runOnUiThread }
+                AlertDialog.Builder(this).setTitle("A pattern from which kit?")
+                    .setItems(kits.map { it.name }.toTypedArray()) { _, k ->
+                        val kit = kits[k]
+                        choosePads(kit, emptySet(), Pattern.MAX_ROWS) { pads ->
+                            if (!startImport("Copying ${pads.size} pads…")) return@choosePads
+                            val copy = song.copy()
+                            thread(name = "clip-pattern") {
+                                val r = runCatching { store.patternFromKit(current, copy, kit, pads) to copy.nextFile }
+                                runOnUiThread { finishImport(r) }
+                            }
+                        }
+                    }.setNegativeButton("Cancel", null).show()
+            }
+        }
+    }
+
+    /** More rows from the pattern's kit. */
+    private fun addRows() {
+        val current = item ?: return
+        val p = pattern() ?: return
+        if (busy) return
+        val room = Pattern.MAX_ROWS - p.rows.size
+        if (room <= 0) return toast("${Pattern.MAX_ROWS} rows is the most.")
+        thread(name = "kit-open") {
+            val kit = store.kitFor(p)
+            runOnUiThread {
+                if (kit == null) { statusText.text = "Couldn't find the kit ${p.kitName}: it may have been renamed or deleted."; return@runOnUiThread }
+                choosePads(kit, p.rows.map { it.pad }.toSet(), room) { pads ->
+                    if (!startImport("Copying ${pads.size} pads…")) return@choosePads
+                    val copy = song.copy()
+                    val steps = p.steps(song)
+                    thread(name = "pattern-rows") {
+                        val r = runCatching { store.rowsFromKit(current, copy, kit, pads, steps) to copy.nextFile }
+                        runOnUiThread {
+                            busy = false
+                            r.onSuccess { (rows, next) ->
+                                song.nextFile = maxOf(song.nextFile, next)
+                                runCatching { store.readers(current, Song().apply { tracks += Track("x", clips = rows.map { Clip(it.file, it.name, Song.RATE, it.frames, 0.0) }.toMutableList()) }, readers) }
+                                val target = pattern()
+                                if (target == null) { statusText.text = "Pick the pattern again, then add the rows."; return@onSuccess }
+                                change { target.rows = target.rows + rows }
+                                statusText.text = "Added ${rows.joinToString { it.name }}."
+                            }.onFailure {
+                                Log.e(SongStore.TAG, "Couldn't add the rows", it)
+                                statusText.text = "Couldn't add them: ${it.message}"
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun removeRow() {
+        val p = pattern() ?: return
+        val r = p.rows.getOrNull(pickedRow) ?: return
+        if (p.rows.size == 1) return toast("A pattern keeps at least one row: use Delete to take the pattern away.")
+        change { p.rows = p.rows.filterIndexed { i, _ -> i != pickedRow }; pickedRow = maxOf(0, pickedRow - 1) }
+        statusText.text = "Removed ${r.name}. Undo brings it back."
+    }
+
+    /** 1 → 2 → 4 → 1 bars. Longer: the new bars start as copies. Shorter: the later bars go (Undo brings them back). */
+    private fun cycleLength() {
+        val p = pattern() ?: return
+        val next = Pattern.LENGTHS.getOrElse(Pattern.LENGTHS.indexOf(p.bars) + 1) { Pattern.LENGTHS[0] }
+        change { p.setBars(next, song) }
+        if (next == 1) patternBar = 0
+    }
+
+    private fun clearBar() {
+        val p = pattern() ?: return
+        val per = Pattern.stepsPerBar(song)
+        if (p.rows.none { r -> (patternBar * per until (patternBar + 1) * per).any { r.hit(it) } }) return
+        mixChange {
+            for (r in p.rows) r.steps = r.steps.copyOf().also { for (i in patternBar * per until minOf(it.size, (patternBar + 1) * per)) it[i] = false }
+        }
+        patternView.invalidate()
+        timeline.invalidate()
+    }
+
     private fun addFromFile(uri: Uri) {
         val current = item ?: return
         if (!startImport("Reading the file…")) return
@@ -568,22 +798,69 @@ class SongActivity : CrateActivity() {
     private fun play() {
         if (song.clipCount == 0) return toast("Add a clip first.")
         player.stop()
+        looping = false
         val live = song
-        val render = SongRender(song.copy(), { i -> live.tracks.getOrNull(i) }) { c, a, n -> readers[c.file]?.read(a, n) ?: FloatArray(n * 2) }
+        val copy = song.copy()
+        // Patterns are played from the song itself, so changing their steps is heard straight away.
+        for ((ti, t) in copy.tracks.withIndex()) for ((ci, c) in t.clips.withIndex()) {
+            if (c.pattern != null) c.pattern = live.tracks[ti].clips[ci].pattern
+        }
+        val render = SongRender(copy, { i -> live.tracks.getOrNull(i) }) { f, a, n -> readers[f]?.read(a, n) ?: FloatArray(n * 2) }
         if (cursor * song.framesPerBeat >= render.length) { cursor = 0.0; timeline.cursor = 0.0 }
         player.play(render, (cursor * song.framesPerBeat).roundToLong()) { main.post { showPlaying() } }
         showPlaying()
     }
 
     private fun stopPlaying() {
-        if (!player.isPlaying) return
+        val was = looping
+        looping = false
+        loopClip = null
+        if (!player.isPlaying) { if (was) showPlaying(); return }
         player.stop()
         showPlaying()
     }
 
+    /** Plays the picked pattern round and round (with its track's volume, pan and mute), to work on it. */
+    private fun loopPattern() {
+        val c = clip() ?: return
+        val p = c.pattern ?: return
+        if (p.rows.none { r -> r.steps.any { it } }) return toast("Put some hits in first.")
+        player.stop()
+        val ti = pickedTrack
+        val live = song
+        val loop = Clip("", c.name, Song.RATE, 0, 0.0, repeats = 10_000, gain = c.gain, pattern = p)
+        val one = Song(bpm = song.bpm, beatsPerBar = song.beatsPerBar).apply { tracks += Track("loop", clips = mutableListOf(loop)) }
+        val render = SongRender(one, { live.tracks.getOrNull(ti)?.let { t -> Track(t.name, t.volume, t.pan) } }) { f, a, n -> readers[f]?.read(a, n) ?: FloatArray(n * 2) }
+        looping = true
+        loopClip = loop
+        player.play(render, 0) { main.post { looping = false; showPlaying() } }
+        showPlaying()
+    }
+
+    /** The pattern step playing now, for the picked pattern, or -1. */
+    private fun playingStep(): Int {
+        if (!player.isPlaying) return -1
+        val c = clip() ?: return -1
+        val p = c.pattern ?: return -1
+        val n = p.steps(song)
+        val stepFrames = song.framesPerBeat / 4
+        if (looping) return if (loopClip?.pattern === p) ((player.positionFrames / stepFrames).toLong() % n).toInt() else -1
+        val g = ((player.positionFrames - c.at * song.framesPerBeat) / stepFrames)
+        if (g < 0 || g >= n.toLong() * c.repeats) return -1
+        return (g.toLong() % n).toInt()
+    }
+
+    /** Plays one pattern row's sound once. */
+    private fun hear(r: PatternRow) {
+        if (player.isPlaying) return
+        val one = Song().apply { tracks += Track("x", volume = r.volume, clips = mutableListOf(Clip(r.file, r.name, Song.RATE, r.frames, 0.0))) }
+        preview.play(SongRender(one) { f, a, n -> readers[f]?.read(a, n) ?: FloatArray(n * 2) }, 0) {}
+    }
+
     private fun showPlaying() {
         if (!::playButton.isInitialized) return
-        playButton.text = if (player.isPlaying) "■ Stop" else "▶ Play"
+        playButton.text = if (player.isPlaying && !looping) "■ Stop" else "▶ Play"
+        if (::loopButton.isInitialized) loopButton.text = if (looping && player.isPlaying) "■ Stop loop" else "▶ Loop pattern"
         if (!player.isPlaying) { timeline.playhead = -1.0; showTime() }
     }
 

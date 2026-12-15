@@ -102,25 +102,31 @@ class Clip(
     var follow: Boolean = true,
     /** Where it came from, to show ("an edit", "Kit name, pad A3", a file's name). */
     var from: String = "",
+    /** If set, this clip is a pad pattern: it plays its pads' sounds, not [file]. */
+    var pattern: Pattern? = null,
 ) {
     /** How much faster than recorded it plays (1 = as recorded). */
-    fun tempoRatio(song: Song): Double = if (follow && bpm > 0) song.bpm / bpm else 1.0
+    fun tempoRatio(song: Song): Double = if (pattern == null && follow && bpm > 0) song.bpm / bpm else 1.0
 
     /** Source frames read per song frame. */
     fun speed(song: Song): Double = tempoRatio(song) * sampleRate / Song.RATE
 
     /** One pass through the clip, in song frames (48 kHz). */
-    fun passFrames(song: Song): Double = frames / speed(song)
+    fun passFrames(song: Song): Double = pattern?.let { it.bars * song.framesPerBar } ?: (frames / speed(song))
 
-    fun beatsPerPass(song: Song): Double = passFrames(song) / song.framesPerBeat
+    fun beatsPerPass(song: Song): Double = pattern?.let { (it.bars * song.beatsPerBar).toDouble() } ?: (passFrames(song) / song.framesPerBeat)
+
+    /** The sound files it plays. */
+    fun files(): List<String> = pattern?.rows?.map { it.file } ?: listOf(file)
     fun beats(song: Song): Double = beatsPerPass(song) * repeats
     fun end(song: Song): Double = at + beats(song)
 
-    fun copy() = Clip(file, name, sampleRate, frames, bpm, at, repeats, gain, follow, from)
+    fun copy() = Clip(file, name, sampleRate, frames, bpm, at, repeats, gain, follow, from, pattern?.copy())
 
     fun toJson(): JSONObject = JSONObject()
         .put("file", file).put("name", name).put("sampleRate", sampleRate).put("frames", frames).put("bpm", bpm)
         .put("at", at).put("repeats", repeats).put("gain", gain.toDouble()).put("follow", follow).put("from", from)
+        .apply { pattern?.let { put("pattern", it.toJson()) } }
 
     companion object {
         fun fromJson(o: JSONObject) = Clip(
@@ -128,6 +134,7 @@ class Clip(
             frames = o.optLong("frames"), bpm = o.optDouble("bpm", 0.0), at = o.optDouble("at", 0.0),
             repeats = o.optInt("repeats", 1).coerceAtLeast(1), gain = o.optDouble("gain", 1.0).toFloat(),
             follow = o.optBoolean("follow", true), from = o.optString("from"),
+            pattern = o.optJSONObject("pattern")?.let(Pattern::fromJson),
         )
     }
 }
@@ -136,14 +143,14 @@ class Clip(
  * Mixes a song: for any stretch of it, reads each clip's sound (sped up or slowed down to the
  * song's tempo, like a record), and adds them up with each track's volume and pan. Mute and solo
  * work as on a mixing desk. Each pass of a clip fades in and out over 2 ms so it never clicks.
- * Plain Kotlin, so it can be tested. [read] gives a clip's sound from a frame, as interleaved
- * stereo; outside the sound it should give silence. [mix], if given, supplies each track's volume,
+ * Plain Kotlin, so it can be tested. [read] gives a sound file's sound from a frame, as interleaved
+ * stereo; outside the sound it should give silence. Pad patterns play through [PatternPlay]. [mix], if given, supplies each track's volume,
  * pan, mute and solo as they are now, so they can be changed while it plays.
  */
 class SongRender(
     private val song: Song,
     private val mix: ((track: Int) -> Track?)? = null,
-    private val read: (clip: Clip, start: Long, frames: Int) -> FloatArray,
+    private val read: (file: String, start: Long, frames: Int) -> FloatArray,
 ) {
     private val fpb = song.framesPerBeat
     private val fade = Song.RATE * 0.002
@@ -168,6 +175,7 @@ class SongRender(
     }
 
     private fun mixClip(clip: Clip, at: Long, frames: Int, out: FloatArray, gl: Float, gr: Float) {
+        clip.pattern?.let { PatternPlay(song, clip, it).mix(at, frames, out, gl, gr, read); return }
         if (clip.frames < 4) return
         val start = (clip.at * fpb).roundToLong()
         val pass = clip.passFrames(song)
@@ -185,7 +193,7 @@ class SongRender(
             val p0 = (t - passStart) * speed
             val srcA = floor(p0).toLong() - 1
             val srcLen = ceil(count * speed).toInt() + 4
-            val data = read(clip, srcA, srcLen)
+            val data = read(clip.file, srcA, srcLen)
             for (i in 0 until count) {
                 val p = p0 + i * speed - srcA
                 val idx = p.toInt()

@@ -50,7 +50,7 @@ class SongStore(context: Context) {
 
     /** Safe save, last 20 versions kept. The project lists every clip's sound file. */
     fun save(item: Item, song: Song): Item {
-        val files = song.tracks.flatMap { t -> t.clips.map { it.file } }
+        val files = song.tracks.flatMap { t -> t.clips.flatMap { it.files() } }
         val all = (item.project.audioFiles + files).distinct()
         return Item(item.handle, projects.save(item.handle, item.project.copy(audioFiles = all, data = song.toJson().toString())), item.song)
     }
@@ -78,7 +78,7 @@ class SongStore(context: Context) {
 
     /** Opens a reader for each clip's sound (for playing). Missing files are left out (they play silence). */
     fun readers(item: Item, song: Song, into: MutableMap<String, SourceReader>) {
-        for (file in song.tracks.flatMap { t -> t.clips.map { it.file } }.distinct()) {
+        for (file in song.tracks.flatMap { t -> t.clips.flatMap { it.files() } }.distinct()) {
             if (into.containsKey(file)) continue
             val uri = clipUri(item, file) ?: continue
             runCatching { into[file] = SourceReader.open(app, uri) }.onFailure { Log.e(TAG, "Couldn't open $file", it) }
@@ -181,6 +181,39 @@ class SongStore(context: Context) {
         }
     }
 
+    // ---------------------------------------------------------------- pad patterns
+
+    /** The kit's pads that a pattern can play: those with a slice (synth pads can't be in a pattern yet). */
+    fun patternPads(kit: Kit): List<Int> = kit.slices().indices.filter { !kit.pads[it].isSynth }
+
+    /**
+     * A new, empty pad pattern (one bar) playing [pads] of [kit]. Each pad's sound, with its
+     * settings worked in, is copied into the song's audio folder.
+     */
+    fun patternFromKit(item: Item, song: Song, kit: KitStore.Item, pads: List<Int>): Clip {
+        val pattern = Pattern(bars = 1, kitFolder = kit.folderName, kitName = kit.name)
+        pattern.rows = rowsFromKit(item, song, kit, pads, Pattern.stepsPerBar(song))
+        return Clip("", "${kit.name} pattern", Song.RATE, 0, 0.0, from = "pattern", pattern = pattern)
+    }
+
+    /** A row for each of [pads] (with [steps] empty steps), each with its own copy of the pad's sound. */
+    fun rowsFromKit(item: Item, song: Song, kit: KitStore.Item, pads: List<Int>, steps: Int): List<PatternRow> {
+        val k = kit.kit
+        val slices = k.slices()
+        val stereo = KitStore(app).loadSound(kit)
+        return pads.map { pad ->
+            val slice = slices.getOrNull(pad) ?: throw IOException("Pad ${Kit.padName(pad)} has no slice")
+            val s = k.pads[pad]
+            if (s.isSynth) throw IOException("Pad ${Kit.padName(pad)} is a synth sound: patterns can't play those yet")
+            val sound = PadSound.render(stereo, slice.first, slice.last + 1, s.pitch, s.volume, s.pan, s.reverse, s.attackMs, s.releaseMs, s.filter)
+            val file = newSound(item, song, Kit.RATE) { it.write(sound, sound.size) }
+            PatternRow(pad, Kit.padName(pad), file, sound.size / 2L, s.choke, steps = BooleanArray(steps))
+        }
+    }
+
+    /** Opens the kit a pattern came from, or null if it's gone. */
+    fun kitFor(pattern: Pattern): KitStore.Item? = runCatching { KitStore(app).open(pattern.kitFolder) }.getOrNull()
+
     // ---------------------------------------------------------------- export
 
     /** Writes the whole mix as a 24-bit WAV in Exports/. Returns its file. */
@@ -193,7 +226,7 @@ class SongStore(context: Context) {
         val readers = HashMap<String, SourceReader>()
         try {
             readers(item, song, readers)
-            val render = SongRender(song) { c, a, n -> readers[c.file]?.read(a, n) ?: FloatArray(n * 2) }
+            val render = SongRender(song) { f, a, n -> readers[f]?.read(a, n) ?: FloatArray(n * 2) }
             if (render.length <= 0) throw IOException("The song is empty: add a clip first")
             app.contentResolver.openFileDescriptor(file.uri, "rw")!!.use { pfd ->
                 GrowingWav(FileOutputStream(pfd.fileDescriptor).channel, Song.RATE, 2).use { wav ->

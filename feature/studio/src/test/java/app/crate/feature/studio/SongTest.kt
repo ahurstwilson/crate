@@ -7,11 +7,11 @@ import kotlin.math.abs
 import kotlin.math.sin
 
 class SongTest {
-    /** A clip's sound kept in memory, read as the store's readers do (silence outside it). */
+    /** Sound files kept in memory, read as the store's readers do (silence outside it). */
     private class Sounds {
         val data = HashMap<String, FloatArray>()
-        fun read(clip: Clip, start: Long, frames: Int): FloatArray {
-            val src = data[clip.file] ?: return FloatArray(frames * 2)
+        fun read(file: String, start: Long, frames: Int): FloatArray {
+            val src = data[file] ?: return FloatArray(frames * 2)
             val out = FloatArray(frames * 2)
             for (i in 0 until frames) {
                 val f = start + i

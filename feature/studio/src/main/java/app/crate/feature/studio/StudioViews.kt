@@ -211,6 +211,22 @@ class TimelineView(context: Context) : View(context) {
                         canvas.drawLine(x, r.top + 6 * density, x, r.bottom - 6 * density, paint)
                     }
                 }
+                // A pattern: a small mark for each step with a hit.
+                c.pattern?.let { p ->
+                    val n = p.steps(song)
+                    val stepPx = pxPerBeat / 4
+                    if (n > 0 && stepPx >= 2 * density) {
+                        paint.color = 0xAAFFFFFF.toInt()
+                        val rows = p.rows
+                        val y = r.bottom - 8 * density
+                        for (k in 0 until c.repeats) for (s in 0 until n) {
+                            if (rows.none { it.hit(s) }) continue
+                            val x = xOf(c.at + (k * n + s) / 4.0)
+                            if (x < r.left || x > r.right) continue
+                            canvas.drawRect(x + stepPx * 0.2f, y - 6 * density, x + stepPx * 0.8f, y, paint)
+                        }
+                    }
+                }
                 if (ti == pickedTrack && ci == pickedClip) {
                     paint.style = Paint.Style.STROKE
                     paint.strokeWidth = 3 * density
@@ -339,5 +355,118 @@ class TimelineView(context: Context) : View(context) {
                 0xFFB8892E.toInt(), 0xFF2B8FA6.toInt(), 0xFFB0457A.toInt(), 0xFF6A7A2E.toInt())
             return palette[Math.floorMod(track, palette.size)]
         }
+    }
+}
+
+/**
+ * A pad pattern's step grid, one bar at a time ([bar]): one row per pad, 16 squares per bar.
+ * Tap a square to switch a hit on or off; drag along to do the same to more squares. Tap a pad's
+ * name (left) to hear it and pick that row. The columns that start a beat are a little brighter.
+ */
+@SuppressLint("ClickableViewAccessibility")
+class PatternView(context: Context) : View(context) {
+    interface Listener {
+        /** Before the first change of a tap or drag (for Undo). */
+        fun onEditStart()
+        fun onStep(row: Int, step: Int, on: Boolean)
+        fun onRowTap(row: Int)
+    }
+
+    var listener: Listener? = null
+    var pattern: Pattern? = null
+        set(v) { field = v; requestLayout(); invalidate() }
+    var stepsPerBar = 16
+    /** The bar shown, from 0. */
+    var bar = 0
+        set(v) { field = v; invalidate() }
+    var pickedRow = 0
+        set(v) { field = v; invalidate() }
+    var colour = 0xFF3F6FD8.toInt()
+    /** The step playing now (across all bars), or -1. */
+    var playStep = -1
+        set(v) { if (v != field) { field = v; invalidate() } }
+
+    private val density = context.resources.displayMetrics.density
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 12 * density; typeface = Typeface.DEFAULT_BOLD; color = 0xFFFFFFFF.toInt() }
+    private val labelW = 44 * density
+    private val rowH = 34 * density
+
+    override fun onMeasure(w: Int, h: Int) {
+        val rows = maxOf(1, pattern?.rows?.size ?: 1)
+        setMeasuredDimension(MeasureSpec.getSize(w), (rows * rowH + 2 * density).roundToInt())
+    }
+
+    private val cellW: Float get() = (width - labelW) / stepsPerBar
+
+    override fun onDraw(canvas: Canvas) {
+        val p = pattern ?: return
+        val rows = p.rows
+        val gap = 2 * density
+        for ((ri, row) in rows.withIndex()) {
+            val top = ri * rowH
+            paint.style = Paint.Style.FILL
+            paint.color = if (ri == pickedRow) 0x33FFFFFF else 0x14FFFFFF
+            canvas.drawRoundRect(RectF(0f, top + gap, labelW - gap, top + rowH - gap), 4 * density, 4 * density, paint)
+            canvas.drawText(row.name, 6 * density, top + rowH / 2 + 4 * density, label)
+            for (s in 0 until stepsPerBar) {
+                val step = bar * stepsPerBar + s
+                val x = labelW + s * cellW
+                val r = RectF(x + gap / 2, top + gap, x + cellW - gap / 2, top + rowH - gap)
+                val on = row.hit(step)
+                paint.color = when {
+                    on -> colour
+                    s % 4 == 0 -> 0x33FFFFFF
+                    else -> 0x1AFFFFFF
+                }
+                if (on && row.volume <= 0f) paint.alpha = 90
+                canvas.drawRoundRect(r, 3 * density, 3 * density, paint)
+                if (step == playStep) {
+                    paint.color = 0x66FF5252
+                    canvas.drawRoundRect(r, 3 * density, 3 * density, paint)
+                }
+            }
+        }
+    }
+
+    private var painting = false
+    private var paintOn = true
+    private var lastCell = -1 to -1
+
+    private fun cellAt(x: Float, y: Float): Pair<Int, Int> {
+        val rows = pattern?.rows?.size ?: 0
+        val r = floor(y / rowH).toInt()
+        if (r !in 0 until rows) return -1 to -1
+        if (x < labelW) return r to -1
+        return r to floor((x - labelW) / cellW).toInt().coerceIn(0, stepsPerBar - 1)
+    }
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        val p = pattern ?: return false
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                val (r, s) = cellAt(e.x, e.y)
+                if (r < 0) return false
+                if (s < 0) { listener?.onRowTap(r); return true }
+                parent?.requestDisallowInterceptTouchEvent(true)
+                painting = true
+                val step = bar * stepsPerBar + s
+                paintOn = !p.rows[r].hit(step)
+                listener?.onEditStart()
+                listener?.onStep(r, step, paintOn)
+                lastCell = r to s
+                invalidate()
+            }
+            MotionEvent.ACTION_MOVE -> if (painting) {
+                val (r, s) = cellAt(e.x, e.y)
+                if (r >= 0 && s >= 0 && (r to s) != lastCell) {
+                    lastCell = r to s
+                    val step = bar * stepsPerBar + s
+                    if (p.rows[r].hit(step) != paintOn) { listener?.onStep(r, step, paintOn); invalidate() }
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> painting = false
+        }
+        return true
     }
 }
