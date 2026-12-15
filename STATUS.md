@@ -368,7 +368,7 @@ Open Editor from the first screen.
 
 **Sampler** (first screen → Open Sampler → under "Your kits", tap any kit). The wave is at the top of the kit screen; the pads are further down.
 2. Tap the wave on a slice to pick its pad. Under the wave: tap ◀ Start / Start ▶ a few times. Does it play each time, starting a touch earlier or later? Same with ◀ End / End ▶.
-3. Turn the phone sideways: does the wave fill the screen? Drag a coloured tab at the top of the wave, and the "◀ end" tab at the bottom. Tap Done (top right of the buttons). Back upright with everything there? Then, phone upright, tap Big wave (next to Undo, under the wave).
+3. Turn the phone sideways: does the wave fill the screen? Drag a coloured tab at the top of the wave, and the "◀ end" tab at the bottom. Tap Done (in the buttons under the wave, just after Undo). Back upright with everything there? Then, phone upright, tap Big wave (next to Undo, under the wave).
 4. Under the wave: Trim silence. Does the message say how much it cut?
 5. Scroll down past the pads to "Pad A1" (the picked pad's settings). Tap Reverse on a cymbal or a long sound: does it play backwards straight away?
 6. At the bottom of the pad's settings: More ▸ → tap 1. Pick another long pad, More ▸ → 1. Hit one pad, then the other: does the first stop?
