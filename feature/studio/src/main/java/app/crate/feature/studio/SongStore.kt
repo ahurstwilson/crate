@@ -17,6 +17,8 @@ import app.crate.feature.editor.Structure
 import app.crate.feature.sampler.Decoder
 import app.crate.feature.sampler.Kit
 import app.crate.feature.sampler.KitStore
+import app.crate.feature.sampler.Notes
+import app.crate.feature.sampler.PadSettings
 import app.crate.feature.sampler.SourceWav
 import java.io.File
 import java.io.FileOutputStream
@@ -209,6 +211,37 @@ class SongStore(context: Context) {
             val file = newSound(item, song, Kit.RATE) { it.write(sound, sound.size) }
             PatternRow(pad, Kit.padName(pad), file, sound.size / 2L, s.choke, steps = BooleanArray(steps))
         }
+    }
+
+    // ---------------------------------------------------------------- tunes
+
+    /** A sound a tune can play: one of your kits' synth pads, or one of the synth sounds as it starts. */
+    class TuneSource(val label: String, val from: String, val sound: PadSettings, val minor: Boolean)
+
+    /**
+     * Your kits' synth pads first (with their settings; if the kit's notes follow a record, the tune
+     * does too), then the ten synth sounds as they start.
+     */
+    fun tuneSources(): List<TuneSource> {
+        val list = ArrayList<TuneSource>()
+        val kits = runCatching { KitStore(app).list() }.onFailure { Log.e(TAG, "Couldn't read the kits", it) }.getOrDefault(emptyList())
+        for (kit in kits) for ((i, pad) in kit.kit.pads.withIndex()) {
+            if (!pad.isSynth) continue
+            val sound = PadSettings().also { it.copyFrom(pad) }
+            val target = kit.kit.matchKey
+            // A synth's home note is a C (key 0): move it to the record's, as Notes mode does.
+            sound.pitch += Notes.shift(0, target)
+            val name = "${kit.name}, pad ${Kit.padName(i)}"
+            list += TuneSource("$name · ${PadSettings.synthName(pad.synth)}", name, sound, Notes.minor(0, target))
+        }
+        for ((kind, name) in PadSettings.SYNTHS) list += TuneSource("$name, as it starts", name, PadSettings().apply { useSynth(kind) }, false)
+        return list
+    }
+
+    /** A new, empty tune (one bar) playing [source]. */
+    fun tuneClip(source: TuneSource): Clip {
+        val tune = Tune(PadSettings().also { it.copyFrom(source.sound) }, source.minor, source.from)
+        return Clip("", "${source.from} tune", Song.RATE, 0, 0.0, from = "tune", pattern = Pattern(bars = 1, tune = tune))
     }
 
     /** Opens the kit a pattern came from, or null if it's gone. */

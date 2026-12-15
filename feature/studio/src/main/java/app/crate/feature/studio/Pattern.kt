@@ -1,5 +1,8 @@
 package app.crate.feature.studio
 
+import app.crate.feature.sampler.Notes
+import app.crate.feature.sampler.PadSettings
+import app.crate.feature.sampler.SynthVoice
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.cos
@@ -18,6 +21,8 @@ import kotlin.math.tan
  *
  * Each bar has 16 steps (16th notes). A hit plays the pad's whole sound, until the same pad is hit
  * again, or another pad in its "stops each other" group is hit (as in the Sampler).
+ *
+ * A pattern with a [tune] plays notes on a synth sound instead of pads: it has no rows.
  */
 class Pattern(
     /** 1, 2 or 4 bars. */
@@ -28,6 +33,8 @@ class Pattern(
     var kitFolder: String = "",
     var kitName: String = "",
     rows: List<PatternRow> = emptyList(),
+    /** If set, this pattern plays a tune on a synth sound, not pads. */
+    val tune: Tune? = null,
 ) {
     /** Replaced, never changed in place, so playing can read it while the screen edits it. */
     @Volatile var rows: List<PatternRow> = rows
@@ -40,11 +47,25 @@ class Pattern(
         val old = bars * per
         bars = n
         for (r in rows) r.steps = BooleanArray(n * per) { r.steps[it % old.coerceAtLeast(1)] }
+        tune?.let { t ->
+            // Longer: the notes repeat into the new bars. Shorter: the notes in the bars that go, go.
+            val notes = t.notes.filter { it.step < minOf(old, n * per) }
+            t.notes = if (n * per <= old) notes else (0 until (n * per + old - 1) / old).flatMap { k ->
+                notes.map { it.copy(step = it.step + k * old) }.filter { it.step < n * per }
+            }
+        }
     }
+
+    /** True if something starts at step [s]: a hit, or a note. For the marks on the timeline. */
+    fun startsAt(s: Int): Boolean = tune?.notes?.any { it.step == s } ?: rows.any { it.hit(s) }
+
+    /** True if nothing plays yet: no hits, no notes. */
+    val isEmpty: Boolean get() = tune?.notes?.isEmpty() ?: rows.none { r -> r.steps.any { it } }
 
     fun toJson(): JSONObject = JSONObject()
         .put("bars", bars).put("swing", swing.toDouble()).put("kitFolder", kitFolder).put("kitName", kitName)
         .put("rows", JSONArray().apply { rows.forEach { put(it.toJson()) } })
+        .apply { tune?.let { put("tune", it.toJson()) } }
 
     fun copy(): Pattern = fromJson(toJson())
 
@@ -63,8 +84,87 @@ class Pattern(
                 kitFolder = o.optString("kitFolder"),
                 kitName = o.optString("kitName"),
                 rows = o.optJSONArray("rows").let { a -> if (a == null) emptyList() else List(a.length()) { PatternRow.fromJson(a.getJSONObject(it)) } },
+                tune = o.optJSONObject("tune")?.let(Tune::fromJson),
             )
         }
+    }
+}
+
+/**
+ * A tune: notes played on one synth sound (a copy of a synth pad's settings: its sound, Tone,
+ * Character, pitch, fades, filter, volume and pan). Notes are kept as steps of a note set (as in the
+ * Sampler's Notes mode), so every note works with the others: 0 is the home note, 7 the home note
+ * an octave up. [minor] picks the darker note set. A chord note plays three notes that work together.
+ */
+class Tune(
+    sound: PadSettings,
+    @Volatile var minor: Boolean = false,
+    /** Where the sound came from, to show ("My kit, pad B2", or "Bass"). */
+    var from: String = "",
+    notes: List<TuneNote> = emptyList(),
+) {
+    /** Replaced, never changed in place, so playing can read it while the screen edits it. */
+    @Volatile var notes: List<TuneNote> = notes
+
+    /** Replaced, never changed in place. Changing it forgets the notes made with the old one. */
+    @Volatile var sound: PadSettings = sound
+        set(v) { field = v; synchronized(cache) { cache.clear() } }
+
+    /** The sound's notes as made so far, by pitch and length, so each is only worked out once. */
+    private val cache = LinkedHashMap<Long, FloatArray>(64, 0.75f, true)
+
+    /** Semitones above the home note for note-set step [degree]. */
+    fun semis(degree: Int): Int = Notes.semitones(degree, minor)
+
+    /** The degrees a note plays: one, or three for a chord. */
+    fun degrees(n: TuneNote): IntArray = if (n.chord) Notes.chord(n.degree) else intArrayOf(n.degree)
+
+    /** One note's sound, held for [holdFrames] then let go (48 kHz stereo). */
+    fun noteSound(semis: Int, holdFrames: Int): FloatArray {
+        val sound = sound
+        val key = (semis + 1000).toLong() shl 32 or holdFrames.toLong()
+        synchronized(cache) { cache[key]?.let { return it } }
+        // The same start for the same pitch, so a note always sounds the same.
+        val made = SynthVoice.render(sound, semis.toFloat(), holdFrames, seed = 1000 + semis)
+        synchronized(cache) {
+            if (this.sound === sound) {
+                cache[key] = made
+                if (cache.size > MAX_CACHED) cache.remove(cache.keys.first())
+            }
+        }
+        return made
+    }
+
+    fun toJson(): JSONObject = JSONObject()
+        .put("sound", sound.toJson()).put("minor", minor).put("from", from)
+        .put("notes", JSONArray().apply { notes.forEach { put(it.toJson()) } })
+
+    companion object {
+        /** The longest note, in steps (4 bars of 16th notes). */
+        const val MAX_LENGTH = 64
+        private const val MAX_CACHED = 128
+
+        fun fromJson(o: JSONObject) = Tune(
+            sound = o.optJSONObject("sound")?.let(PadSettings::fromJson) ?: PadSettings().apply { useSynth(PadSettings.KEYS) },
+            minor = o.optBoolean("minor"),
+            from = o.optString("from"),
+            notes = o.optJSONArray("notes").let { a -> if (a == null) emptyList() else List(a.length()) { TuneNote.fromJson(a.getJSONObject(it)) } },
+        )
+    }
+}
+
+/** One note of a tune: it starts at [step] and is held for [length] steps. */
+data class TuneNote(val step: Int, val degree: Int, val length: Int = 1, val chord: Boolean = false) {
+    /** True if the note is held through [s]. */
+    fun covers(s: Int) = s >= step && s < step + length
+
+    fun toJson(): JSONObject = JSONObject().put("step", step).put("degree", degree).put("length", length).put("chord", chord)
+
+    companion object {
+        fun fromJson(o: JSONObject) = TuneNote(
+            step = o.optInt("step").coerceAtLeast(0), degree = o.optInt("degree").coerceIn(-28, 35),
+            length = o.optInt("length", 1).coerceIn(1, Tune.MAX_LENGTH), chord = o.optBoolean("chord"),
+        )
     }
 }
 
@@ -132,6 +232,7 @@ internal class PatternPlay(private val song: Song, private val clip: Clip, priva
 
     /** Adds the pattern into [out] (interleaved stereo, [frames] long, from song frame [at]). */
     fun mix(at: Long, frames: Int, out: FloatArray, gl: Float, gr: Float, read: (file: String, start: Long, frames: Int) -> FloatArray) {
+        pattern.tune?.let { mixTune(it, at, frames, out, gl, gr); return }
         if (n <= 0 || clipEnd <= at || start >= at + frames) return
         val rows = pattern.rows
         val winEnd = (at + frames).toDouble()
@@ -155,6 +256,62 @@ internal class PatternPlay(private val song: Song, private val clip: Clip, priva
                 }
                 h++
             }
+        }
+    }
+
+    /**
+     * A tune: each note is held from its step for its length (swing moves where it starts and ends),
+     * then fades out with the sound's release. Notes ring on into the next repeat, but stop at the
+     * clip's end.
+     */
+    private fun mixTune(tune: Tune, at: Long, frames: Int, out: FloatArray, gl: Float, gr: Float) {
+        val notes = tune.notes
+        if (n <= 0 || notes.isEmpty() || clipEnd <= at) return
+        val winEnd = at + frames
+        // How long a note can still sound after it starts: its length, then its release.
+        val ring = (notes.maxOf { it.length } + 1) * stepFrames + tune.sound.releaseMs * Song.RATE / 1000.0 + 2
+        val passFrames = n * stepFrames
+        // The repeats that can sound in this stretch (one more each side, to be safe).
+        val firstPass = (kotlin.math.floor((at - ring - start) / passFrames).toLong() - 1).coerceAtLeast(0)
+        val lastPass = minOf(clip.repeats - 1L, kotlin.math.floor((winEnd - start) / passFrames).toLong() + 1)
+        for (k in firstPass..lastPass) for (note in notes) {
+            if (note.step >= n) continue
+            val g = k * n + note.step
+            val t = time(g)
+            if (t >= winEnd || t + ring <= at) continue
+            val hold = Math.round(time(g + note.length) - t).toInt().coerceAtLeast(1)
+            for (d in tune.degrees(note)) {
+                val sound = tune.noteSound(tune.semis(d), hold)
+                val stop = minOf(t + sound.size / 2, clipEnd)
+                if (stop > at) mixSound(sound, t, stop, at, frames, out, gl, gr)
+            }
+        }
+    }
+
+    /** Works out every note's sound ahead of playing (they're kept), so playing never waits for one. */
+    fun warm() {
+        val tune = pattern.tune ?: return
+        // Every repeat holds its notes for the same time (a repeat is a whole number of bars), so one pass is enough.
+        for (note in tune.notes) {
+            if (note.step >= n) continue
+            val hold = Math.round(time(note.step.toLong() + note.length) - time(note.step.toLong())).toInt().coerceAtLeast(1)
+            for (d in tune.degrees(note)) tune.noteSound(tune.semis(d), hold)
+        }
+    }
+
+    private fun mixSound(data: FloatArray, t: Double, stop: Double, at: Long, frames: Int, out: FloatArray, gl: Float, gr: Float) {
+        val hitStart = Math.round(t)
+        val a = maxOf(at, hitStart)
+        val z = minOf(at + frames, Math.round(stop))
+        if (z <= a) return
+        val cut = stop < hitStart + data.size / 2 - 1
+        for (f in a until z) {
+            val i = (f - hitStart).toInt()
+            if (i * 2 + 1 >= data.size) break
+            val g = if (cut) ((stop - f) / fade).coerceIn(0.0, 1.0).toFloat() else 1f
+            val o = ((f - at) * 2).toInt()
+            out[o] += data[i * 2] * gl * g
+            out[o + 1] += data[i * 2 + 1] * gr * g
         }
     }
 
