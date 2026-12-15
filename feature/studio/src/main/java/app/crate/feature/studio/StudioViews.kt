@@ -215,7 +215,7 @@ class TimelineView(context: Context) : View(context) {
                 c.pattern?.let { p ->
                     val n = p.steps(song)
                     val stepPx = pxPerBeat / 4
-                    if (n > 0 && stepPx >= 2 * density) {
+                    if (n > 0 && stepPx >= 1 * density) {
                         paint.color = 0xAAFFFFFF.toInt()
                         val rows = p.rows
                         val y = r.bottom - 8 * density
