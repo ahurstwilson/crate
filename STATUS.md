@@ -3,7 +3,7 @@
 Update this at the end of every session.
 
 ## Where we are
-**15 Dec: big test round done (results below, under "Big test round results"). Fixes from it are on the branch `claude/round-fixes`. Next, once the user says go: synth pads in the Sampler.**
+**15 Dec: big test round done (results below, under "Big test round results"). Fixes from it are in release v0.1.51 (15 Dec), waiting for their test round. Next, once the user says go: synth pads in the Sampler.**
 Session 6 (Sampler, part a) first version is in release v0.1.38 (11 Dec 2026); v0.1.40 (14 Dec) adds trimming (Trim silence, end tabs). Waiting for its first test round. Sampler part b (note mode, sample packs, drum kits) is in release v0.1.42 (14 Dec). Crate's own drums and Recorder part b's first half (levels) are in release v0.1.45 (14 Dec). **Session 5 (Recorder part b): both halves built; set review is in release v0.1.47 (14 Dec). Session 7 (Editor, part a) is built (14 Dec), on the branch, waiting for the user's go to release. Testing backlog: Editor round, Sampler rounds 1–2, Recorder round 1 (2i2 parts), Recorder round 2 (levels), set review (needs decks), Records deck tests.** The user will test the whole Sampler afterwards (rounds 1 and 2). The user said "Sampler now" after Recorder (a): Recorder part b (Session 5: levels, set review, drift) is skipped for now, not dropped.
 Session 4 (Recorder, part a) first version is in release v0.1.29 (11 Dec 2026), waiting for its first test round. Session 2 (Test app) is still open for the gear tests. Session 3 (Records) first version done (v0.1.26); its deck tests wait until the turntables and mixer are back. Session 1 (Setup) is done. Release v0.1.4 installed on the Pixel on 10 Dec 2026, and v0.1.6 installed over it as an update (same key works).
 
@@ -355,7 +355,7 @@ Open Editor from the first screen.
 - The user wants pads and synths whose sound can be changed: that's where the Sampler should head. Plan: synth pads in the Sampler next (a small first version of the Compose synth: a few starting sounds and knobs, played with Notes and Chords).
 - No decks and no 2i2 to hand for now: build what can be tested on the phone with headphones.
 
-### Fixes from that round (15 Dec, branch `claude/round-fixes`)
+### Fixes from that round (15 Dec, release v0.1.51)
 - **Editor: Redo** next to Undo (a new change clears it).
 - **Sampler, the wave:** **Big wave**: turn the phone sideways (or tap Big wave) and only the wave and its buttons show, full screen; Done or Back goes upright again. Turning the phone no longer reopens the kit. Bigger cut tabs and a labelled "◀ end" tab. **◀ Start ▶ / ◀ End ▶** nudge the picked pad's start or end by 10 ms and play it (pad A1's start and the last pad's end are the whole sound's start and end). A line shows where the picked pad starts and ends. Clearer help text.
 - **Trim silence** says what it cut: "Cut 1.2 s from the start and 0.4 s from the end."
