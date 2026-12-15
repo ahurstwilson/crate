@@ -43,7 +43,7 @@ class SongActivity : CrateActivity() {
 
     @Volatile private var item: SongStore.Item? = null
     private var song = Song()
-    private val readers = HashMap<String, SourceReader>()
+    private val readers = java.util.concurrent.ConcurrentHashMap<String, SourceReader>()
     private val player = SongPlayer()
     private val undo = ArrayList<String>()
     private val redo = ArrayList<String>()

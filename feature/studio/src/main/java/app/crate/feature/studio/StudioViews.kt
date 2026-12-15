@@ -172,7 +172,7 @@ class TimelineView(context: Context) : View(context) {
         val bpb = song.beatsPerBar
         // Ruler: bar numbers, spaced so they don't crowd.
         val barPx = pxPerBeat * bpb
-        val every = listOf(1, 2, 4, 8, 16, 32, 64).first { it * barPx >= 36 * density }
+        val every = listOf(1, 2, 4, 8, 16, 32, 64, 128, 256).firstOrNull { it * barPx >= 36 * density } ?: 512
         var bar = (floor(viewStart / bpb).toInt() / every) * every
         while (true) {
             val x = xOf(bar * bpb.toDouble())
