@@ -128,6 +128,7 @@ class MainActivity : CrateActivity() {
             button("Open Crate (your recordings)") { RecorderTool.openCrate(this) },
             button("Open Sampler") { SamplerTool.open(this) },
             button("Open Editor") { EditorTool.open(this) },
+            button("Open Studio") { StudioTool.open(this) },
             TextView(this).apply { text = tools.joinToString("\n") { (n, s) -> "• $n: $s" } }))
 
         column.addView(TextView(this).apply {
