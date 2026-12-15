@@ -3,6 +3,7 @@
 Update this at the end of every session.
 
 ## Where we are
+**15 Dec: big test round done (results below, under "Big test round results"). Fixes from it are on the branch `claude/round-fixes`. Next, once the user says go: synth pads in the Sampler.**
 Session 6 (Sampler, part a) first version is in release v0.1.38 (11 Dec 2026); v0.1.40 (14 Dec) adds trimming (Trim silence, end tabs). Waiting for its first test round. Sampler part b (note mode, sample packs, drum kits) is in release v0.1.42 (14 Dec). Crate's own drums and Recorder part b's first half (levels) are in release v0.1.45 (14 Dec). **Session 5 (Recorder part b): both halves built; set review is in release v0.1.47 (14 Dec). Session 7 (Editor, part a) is built (14 Dec), on the branch, waiting for the user's go to release. Testing backlog: Editor round, Sampler rounds 1–2, Recorder round 1 (2i2 parts), Recorder round 2 (levels), set review (needs decks), Records deck tests.** The user will test the whole Sampler afterwards (rounds 1 and 2). The user said "Sampler now" after Recorder (a): Recorder part b (Session 5: levels, set review, drift) is skipped for now, not dropped.
 Session 4 (Recorder, part a) first version is in release v0.1.29 (11 Dec 2026), waiting for its first test round. Session 2 (Test app) is still open for the gear tests. Session 3 (Records) first version done (v0.1.26); its deck tests wait until the turntables and mixer are back. Session 1 (Setup) is done. Release v0.1.4 installed on the Pixel on 10 Dec 2026, and v0.1.6 installed over it as an update (same key works).
 
@@ -344,6 +345,30 @@ Open Editor from the first screen.
 6. Undo a few times. Leave the screen and come back: is your edit still there?
 7. Export WAV and share it to Drive. Play it on the laptop.
 8. Make an edit from an MP3 or other file on the phone.
+
+## Big test round results (15 Dec 2026, latest release; phone, 2i2 and hub)
+- **Recorder (2i2):** all 8 work: both meters, "Good level", Now playing, Next, Marker, 30+ min with the screen off, unplugging the 2i2 (red "Sound dropped out" line, clock carries on), playback with the gap, zip export, clean WAV on the laptop. Phone mic in a quiet room says "Hardly any sound" then "No sound" (as meant).
+- **Editor:** opening, playing, Hear it, undo, leaving and coming back, Export WAV, edit from an MP3 all work. Sections, repeats and joins on the beat work on what was tried but need more songs (drum machine, live drums, long or beatless intro). Grid buttons not tried. Asked for **Redo**.
+- **Sampler:** chopping, Equal/Beat/Tap, By hand, two fingers at once, reopening a kit all work. Hits and the BPM need more songs. **Problems:** trimming wasn't obvious (how to trim, where the end tab is); couldn't tell if Reverse worked; didn't understand cut-off groups. Note mode and Chords not tested: Crate's own pack is only drums. New kit from a file not tried.
+- **Records:** Re-read every tracklist with the phone locked: notification with progress, finished.
+- Undo after leaving the Editor: "handy but not essential" (later).
+- The user wants pads and synths whose sound can be changed: that's where the Sampler should head. Plan: synth pads in the Sampler next (a small first version of the Compose synth: a few starting sounds and knobs, played with Notes and Chords).
+- No decks and no 2i2 to hand for now: build what can be tested on the phone with headphones.
+
+### Fixes from that round (15 Dec, branch `claude/round-fixes`)
+- **Editor: Redo** next to Undo (a new change clears it).
+- **Sampler, the wave:** **Big wave**: turn the phone sideways (or tap Big wave) and only the wave and its buttons show, full screen; Done or Back goes upright again. Turning the phone no longer reopens the kit. Bigger cut tabs and a labelled "◀ end" tab. **◀ Start ▶ / ◀ End ▶** nudge the picked pad's start or end by 10 ms and play it (pad A1's start and the last pad's end are the whole sound's start and end). A line shows where the picked pad starts and ends. Clearer help text.
+- **Trim silence** says what it cut: "Cut 1.2 s from the start and 0.4 s from the end."
+- **Reverse** plays the pad as soon as it's switched, and explains that a hit with a quiet tail plays the quiet part first.
+- **Cut-off groups** renamed **"Stops each other: group"**, with a plain explanation, under **More ▸** (the pad's heading says when it's in a group).
+
+### Test round for the fixes (phone, headphones; about 15 min)
+1. Editor: make three changes, Undo twice, Redo twice. Back where you were? Undo once, make a new change: Redo should go grey.
+2. Sampler, open a kit, pick a pad. Tap ◀ Start / Start ▶ a few times: does it play each time, starting a touch earlier or later? Same with ◀ End / End ▶.
+3. Turn the phone sideways: does the big wave fill the screen? Drag a cut and the "◀ end" tab. Tap Done: back upright with everything there? Try the Big wave button with the phone upright too.
+4. Trim silence on a sound with quiet at the start or end: does the message say how much it cut?
+5. Reverse a cymbal or a long sound: does it play backwards as you tap it?
+6. More ▸ → put two long pads in group 1, hit one then the other: does the first stop?
 
 ## Session 4 notes from the start (11 Dec)
 - Drive backup: decided 11 Dec: share by hand first (a Share/Export button for a recording or a zip, as bug reports do now). Automatic backup on Wi-Fi, which needs a one-time Google Cloud sign-in set up by the user, comes later.

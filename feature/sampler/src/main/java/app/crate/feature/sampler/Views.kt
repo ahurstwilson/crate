@@ -39,7 +39,7 @@ internal class WaveView(context: Context) : View(context) {
     private val density = context.resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = 11 * density; typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER; color = 0xFFFFFFFF.toInt()
+        textSize = 12 * density; typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER; color = 0xFFFFFFFF.toInt()
     }
 
     // Loudest and quietest of each block of 64 frames, so drawing stays quick at any zoom.
@@ -118,7 +118,7 @@ internal class WaveView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
-        val top = 18 * density // room for the cut tabs
+        val top = TAB_H * density // room for the cut tabs
         val mid = top + (h - top) / 2
         val amp = (h - top) / 2 - 2 * density
         paint.color = 0x22888888
@@ -151,9 +151,9 @@ internal class WaveView(context: Context) : View(context) {
             paint.color = BankColours.of(i)
             paint.strokeWidth = if (i == selected) 2.5f * density else 1.5f * density
             canvas.drawLine(x, top, x, h, paint)
-            val r = RectF(x, 0f, x + 22 * density, top)
+            val r = RectF(x, 0f, x + 28 * density, top)
             canvas.drawRoundRect(r, 4 * density, 4 * density, paint)
-            canvas.drawText(Kit.padName(i), r.centerX(), top - 5 * density, text)
+            canvas.drawText(Kit.padName(i), r.centerX(), top - 7 * density, text)
         }
         // The selected slice's end, with a tab at the bottom to trim it.
         if (selected in ends.indices) {
@@ -161,9 +161,9 @@ internal class WaveView(context: Context) : View(context) {
             paint.color = BankColours.of(selected)
             paint.strokeWidth = 1.5f * density
             canvas.drawLine(x, top, x, h, paint)
-            val r = RectF(x - 22 * density, h - 18 * density, x, h)
+            val r = RectF(x - 44 * density, h - TAB_H * density, x, h)
             canvas.drawRoundRect(r, 4 * density, 4 * density, paint)
-            canvas.drawText("end", r.centerX(), h - 5 * density, text)
+            canvas.drawText("◀ end", r.centerX(), h - 7 * density, text)
         }
         if (playhead >= 0) {
             paint.color = 0xFFFFFFFF.toInt()
@@ -248,7 +248,7 @@ internal class WaveView(context: Context) : View(context) {
     /** Whether the finger is on the selected slice's end tab (bottom of the wave). */
     private fun nearEnd(x: Float, y: Float): Boolean {
         if (selected !in ends.indices || y < height * 0.6f) return false
-        return abs(xOf(ends[selected]) - 11 * density - x) < 24 * density
+        return abs(xOf(ends[selected]) - 22 * density - x) < 30 * density
     }
 
     /** Whether a frame is on a pad (inside a slice). */
@@ -261,9 +261,9 @@ internal class WaveView(context: Context) : View(context) {
     private fun nearestCut(x: Float, y: Float): Int {
         if (y > height * 0.6f) return -1
         var best = -1
-        var bestD = 24 * density
+        var bestD = 26 * density
         for ((i, c) in cuts.withIndex()) {
-            val cx = xOf(c) + 8 * density // the tab sits just right of the line
+            val cx = xOf(c) + 12 * density // the tab sits just right of the line
             val d = abs(cx - x)
             if (d < bestD) { bestD = d; best = i }
         }
@@ -272,6 +272,8 @@ internal class WaveView(context: Context) : View(context) {
 
     private companion object {
         const val BLOCK = 64
+        /** Height of the cut tabs (top) and the end tab (bottom), in dp. */
+        const val TAB_H = 24
         const val MIN_GAP = Kit.RATE / 100L // cuts stay 10 ms apart
     }
 }

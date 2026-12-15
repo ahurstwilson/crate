@@ -42,6 +42,7 @@ class EditActivity : CrateActivity() {
     private var playingEdit = true
     private var playStartBeat = 0.0
     private val undo = ArrayList<String>()
+    private val redo = ArrayList<String>()
     private var selected = 0
     private var selectedSection = -1
     private var snapBeats = 4.0 // a bar
@@ -60,6 +61,7 @@ class EditActivity : CrateActivity() {
     private lateinit var fadeButton: Button
     private lateinit var snapButton: Button
     private lateinit var undoButton: Button
+    private lateinit var redoButton: Button
     private lateinit var exportText: TextView
 
     private val tick = object : Runnable {
@@ -143,6 +145,7 @@ class EditActivity : CrateActivity() {
         fadeButton = ui.button("") { cycleFade() }
         snapButton = ui.button("") { snapBeats = if (snapBeats == 4.0) 1.0 else 4.0; showBlock() }
         undoButton = ui.button("Undo") { undo() }
+        redoButton = ui.button("Redo") { redo() }
         exportText = ui.text("", 13f, 0.8f)
 
         content.addView(ui.heading("The original"))
@@ -169,7 +172,7 @@ class EditActivity : CrateActivity() {
         content.addView(ui.text("Shorter and Longer change its end; Earlier and Later move which part of the original it plays. Each by one bar or beat (Snap).", 12f, 0.6f))
         content.addView(joinButton)
         content.addView(fadeButton)
-        content.addView(undoButton)
+        content.addView(ui.row(undoButton, redoButton))
 
         content.addView(ui.heading("Beat grid"))
         content.addView(gridText)
@@ -202,6 +205,7 @@ class EditActivity : CrateActivity() {
             (if (from.isNotBlank()) " · from $from" else "") + "\nTap the name to rename."
         gridText.text = "${"%.2f".format(edit.bpm)} BPM, ${edit.beatsPerBar} beats a bar. The first \"one\" is at ${"%.2f".format(edit.firstBeat.toDouble() / edit.sampleRate)} s."
         undoButton.isEnabled = undo.isNotEmpty()
+        redoButton.isEnabled = redo.isNotEmpty()
         fadeButton.text = "Fade out at the end: " + when (edit.fadeOutBeats) { 0.0 -> "none"; else -> "${bars(edit.fadeOutBeats)} bars" }
         showBlock()
         showSection()
@@ -245,6 +249,7 @@ class EditActivity : CrateActivity() {
     private fun change(block: () -> Unit) {
         undo.add(edit.toJson().toString())
         if (undo.size > 500) undo.removeAt(0)
+        redo.clear()
         block()
         afterChange()
     }
@@ -257,7 +262,19 @@ class EditActivity : CrateActivity() {
 
     private fun undo() {
         val last = undo.removeLastOrNull() ?: return
-        val old = Edit.fromData(last)
+        redo.add(edit.toJson().toString())
+        restore(last)
+    }
+
+    /** Puts back a change that Undo took away. Any new change clears what Redo can do. */
+    private fun redo() {
+        val next = redo.removeLastOrNull() ?: return
+        undo.add(edit.toJson().toString())
+        restore(next)
+    }
+
+    private fun restore(data: String) {
+        val old = Edit.fromData(data)
         edit.bpm = old.bpm; edit.firstBeat = old.firstBeat; edit.beatsPerBar = old.beatsPerBar
         edit.fadeInBeats = old.fadeInBeats; edit.fadeOutBeats = old.fadeOutBeats
         edit.sections.clear(); edit.sections.addAll(old.sections)

@@ -3,6 +3,8 @@ package app.crate.feature.sampler
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -12,6 +14,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.text.InputType
 import android.util.Log
+import android.view.OrientationEventListener
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
@@ -21,6 +24,10 @@ import android.widget.ListView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import app.crate.core.audio.AudioDevices
 import app.crate.core.audio.AudioEngine
 import app.crate.core.bugreport.CrateActivity
@@ -72,6 +79,26 @@ class KitActivity : CrateActivity() {
     private lateinit var pushText: TextView
     private lateinit var exportText: TextView
     private lateinit var content: LinearLayout
+    private lateinit var root: View
+
+    // ---------------------------------------------------------------- the wave, big or small
+
+    /** The wave and its buttons: the only part shown when the phone is sideways (big wave). */
+    private lateinit var waveBox: LinearLayout
+    private lateinit var controls: LinearLayout
+    private lateinit var trimRow: LinearLayout
+    private lateinit var bigButton: Button
+    private lateinit var positionText: TextView
+    private val helpTexts = ArrayList<View>()
+    private var bigWave = false
+    /** What big-wave mode hid, to show again after. */
+    private val hiddenForBig = ArrayList<View>()
+    private var uprightWatch: OrientationEventListener? = null
+    private val backFromBig = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = leaveBig(byButton = true)
+    }
+    private lateinit var chokeBox: LinearLayout
+    private lateinit var moreButton: Button
 
     // ---------------------------------------------------------------- note mode
 
@@ -127,7 +154,12 @@ class KitActivity : CrateActivity() {
         nameText = ui.title("…").apply { setOnClickListener { rename() } }
         infoText = ui.text("Opening…", 13f, 0.7f)
         content = ui.column().apply { visibility = View.GONE }
-        setContentView(ui.page(nameText, infoText, content))
+        root = ui.page(nameText, infoText, content)
+        setContentView(root)
+        root.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top != oldBottom - oldTop) fitWave()
+        }
+        onBackPressedDispatcher.addCallback(this, backFromBig)
         load()
     }
 
@@ -141,6 +173,8 @@ class KitActivity : CrateActivity() {
     }
 
     override fun onStop() {
+        uprightWatch?.disable()
+        uprightWatch = null
         visible = false
         main.removeCallbacks(tick)
         getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(deviceWatch)
@@ -512,18 +546,31 @@ class KitActivity : CrateActivity() {
                     val i = sliceAt(frame)
                     if (i < 0) return
                     select(i)
-                    AudioEngine.Sampler.hit(i, System.nanoTime())
-                    // Hold and loop pads play until let go: let go when the slice has played once.
-                    val slice = kit.slices()[i]
-                    val ms = ((slice.last - slice.first) * 1000 / Kit.RATE).coerceIn(100, 4000)
-                    main.postDelayed({ AudioEngine.Sampler.release(i) }, ms)
+                    preview(i)
                 }
                 override fun onLongPress(frame: Long) = addCut(frame)
                 override fun onCutMoved(index: Int, frame: Long) = moveCut(index, frame)
                 override fun onEndMoved(index: Int, frame: Long) = moveEnd(index, frame)
             }
         }
+        wave.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(SMALL_WAVE_DP))
         undoButton = ui.button("Undo") { undo() }.apply { isEnabled = false }
+        bigButton = ui.button("Big wave") { if (bigWave) leaveBig(byButton = true) else { requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE; enterBig() } }
+        positionText = ui.text("", 13f, 0.8f)
+        trimRow = ui.row(ui.button("Trim silence") { trimSilence() }, ui.button("Untrim") { untrim() })
+        controls = ui.column(
+            ui.row(ui.button("− Zoom") { wave.zoomBy(0.5f) }, ui.button("+ Zoom") { wave.zoomBy(2f) }, undoButton, bigButton),
+            ui.row(ui.button("◀ Start") { nudgeStart(-NUDGE_MS) }, ui.button("Start ▶") { nudgeStart(NUDGE_MS) },
+                ui.button("◀ End") { nudgeEnd(-NUDGE_MS) }, ui.button("End ▶") { nudgeEnd(NUDGE_MS) }),
+            trimRow,
+        )
+        helpTexts.clear()
+        helpTexts += ui.text("Tap the wave to play that slice. Long-press to add a cut. Drag a cut's tab (top) to move where a pad starts, " +
+            "or the picked pad's \"end\" tab (bottom) to move where it stops. Pinch to zoom. Grey isn't on any pad.\n" +
+            "◀ ▶ Start and End nudge the picked pad by $NUDGE_MS ms and play it. Turn the phone sideways, or tap Big wave, for a bigger wave.", 12f, 0.6f)
+        helpTexts += ui.text("Trim silence cuts the dead air at the start and end of the whole sound. Pad A1's start is where the sound starts, " +
+            "and the last pad's end is where it ends: nudge or drag those to fine-tune.", 12f, 0.6f)
+        waveBox = ui.column(wave, positionText, controls, helpTexts[0], ui.gap(4), helpTexts[1])
 
         cutBox = ui.column()
         val cutRow = ui.row(*listOf(Kit.HITS to "Hits", Kit.EQUAL to "Equal", Kit.BEAT to "Beat", Kit.HAND to "By hand").map { (k, label) ->
@@ -589,18 +636,30 @@ class KitActivity : CrateActivity() {
         val chokeRow = ui.row(*(0..4).map { g ->
             ui.button(if (g == 0) "Off" else "$g") { changePad { it.choke = g } }.also { chokeButtons += it }
         }.toTypedArray())
-        reverseButton = ui.button("Reverse") { changePad { it.reverse = !it.reverse } }
+        reverseButton = ui.button("Reverse") {
+            changePad { it.reverse = !it.reverse }
+            // Play it straight away, so the change can be heard.
+            preview(selectedPad)
+            if (kit.pads[selectedPad].reverse) toast("Plays backwards now. A drum hit with a quiet tail plays the quiet part first, then the hit.")
+        }
+        chokeBox = ui.column(
+            ui.text("Stops each other: group", 14f),
+            chokeRow,
+            ui.text("Pads in the same group can't sound at once: hitting one stops the other. Use it for an open and a closed hi-hat, " +
+                "or vocal chops that shouldn't talk over each other. Off: the pad plays over anything.", 12f, 0.6f),
+        ).apply { visibility = View.GONE }
+        moreButton = ui.button("More ▸") {
+            val open = chokeBox.visibility != View.VISIBLE
+            chokeBox.visibility = if (open) View.VISIBLE else View.GONE
+            moreButton.text = if (open) "Less ▾" else "More ▸"
+        }
 
         pushText = ui.text("Looking for Push 2…", 13f, 0.7f)
         exportText = ui.text("", 13f, 0.8f)
 
         content.addView(soundText)
         content.addView(ui.gap(6))
-        content.addView(wave)
-        content.addView(ui.row(ui.button("− Zoom") { wave.zoomBy(0.5f) }, ui.button("+ Zoom") { wave.zoomBy(2f) }, undoButton))
-        content.addView(ui.text("Tap the wave to play that slice. Long-press to add a cut. Drag a cut's tab (top) to move it, or the end tab (bottom) to trim where that slice stops. Pinch to zoom. Grey isn't on any pad.", 12f, 0.6f))
-        content.addView(ui.row(ui.button("Trim silence") { trimSilence() }, ui.button("Untrim") { untrim() }))
-        content.addView(ui.text("Trim silence cuts off dead space at the start and end. Fine-tune by dragging the first cut (the start) and the last slice's end tab (the end).", 12f, 0.6f))
+        content.addView(waveBox)
         content.addView(ui.heading("Cut by"))
         content.addView(cutRow)
         content.addView(cutBox)
@@ -615,9 +674,9 @@ class KitActivity : CrateActivity() {
         content.addView(ui.text("One-shot plays to the end. Hold plays while you hold. Loop goes round while you hold.", 12f, 0.6f))
         sliders.forEach { content.addView(it.view) }
         content.addView(reverseButton)
-        content.addView(ui.text("Cut-off group: pads in the same group stop each other (open and closed hi-hat, say).", 12f, 0.6f))
-        content.addView(chokeRow)
         content.addView(ui.button("Remove this pad's cut (joins it to the slice before)") { removeCut(selectedPad) })
+        content.addView(moreButton)
+        content.addView(chokeBox)
         content.addView(ui.heading("Push 2"))
         content.addView(pushText)
         content.addView(ui.heading("Kit"))
@@ -629,6 +688,7 @@ class KitActivity : CrateActivity() {
         showCuts()
         select(0)
         showNoteMode()
+        if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) enterBig()
     }
 
     /** One labelled slider for a pad setting. */
@@ -685,7 +745,12 @@ class KitActivity : CrateActivity() {
         val p = kit.pads[selectedPad]
         val slice = kit.slices().getOrNull(selectedPad)
         padHeading.text = "Pad ${Kit.padName(selectedPad)}" +
-            (slice?.let { " · %.2f s".format((it.last - it.first + 1) / Kit.RATE.toDouble()) } ?: " · empty")
+            (slice?.let { " · %.2f s".format((it.last - it.first + 1) / Kit.RATE.toDouble()) } ?: " · empty") +
+            (if (p.choke > 0) " · stops others in group ${p.choke}" else "")
+        positionText.text = slice?.let {
+            "Pad ${Kit.padName(selectedPad)} starts at %.3f s and ends at %.3f s.".format(it.first / Kit.RATE.toDouble(), (it.last + 1) / Kit.RATE.toDouble())
+        } ?: "Pad ${Kit.padName(selectedPad)} is empty."
+        if (moreButton.text.startsWith("More")) moreButton.text = if (p.choke > 0) "More ▸ (group ${p.choke})" else "More ▸"
         sliders.forEach { it.show(p) }
         modeButtons.forEachIndexed { i, b -> mark(b, i == p.mode) }
         chokeButtons.forEachIndexed { i, b -> mark(b, i == p.choke) }
@@ -837,6 +902,122 @@ class KitActivity : CrateActivity() {
         select(index)
     }
 
+    /** Moves where the picked pad starts by [ms] (pad A1: where the whole sound starts), then plays it. */
+    private fun nudgeStart(ms: Int) {
+        val slices = kit.slices()
+        val i = selectedPad
+        if (i !in slices.indices) return toast("Pick a pad with a slice first.")
+        val lo = if (i == 0) 0L else slices[i - 1].first + Kit.MIN_SLICE + 1
+        val hi = slices[i].last - Kit.MIN_SLICE
+        val at = (slices[i].first + ms * Kit.RATE / 1000L).coerceIn(lo, maxOf(lo, hi))
+        if (at == slices[i].first) return toast(if (ms < 0) "It can't start any earlier." else "It can't start any later.")
+        moveCut(i, at)
+        preview(i)
+    }
+
+    /** Moves where the picked pad stops by [ms] (the last pad: where the whole sound ends), then plays it. */
+    private fun nudgeEnd(ms: Int) {
+        val slices = kit.slices()
+        val i = selectedPad
+        if (i !in slices.indices) return toast("Pick a pad with a slice first.")
+        val end = slices[i].last + 1
+        val hi = if (i + 1 < slices.size) slices[i + 1].first else kit.frames
+        val at = (end + ms * Kit.RATE / 1000L).coerceIn(slices[i].first + Kit.MIN_SLICE + 1, hi)
+        if (at == end) return toast(if (ms < 0) "It can't stop any earlier." else "It can't go past the next pad's start.")
+        moveEnd(i, at)
+        preview(i)
+    }
+
+    /** Plays one pad as if tapped; Hold and Loop pads are let go once the slice has played once. */
+    private fun preview(pad: Int) {
+        val slice = kit.slices().getOrNull(pad) ?: return
+        if (!soundOn) startSound()
+        AudioEngine.Sampler.hit(pad, System.nanoTime())
+        val ms = ((slice.last - slice.first) * 1000 / Kit.RATE).coerceIn(100, 4000)
+        main.postDelayed({ AudioEngine.Sampler.release(pad) }, ms)
+    }
+
+    // ---------------------------------------------------------------- big wave (phone sideways)
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (!::waveBox.isInitialized) return
+        if (newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE) enterBig() else leaveBig(byButton = false)
+    }
+
+    /** Only the wave and its buttons, filling the screen. */
+    private fun enterBig() {
+        if (bigWave) return fitWave()
+        bigWave = true
+        backFromBig.isEnabled = true
+        hiddenForBig.clear()
+        val toHide = listOf(nameText, infoText) + (0 until content.childCount).map { content.getChildAt(it) }.filter { it !== waveBox } +
+            helpTexts + trimRow
+        toHide.filter { it.visibility == View.VISIBLE }.forEach { it.visibility = View.GONE; hiddenForBig += it }
+        layOutControls(across = true)
+        bigButton.text = "Done"
+        (content.parent as? View)?.setPadding(ui.dp(12), ui.dp(4), ui.dp(12), ui.dp(76))
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+        root.scrollTo(0, 0)
+        fitWave()
+    }
+
+    /**
+     * Back to the whole screen. From Done or Back the phone goes upright, then follows the phone
+     * again once it's held upright (so turning it sideways later brings the big wave back).
+     */
+    private fun leaveBig(byButton: Boolean) {
+        if (!bigWave) return
+        bigWave = false
+        backFromBig.isEnabled = false
+        hiddenForBig.forEach { it.visibility = View.VISIBLE }
+        hiddenForBig.clear()
+        layOutControls(across = false)
+        bigButton.text = "Big wave"
+        (content.parent as? View)?.setPadding(ui.dp(20), ui.dp(20), ui.dp(20), ui.dp(96))
+        WindowCompat.getInsetsController(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
+        fitWave()
+        if (byButton) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            uprightWatch?.disable()
+            uprightWatch = object : OrientationEventListener(this) {
+                override fun onOrientationChanged(degrees: Int) {
+                    if (degrees == OrientationEventListener.ORIENTATION_UNKNOWN || degrees in 30..330) return
+                    disable()
+                    uprightWatch = null
+                    requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                }
+            }.also { it.enable() }
+        }
+    }
+
+    /** The button rows: one under another, or side by side in one line when the wave is big. */
+    private fun layOutControls(across: Boolean) {
+        controls.orientation = if (across) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        for (i in 0 until controls.childCount) {
+            controls.getChildAt(i).layoutParams = if (across) LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            else LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        }
+    }
+
+    /** The wave's height: normal, or as tall as the sideways screen allows. */
+    private fun fitWave() {
+        if (!::wave.isInitialized) return
+        root.post {
+            val lp = wave.layoutParams ?: return@post
+            val want = if (!bigWave) ui.dp(SMALL_WAVE_DP) else {
+                val page = content.parent as View
+                val free = root.height - root.paddingTop - root.paddingBottom - page.paddingTop - page.paddingBottom -
+                    controls.height - positionText.height - ui.dp(4)
+                maxOf(ui.dp(SMALL_WAVE_DP), free)
+            }
+            if (lp.height != want) { lp.height = want; wave.layoutParams = lp }
+        }
+    }
+
     private fun removeCut(pad: Int) {
         val sorted = kit.cuts.sorted()
         if (pad !in sorted.indices) return
@@ -855,8 +1036,10 @@ class KitActivity : CrateActivity() {
                 kit.trimStart = range.first
                 kit.trimEnd = range.last + 1
                 if (kit.cutBy == Kit.HAND) change(remember = false) {} else recut(remember = false)
-                val cut = (range.first + kit.frames - range.last - 1) * 1000 / Kit.RATE
-                toast(if (cut < 50) "No silence to trim." else "Trimmed %.1f s of silence.".format(cut / 1000.0))
+                val fromStart = range.first / Kit.RATE.toDouble()
+                val fromEnd = (kit.frames - range.last - 1) / Kit.RATE.toDouble()
+                toast(if (fromStart + fromEnd < 0.05) "No silence to trim."
+                    else "Cut %.1f s from the start and %.1f s from the end. Nudge or drag to fine-tune.".format(fromStart, fromEnd))
             }
         }
     }
@@ -1048,6 +1231,9 @@ class KitActivity : CrateActivity() {
         /** Screen cells' note ids start after Push's 64 cells. */
         private const val SCREEN_CELLS = 64
         private const val MAX_OCTAVE = 2
+        /** How far ◀ ▶ Start and End move a pad's start or end. */
+        private const val NUDGE_MS = 10
+        private const val SMALL_WAVE_DP = 170
         /** Below this, a slice's key is too unclear to use. */
         private const val KEY_SURE = 0.1
         /** The kit whose sound is in the engine now. */
