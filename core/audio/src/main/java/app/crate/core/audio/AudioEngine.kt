@@ -136,7 +136,7 @@ object AudioEngine {
         const val FILTER = 6   // -1 low-pass .. 0 off .. 1 high-pass
         const val MODE = 7     // 0 one-shot, 1 hold, 2 loop
         const val CHOKE = 8    // 0 none, 1..4
-        const val SYNTH = 9    // 0 the slice; 1 bass, 2 keys, 3 pad, 4 pluck (synth.h)
+        const val SYNTH = 9    // 0 the slice; 1 bass, 2 keys, 3 pad, 4 pluck, 5 808, 6 organ, 7 brass, 8 strings, 9 lead, 10 bell (synth.h)
         const val TONE = 10    // synth: -1 darker .. 0 as designed .. 1 brighter
         const val CHARACTER = 11 // synth: 0 clean .. 1 rich
         const val PARAMS = 12

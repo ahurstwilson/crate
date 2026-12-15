@@ -184,7 +184,7 @@ constexpr int kVoices = 32;
 // 0 pitch (semitones), 1 volume (0..2, 1 = as recorded), 2 pan (-1..1), 3 reverse (0/1),
 // 4 attack ms, 5 release ms, 6 filter (-1 low-pass .. 0 off .. 1 high-pass),
 // 7 mode (0 one-shot, 1 hold, 2 loop), 8 choke group (0 none, 1..4),
-// 9 synth (0 the slice, 1 bass, 2 keys, 3 pad, 4 pluck), 10 synth tone (-1..1), 11 synth character (0..1)
+// 9 synth (0 the slice, 1 bass, 2 keys, 3 pad, 4 pluck, 5 808, 6 organ, 7 brass, 8 strings, 9 lead, 10 bell), 10 synth tone (-1..1), 11 synth character (0..1)
 constexpr int kParams = 12;
 enum { kPitch, kVolume, kPan, kReverse, kAttack, kRelease, kFilter, kMode, kChoke, kSynth, kTone, kCharacter };
 constexpr float kSynthOneShotFrames = kRate * 0.5f;  // a synth pad set to one-shot plays a half-second note

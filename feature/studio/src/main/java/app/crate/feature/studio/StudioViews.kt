@@ -52,11 +52,13 @@ class SongPlayer {
             .build()
         track = t
         running = true
-        t.play()
         worker = thread(name = "song-play") {
             var at = startFrame
             val block = 4096
             try {
+                render.prepare()
+                if (!running) return@thread
+                t.play()
                 while (running && at < render.length) {
                     val n = minOf(block.toLong(), render.length - at).toInt()
                     val buf = render.render(at, n)
@@ -217,10 +219,9 @@ class TimelineView(context: Context) : View(context) {
                     val stepPx = pxPerBeat / 4
                     if (n > 0 && stepPx >= 2 * density) {
                         paint.color = 0xAAFFFFFF.toInt()
-                        val rows = p.rows
                         val y = r.bottom - 8 * density
                         for (k in 0 until c.repeats) for (s in 0 until n) {
-                            if (rows.none { it.hit(s) }) continue
+                            if (!p.startsAt(s)) continue
                             val x = xOf(c.at + (k * n + s) / 4.0)
                             if (x < r.left || x > r.right) continue
                             canvas.drawRect(x + stepPx * 0.2f, y - 6 * density, x + stepPx * 0.8f, y, paint)
@@ -468,5 +469,158 @@ class PatternView(context: Context) : View(context) {
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> painting = false
         }
         return true
+    }
+}
+
+/**
+ * A tune's grid, one bar at a time ([bar]): one row per note of the note set, highest at the top,
+ * [ROWS] rows from [low] up (two octaves). Home notes are tinted blue, as in the Sampler's Notes
+ * mode. Tap a square to put a note there ([newLength] squares long); drag along the row from an
+ * empty square to make it as long as the drag. Tap a note to take it away. Chord notes show their
+ * other two notes fainter. Tap a row's label to hear that note.
+ */
+@SuppressLint("ClickableViewAccessibility")
+class TuneView(context: Context) : View(context) {
+    interface Listener {
+        fun onAdd(note: TuneNote)
+        fun onRemove(note: TuneNote)
+        fun onRowTap(degree: Int)
+    }
+
+    var listener: Listener? = null
+    var tune: Tune? = null
+        set(v) { field = v; invalidate() }
+    var stepsPerBar = 16
+    /** How many steps the pattern has in all (notes are kept inside it). */
+    var totalSteps = 16
+    var bar = 0
+        set(v) { field = v; invalidate() }
+    /** The lowest note-set step shown (0 = the home note). */
+    var low = 0
+        set(v) { field = v; invalidate() }
+    var newLength = 2
+    var chords = false
+    var colour = 0xFF3F6FD8.toInt()
+    var playStep = -1
+        set(v) { if (v != field) { field = v; invalidate() } }
+
+    private val density = context.resources.displayMetrics.density
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 11 * density; typeface = Typeface.DEFAULT_BOLD; color = 0xFFFFFFFF.toInt() }
+    private val labelW = 44 * density
+    private val rowH = 26 * density
+
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), (ROWS * rowH + 2 * density).roundToInt())
+
+    private val cellW: Float get() = (width - labelW) / stepsPerBar
+
+    private fun degreeOf(row: Int) = low + (ROWS - 1 - row)
+    private fun rowOf(degree: Int) = ROWS - 1 - (degree - low)
+
+    override fun onDraw(canvas: Canvas) {
+        val t = tune ?: return
+        val gap = 2 * density
+        for (row in 0 until ROWS) {
+            val d = degreeOf(row)
+            val top = row * rowH
+            val home = Math.floorMod(d, 7) == 0
+            paint.style = Paint.Style.FILL
+            paint.color = if (home) 0x553F6FD8 else 0x14FFFFFF
+            canvas.drawRoundRect(RectF(0f, top + gap / 2, labelW - gap, top + rowH - gap / 2), 4 * density, 4 * density, paint)
+            if (home) canvas.drawText("home", 6 * density, top + rowH / 2 + 4 * density, label)
+            for (s in 0 until stepsPerBar) {
+                val x = labelW + s * cellW
+                paint.color = when {
+                    bar * stepsPerBar + s == playStep -> 0x55FF5252
+                    home -> if (s % 4 == 0) 0x403F6FD8 else 0x283F6FD8
+                    s % 4 == 0 -> 0x2EFFFFFF
+                    else -> 0x14FFFFFF
+                }
+                canvas.drawRect(x + gap / 2, top + gap / 2, x + cellW - gap / 2, top + rowH - gap / 2, paint)
+            }
+        }
+        // Notes: the main note solid, a chord's other two fainter.
+        val from = bar * stepsPerBar
+        val until = from + stepsPerBar
+        for (n in t.notes + listOfNotNull(pending)) {
+            if (n.step >= until || n.step + n.length <= from) continue
+            val a = maxOf(n.step, from) - from
+            val b = minOf(n.step + n.length, until) - from
+            for ((i, d) in t.degrees(n).withIndex()) {
+                val row = rowOf(d)
+                if (row !in 0 until ROWS) continue
+                val top = row * rowH
+                paint.color = colour
+                paint.alpha = if (n === pending) 150 else if (i == 0) 255 else 110
+                val r = RectF(labelW + a * cellW + gap / 2, top + gap, labelW + b * cellW - gap / 2, top + rowH - gap)
+                canvas.drawRoundRect(r, 4 * density, 4 * density, paint)
+                if (i == 0 && n.step >= from) {
+                    // A brighter mark where the note starts.
+                    paint.color = 0xCCFFFFFF.toInt()
+                    canvas.drawRect(r.left, r.top, r.left + 3 * density, r.bottom, paint)
+                }
+            }
+        }
+    }
+
+    private var downRow = -1
+    private var downStep = -1
+    private var hitNote: TuneNote? = null
+    private var pending: TuneNote? = null
+    private var moved = false
+
+    private fun cellAt(x: Float, y: Float): Pair<Int, Int> {
+        val r = floor(y / rowH).toInt()
+        if (r !in 0 until ROWS) return -1 to -1
+        if (x < labelW) return r to -1
+        return r to floor((x - labelW) / cellW).toInt().coerceIn(0, stepsPerBar - 1)
+    }
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        val t = tune ?: return false
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                val (r, s) = cellAt(e.x, e.y)
+                if (r < 0) return false
+                if (s < 0) { listener?.onRowTap(degreeOf(r)); return true }
+                parent?.requestDisallowInterceptTouchEvent(true)
+                downRow = r
+                downStep = bar * stepsPerBar + s
+                moved = false
+                val d = degreeOf(r)
+                hitNote = t.notes.lastOrNull { it.degree == d && it.covers(downStep) }
+                pending = if (hitNote == null) TuneNote(downStep, d, 1, chords) else null
+                invalidate()
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val p = pending ?: return true
+                val (_, s) = cellAt(e.x, minOf(maxOf(e.y, 0f), ROWS * rowH - 1))
+                if (s < 0) return true
+                val end = bar * stepsPerBar + s
+                if (end != downStep) moved = true
+                val len = (end - downStep + 1).coerceIn(1, Tune.MAX_LENGTH)
+                if (len != p.length) { pending = p.copy(length = len); invalidate() }
+            }
+            MotionEvent.ACTION_UP -> {
+                val p = pending
+                val h = hitNote
+                pending = null
+                hitNote = null
+                if (p != null) {
+                    val len = (if (moved) p.length else newLength).coerceIn(1, maxOf(1, totalSteps - p.step))
+                    listener?.onAdd(p.copy(length = len))
+                } else if (h != null) listener?.onRemove(h)
+                invalidate()
+            }
+            MotionEvent.ACTION_CANCEL -> { pending = null; hitNote = null; invalidate() }
+        }
+        return true
+    }
+
+    companion object {
+        /** Two octaves of the note set. */
+        const val ROWS = 15
+        const val LOWEST = -14
+        const val HIGHEST = 14
     }
 }

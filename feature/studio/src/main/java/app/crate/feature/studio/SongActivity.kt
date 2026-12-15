@@ -25,6 +25,7 @@ import app.crate.feature.recorder.Tracklist
 import app.crate.feature.recorder.Ui
 import app.crate.feature.sampler.Kit
 import app.crate.feature.sampler.KitStore
+import app.crate.feature.sampler.PadSettings
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 import kotlin.math.abs
@@ -52,6 +53,12 @@ class SongActivity : CrateActivity() {
     private var loopClip: Clip? = null
     private var patternBar = 0
     private var pickedRow = 0
+    /** Tunes: the lowest note shown, how long new notes are, and whether they're chords. */
+    private var tuneLow = 0
+    private var newLength = 2
+    private var chordNotes = false
+    /** Works out new tune notes in the background, so playing doesn't wait for them. */
+    private val warmer = Executors.newSingleThreadExecutor { Thread(it, "tune-warm").apply { priority = Thread.MIN_PRIORITY } }
     private val undo = ArrayList<String>()
     private val redo = ArrayList<String>()
     private var pickedTrack = 0
@@ -90,6 +97,15 @@ class SongActivity : CrateActivity() {
     private lateinit var rowText: TextView
     private lateinit var rowVolume: Slider
     private lateinit var exportText: TextView
+    private val drumViews = ArrayList<View>()
+    private val tuneViews = ArrayList<View>()
+    private lateinit var tuneView: TuneView
+    private lateinit var tuneSoundText: TextView
+    private lateinit var lengthNotesButton: Button
+    private lateinit var chordsButton: Button
+    private lateinit var noteSetButton: Button
+    private lateinit var toneSlider: Slider
+    private lateinit var characterSlider: Slider
 
     private val pickFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) addFromFile(uri) }
 
@@ -104,7 +120,11 @@ class SongActivity : CrateActivity() {
                     timeline.playhead = beat
                     timeText.text = "Playing: bar ${(beat / song.beatsPerBar).toInt() + 1} · ${Tracklist.time((player.positionFrames * 1000 / Song.RATE))}"
                 } else timeline.playhead = -1.0
-                if (::patternView.isInitialized) patternView.playStep = playingStep()
+                if (::patternView.isInitialized) {
+                    val step = playingStep()
+                    patternView.playStep = step
+                    tuneView.playStep = step
+                }
             }
             main.postDelayed(this, 50)
         }
@@ -137,6 +157,7 @@ class SongActivity : CrateActivity() {
         preview.stop()
         readers.values.forEach { runCatching { it.close() } }
         io.shutdown()
+        warmer.shutdownNow()
         super.onDestroy()
     }
 
@@ -230,19 +251,73 @@ class SongActivity : CrateActivity() {
         rowVolume = Slider("Row volume", 200, { pattern()?.rows?.getOrNull(pickedRow)?.volume?.times(100)?.roundToInt() ?: 100 }) { v ->
             pattern()?.rows?.getOrNull(pickedRow)?.volume = v / 100f
         }
-        patternBox = ui.column(
-            patternHeading,
-            patternText,
+        tuneView = TuneView(this).apply {
+            listener = object : TuneView.Listener {
+                override fun onAdd(note: TuneNote) {
+                    val t = tune() ?: return
+                    remember()
+                    t.notes = (t.notes + note).sortedBy { it.step }
+                    if (!player.isPlaying) hearNote(note.degree, note.chord, note.length)
+                    tuneEdited()
+                }
+                override fun onRemove(note: TuneNote) {
+                    val t = tune() ?: return
+                    remember()
+                    t.notes = t.notes.filter { it !== note }
+                    tuneEdited()
+                }
+                override fun onRowTap(degree: Int) = hearNote(degree, chordNotes, 4)
+            }
+        }
+        tuneSoundText = ui.text("", 14f)
+        lengthNotesButton = ui.button("") { newLength = NOTE_LENGTHS.getOrElse(NOTE_LENGTHS.indexOf(newLength) + 1) { NOTE_LENGTHS[0] }; showTune() }
+        chordsButton = ui.button("Chords") { chordNotes = !chordNotes; showTune() }
+        noteSetButton = ui.button("") { val t = tune() ?: return@button; tuneChange { t.minor = !t.minor } }
+        toneSlider = Slider("Tone", 200, { ((tune()?.sound?.tone ?: 0f) * 100 + 100).roundToInt() }) { v ->
+            tune()?.let { t -> t.sound = t.sound.changed { it.tone = ((v - 100) / 100f).let { x -> if (abs(x) < 0.03f) 0f else x } }; warmTune() }
+        }
+        characterSlider = Slider("Character", 100, { ((tune()?.sound?.character ?: 0.3f) * 100).roundToInt() }) { v ->
+            tune()?.let { t -> t.sound = t.sound.changed { it.character = v / 100f }; warmTune() }
+        }
+        drumViews += listOf(
             ui.text("Tap a square to put a hit there (tap again to take it away); drag along to do several. Each square is a 16th note; " +
                 "the brighter ones start each beat. Tap a pad's name to hear it.", 12f, 0.6f),
             patternView,
+        )
+        tuneViews += listOf(
+            ui.text("Tap a square to put a note there; drag along the row from an empty square for a longer note. Tap a note to take it away. " +
+                "Higher rows are higher notes, and every row works with the others; blue rows are the home note. Tap \"home\" (or any row's left end) to hear it.", 12f, 0.6f),
+            tuneView,
+            ui.row(ui.button("▲ Higher") { tuneLow = (tuneLow + 7).coerceAtMost(TuneView.HIGHEST); showTune() },
+                ui.button("▼ Lower") { tuneLow = (tuneLow - 7).coerceAtLeast(TuneView.LOWEST); showTune() }, chordsButton),
+            lengthNotesButton,
+        )
+        val drumEnd = listOf(
+            rowText,
+            rowVolume.view,
+            ui.row(ui.button("+ Pad rows") { addRows() }, ui.button("Remove row") { removeRow() }),
+        )
+        drumViews += drumEnd
+        val tuneEnd = listOf(
+            tuneSoundText,
+            ui.row(ui.button("Sound…") { chooseTuneSound() }, ui.button("Pitch −") { tunePitch(-1) }, ui.button("Pitch +") { tunePitch(1) }),
+            noteSetButton,
+            ui.text("Pitch moves every note up or down, to fit a record by ear. The dark note set sounds sadder; the notes stay where they are on the grid.", 12f, 0.6f),
+            toneSlider.view,
+            characterSlider.view,
+        )
+        tuneViews += tuneEnd
+        patternBox = ui.column(
+            patternHeading,
+            patternText,
+            *drumViews.take(2).toTypedArray(),
+            *tuneViews.take(4).toTypedArray(),
             barRow,
             ui.row(loopButton, lengthButton, ui.button("Clear bar") { clearBar() }),
             swingSlider.view,
             ui.text("Swing pushes every second 16th note a little late, for a looser, shuffled feel.", 12f, 0.6f),
-            rowText,
-            rowVolume.view,
-            ui.row(ui.button("+ Pad rows") { addRows() }, ui.button("Remove row") { removeRow() }),
+            *drumEnd.toTypedArray(),
+            *tuneEnd.toTypedArray(),
         )
 
         clipBox = ui.column(
@@ -268,7 +343,7 @@ class SongActivity : CrateActivity() {
         content.addView(trackText)
         content.addView(ui.text("Add a clip at the cursor, on this track:", 14f, 0.8f))
         content.addView(ui.row(ui.button("An edit") { addFromEdit() }, ui.button("A kit pad") { addFromKit() }, ui.button("A sound file") { if (!busy) pickFile.launch(arrayOf("audio/*")) }))
-        content.addView(ui.row(ui.button("A pattern") { addPattern() }))
+        content.addView(ui.row(ui.button("A pattern") { addPattern() }, ui.button("A tune") { addTune() }))
         content.addView(statusText)
         content.addView(trackVolume.view)
         content.addView(trackPan.view)
@@ -386,21 +461,123 @@ class SongActivity : CrateActivity() {
         if (p == null) { if (looping) stopPlaying(); return }
         if (looping && loopClip?.pattern !== p) stopPlaying()
         patternBar = patternBar.coerceIn(0, p.bars - 1)
-        pickedRow = pickedRow.coerceIn(0, maxOf(0, p.rows.size - 1))
-        patternView.stepsPerBar = Pattern.stepsPerBar(song)
-        patternView.colour = TimelineView.colour(pickedTrack)
-        patternView.pattern = p
-        patternView.bar = patternBar
-        patternView.pickedRow = pickedRow
-        patternText.text = "From the kit ${p.kitName}: ${p.rows.size} pads. It always plays at the song's tempo."
+        val isTune = p.tune != null
+        drumViews.forEach { it.visibility = if (isTune) View.GONE else View.VISIBLE }
+        tuneViews.forEach { it.visibility = if (isTune) View.VISIBLE else View.GONE }
+        patternHeading.text = if (isTune) "Tune" else "Pattern"
+        if (isTune) showTune() else {
+            pickedRow = pickedRow.coerceIn(0, maxOf(0, p.rows.size - 1))
+            patternView.stepsPerBar = Pattern.stepsPerBar(song)
+            patternView.colour = TimelineView.colour(pickedTrack)
+            patternView.pattern = p
+            patternView.bar = patternBar
+            patternView.pickedRow = pickedRow
+            patternText.text = "From the kit ${p.kitName}: ${p.rows.size} pads. It always plays at the song's tempo."
+        }
         barRow.removeAllViews()
         if (p.bars > 1) for (b in 0 until p.bars) barRow.addView(ui.button("Bar ${b + 1}") { patternBar = b; showPattern() }.also { mark(it, b == patternBar) })
         lengthButton.text = "Length: ${p.bars} bar" + if (p.bars > 1) "s" else ""
         loopButton.text = if (looping) "■ Stop loop" else "▶ Loop pattern"
         swingSlider.show(if (p.swing < 0.01f) "none" else "${(p.swing * 100).roundToInt()}%")
+        if (isTune) return
         val r = p.rows.getOrNull(pickedRow)
         rowText.text = if (r == null) "No pad rows: tap + Pad rows." else "Picked row: ${r.name}" + if (r.choke > 0) " (stops each other: group ${r.choke})" else ""
         rowVolume.show(if (r == null) "–" else "${(r.volume * 100).roundToInt()}%", r != null)
+    }
+
+    private fun tune(): Tune? = pattern()?.tune
+
+    /** The tune parts of the pattern section. */
+    private fun showTune() {
+        val p = pattern() ?: return
+        val t = p.tune ?: return
+        tuneView.stepsPerBar = Pattern.stepsPerBar(song)
+        tuneView.totalSteps = p.steps(song)
+        tuneView.colour = TimelineView.colour(pickedTrack)
+        tuneView.bar = patternBar
+        tuneView.low = tuneLow
+        tuneView.newLength = newLength
+        tuneView.chords = chordNotes
+        tuneView.tune = t
+        val name = PadSettings.synthName(t.sound.synth)
+        patternText.text = "${t.notes.size} notes on $name" + (if (t.from != name) " (from ${t.from})" else "") + ". It always plays at the song's tempo."
+        val semis = t.sound.pitch.roundToInt()
+        tuneSoundText.text = "Sound: $name · pitch " + when { semis == 0 -> "as it is"; semis > 0 -> "+$semis"; else -> "$semis" }
+        lengthNotesButton.text = "New notes: $newLength square" + (if (newLength > 1) "s" else "") + " long (tap to change)"
+        chordsButton.text = "Chords"
+        mark(chordsButton, chordNotes)
+        noteSetButton.text = if (t.minor) "Note set: dark (tap for bright)" else "Note set: bright (tap for dark)"
+        showTuneSliders()
+    }
+
+    private fun showTuneSliders() {
+        val t = tune() ?: return
+        val tone = (t.sound.tone * 100).roundToInt()
+        toneSlider.show(when { tone == 0 -> "as designed (middle)"; tone < 0 -> "darker ${-tone}%"; else -> "brighter $tone%" })
+        val ch = (t.sound.character * 100).roundToInt()
+        characterSlider.show(when { ch < 15 -> "clean"; ch < 60 -> "a bit rich ($ch%)"; else -> "rich ($ch%)" })
+    }
+
+    /** A change to the tune's notes or sound: undoable, heard straight away while playing. */
+    private fun tuneChange(block: () -> Unit) {
+        remember()
+        block()
+        showTune()
+        tuneEdited()
+    }
+
+    /** After the tune changed: redraw, save, and work out its new notes in the background. */
+    private fun tuneEdited() {
+        tuneView.invalidate()
+        timeline.invalidate()
+        showTune()
+        scheduleSave()
+        warmTune()
+    }
+
+    private fun warmTune() {
+        val c = clip() ?: return
+        val p = c.pattern ?: return
+        val one = Song(bpm = song.bpm, beatsPerBar = song.beatsPerBar)
+        runCatching { warmer.execute { runCatching { PatternPlay(one, c, p).warm() } } }
+    }
+
+    private fun tunePitch(by: Int) {
+        val t = tune() ?: return
+        val now = t.sound.pitch.roundToInt()
+        val next = (now + by).coerceIn(-24, 24)
+        if (next == now) return
+        tuneChange { t.sound = t.sound.changed { it.pitch = next.toFloat() } }
+        hearNote(0, false, 4)
+    }
+
+    /** Another synth sound for the tune; its pitch, volume, pan and filter stay. */
+    private fun chooseTuneSound() {
+        val t = tune() ?: return
+        AlertDialog.Builder(this).setTitle("Which sound?")
+            .setItems(PadSettings.SYNTHS.map { it.second }.toTypedArray()) { _, i ->
+                val kind = PadSettings.SYNTHS[i].first
+                val old = t.sound
+                tuneChange {
+                    t.sound = PadSettings().apply {
+                        useSynth(kind)
+                        pitch = old.pitch.roundToInt().toFloat(); volume = old.volume; pan = old.pan; filter = old.filter
+                    }
+                }
+                hearNote(0, chordNotes, 4)
+            }.setNegativeButton("Cancel", null).show()
+    }
+
+    /** Plays one note (or chord) of the picked tune's sound, [steps] 16th notes long. */
+    private fun hearNote(degree: Int, chord: Boolean, steps: Int) {
+        if (player.isPlaying) return
+        val t = tune() ?: return
+        val one = Tune(t.sound, t.minor, notes = listOf(TuneNote(0, degree, steps.coerceIn(1, 8), chord)))
+        val bars = (steps.coerceIn(1, 8) + 15) / 16 + 1
+        val s = Song(bpm = song.bpm, beatsPerBar = song.beatsPerBar).apply {
+            tracks += Track("x", clips = mutableListOf(Clip("", "note", Song.RATE, 0, 0.0, gain = clip()?.gain ?: 1f, pattern = Pattern(bars = bars, tune = one))))
+        }
+        preview.play(SongRender(s) { _, _, n -> FloatArray(n * 2) }, 0) {}
     }
 
     private fun pickRow(row: Int) {
@@ -419,6 +596,7 @@ class SongActivity : CrateActivity() {
         trackVolume.show(if (t == null) "–" else "${(t.volume * 100).roundToInt()}%")
         val p = ((t?.pan ?: 0f) * 100).roundToInt()
         trackPan.show(when { abs(p) < 3 -> "middle"; p < 0 -> "left ${-p}%"; else -> "right $p%" })
+        if (::toneSlider.isInitialized && tune() != null) showTuneSliders()
         if (::swingSlider.isInitialized && pattern() != null) {
             val p = pattern()!!
             swingSlider.show(if (p.swing < 0.01f) "none" else "${(p.swing * 100).roundToInt()}%")
@@ -432,9 +610,10 @@ class SongActivity : CrateActivity() {
     private fun describe(c: Clip): String {
         c.pattern?.let { p ->
             val bars = if (c.repeats > 1) "${p.bars * c.repeats} bars (${p.bars} × ${c.repeats})" else "${p.bars} bar" + if (p.bars > 1) "s" else ""
-            return "${c.name} (a pad pattern)\nAt bar ${(c.at / song.beatsPerBar).toInt() + 1}" +
+            val tune = p.tune != null
+            return "${c.name} (${if (tune) "a tune" else "a pad pattern"})\nAt bar ${(c.at / song.beatsPerBar).toInt() + 1}" +
                 (if (c.at % song.beatsPerBar != 0.0) ", beat ${(c.at % song.beatsPerBar).roundToInt() + 1}" else "") +
-                ", $bars long. Its steps are below, under \"Pattern\"."
+                ", $bars long. " + if (tune) "Its notes are below, under \"Tune\"." else "Its steps are below, under \"Pattern\"."
         }
         val from = when (c.from) { "edit" -> "an edit"; "kit" -> "a kit pad"; "file" -> "a sound file"; else -> c.from }
         val lengthText = if (c.repeats > 1) "${bars(c.beats(song))} bars (${bars(c.beatsPerPass(song))} × ${c.repeats})" else "${bars(c.beats(song))} bars"
@@ -596,6 +775,7 @@ class SongActivity : CrateActivity() {
                     pickedClip = t.clips.size - 1
                 }
                 statusText.text = "Added ${clip.name}." + when {
+                    clip.pattern?.tune != null -> " Scroll up to \"Tune\" to put in its notes."
                     clip.pattern != null -> " Scroll up to \"Pattern\" to put in its hits."
                     clip.bpm <= 0 -> " Its tempo isn't known, so it plays as recorded."
                     else -> ""
@@ -706,6 +886,21 @@ class SongActivity : CrateActivity() {
         }
     }
 
+    /** A new tune at the cursor: pick a synth pad from your kits, or one of the synth sounds. */
+    private fun addTune() {
+        if (item == null || busy) return
+        thread(name = "tune-sources") {
+            val sources = store.tuneSources()
+            runOnUiThread {
+                AlertDialog.Builder(this).setTitle("A tune on which sound?")
+                    .setItems(sources.map { it.label }.toTypedArray()) { _, i ->
+                        tuneLow = 0
+                        place(store.tuneClip(sources[i]))
+                    }.setNegativeButton("Cancel", null).show()
+            }
+        }
+    }
+
     /** More rows from the pattern's kit. */
     private fun addRows() {
         val current = item ?: return
@@ -762,6 +957,11 @@ class SongActivity : CrateActivity() {
     private fun clearBar() {
         val p = pattern() ?: return
         val per = Pattern.stepsPerBar(song)
+        p.tune?.let { t ->
+            val bar = patternBar * per until (patternBar + 1) * per
+            if (t.notes.none { it.step in bar }) return
+            return tuneChange { t.notes = t.notes.filter { it.step !in bar } }
+        }
         if (p.rows.none { r -> (patternBar * per until (patternBar + 1) * per).any { r.hit(it) } }) return
         mixChange {
             for (r in p.rows) r.steps = r.steps.copyOf().also { for (i in patternBar * per until minOf(it.size, (patternBar + 1) * per)) it[i] = false }
@@ -824,7 +1024,7 @@ class SongActivity : CrateActivity() {
     private fun loopPattern() {
         val c = clip() ?: return
         val p = c.pattern ?: return
-        if (p.rows.none { r -> r.steps.any { it } }) return toast("Put some hits in first.")
+        if (p.isEmpty) return toast(if (p.tune != null) "Put some notes in first." else "Put some hits in first.")
         player.stop()
         val ti = pickedTrack
         val live = song
@@ -929,8 +1129,13 @@ class SongActivity : CrateActivity() {
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 
+    /** A copy of these settings with [block] applied (a tune's sound is replaced, never changed in place). */
+    private fun PadSettings.changed(block: (PadSettings) -> Unit): PadSettings = PadSettings().also { it.copyFrom(this); block(it) }
+
     companion object {
         private const val EXTRA_FOLDER = "folder"
+        /** How long new notes are, in squares (16th notes): a quarter beat up to a whole bar. */
+        private val NOTE_LENGTHS = listOf(1, 2, 4, 8, 16)
 
         fun open(context: Context, folder: String) =
             context.startActivity(Intent(context, SongActivity::class.java).putExtra(EXTRA_FOLDER, folder))

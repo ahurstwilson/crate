@@ -661,12 +661,14 @@ class KitActivity : CrateActivity() {
             when { v < 15 -> "clean"; v < 60 -> "a bit rich ($v%)"; else -> "rich ($v%)" }
         }
         soundButtons.clear()
-        val soundRow = ui.row(*(listOf(0 to "Slice") + PadSettings.SYNTHS).map { (kind, label) ->
-            ui.button(label) { chooseSound(kind) }.also { soundButtons += it }
+        // Slice and the ten synth sounds, four to a row so they fit on the phone.
+        val soundRow = ui.column(*(listOf(0 to "Slice") + PadSettings.SYNTHS).chunked(4).map { chunk ->
+            ui.row(*chunk.map { (kind, label) -> ui.button(label) { chooseSound(kind) }.also { soundButtons += it } }.toTypedArray())
         }.toTypedArray())
         synthBox = ui.column(
             *synthSliders.map { it.view }.toTypedArray(),
-            ui.text("Tone: darker or brighter. Character: Bass and Pluck get grittier, Keys more bell-like, Pad wider. " +
+            ui.text("Tone: darker or brighter. Character: Bass, Pluck, 808 and Brass get grittier, Keys more bell-like, Pad and Strings wider, " +
+                "Organ fuller, Lead thinner and buzzier, Bell more clangy. " +
                 "Pitch, attack, release, filter, volume and pan below work too. On Push 2: knobs 7 and 8.", 12f, 0.6f),
         ).apply { visibility = View.GONE }
 
@@ -711,7 +713,8 @@ class KitActivity : CrateActivity() {
         content.addView(padHeading)
         content.addView(ui.text("Sound", 14f, 0.7f))
         content.addView(soundRow)
-        content.addView(ui.text("Slice plays its part of the wave. Bass, Keys, Pad and Pluck are synth sounds you can shape; they work with Notes and Chords too, on any pad, even an empty one.", 12f, 0.6f))
+        content.addView(ui.text("Slice plays its part of the wave. The others are synth sounds you can shape; they work with Notes and Chords too, on any pad, even an empty one. " +
+            "808 and Bell ring away by themselves; the others play while held. In Studio, \"A tune\" plays them as tunes and chords.", 12f, 0.6f))
         content.addView(synthBox)
         content.addView(ui.text("Plays", 14f, 0.7f))
         content.addView(modeRow)

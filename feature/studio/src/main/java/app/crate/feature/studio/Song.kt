@@ -156,6 +156,11 @@ class SongRender(
     private val fade = Song.RATE * 0.002
     val length: Long = ceil(song.beats * fpb).toLong()
 
+    /** Works out the tunes' notes ahead of playing (slow the first time; they're kept). */
+    fun prepare() {
+        for (t in song.tracks) for (c in t.clips) c.pattern?.let { if (it.tune != null) PatternPlay(song, c, it).warm() }
+    }
+
     /** [frames] frames of the mix from song frame [at], interleaved stereo. */
     fun render(at: Long, frames: Int): FloatArray {
         val out = FloatArray(frames * 2)

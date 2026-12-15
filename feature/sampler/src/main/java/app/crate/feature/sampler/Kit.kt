@@ -203,7 +203,12 @@ class PadSettings(
         character = 0.3f
         pitch = 0f
         mode = HOLD
-        val (a, r) = when (kind) { BASS -> 3f to 80f; KEYS -> 2f to 300f; PAD -> 300f to 900f; else -> 1f to 150f }
+        val (a, r) = when (kind) {
+            BASS -> 3f to 80f; KEYS -> 2f to 300f; PAD -> 300f to 900f; PLUCK -> 1f to 150f
+            S808 -> 1f to 120f; ORGAN -> 4f to 60f; BRASS -> 15f to 120f; STRINGS -> 250f to 700f; LEAD -> 3f to 100f
+            BELL -> 1f to 600f
+            else -> 1f to 150f
+        }
         attackMs = a
         releaseMs = r
     }
@@ -229,8 +234,18 @@ class PadSettings(
         const val KEYS = 2
         const val PAD = 3
         const val PLUCK = 4
-        /** The synth sounds, by number, as the engine knows them. */
-        val SYNTHS = listOf(BASS to "Bass", KEYS to "Keys", PAD to "Pad", PLUCK to "Pluck")
+        const val S808 = 5
+        const val ORGAN = 6
+        const val BRASS = 7
+        const val STRINGS = 8
+        const val LEAD = 9
+        const val BELL = 10
+        /** The synth sounds, by number, as the engine knows them (synth.h). */
+        val SYNTHS = listOf(
+            BASS to "Bass", KEYS to "Keys", PAD to "Pad", PLUCK to "Pluck", S808 to "808",
+            ORGAN to "Organ", BRASS to "Brass", STRINGS to "Strings", LEAD to "Lead", BELL to "Bell",
+        )
+        fun synthName(kind: Int): String = SYNTHS.firstOrNull { it.first == kind }?.second ?: "Slice"
 
         fun fromJson(o: JSONObject) = PadSettings(
             pitch = o.optDouble("pitch", 0.0).toFloat(),
@@ -242,7 +257,7 @@ class PadSettings(
             filter = o.optDouble("filter", 0.0).toFloat(),
             mode = o.optInt("mode", ONE_SHOT),
             choke = o.optInt("choke", 0),
-            synth = o.optInt("synth", 0).coerceIn(0, 4),
+            synth = o.optInt("synth", 0).coerceIn(0, BELL),
             tone = o.optDouble("tone", 0.0).toFloat(),
             character = o.optDouble("character", 0.3).toFloat(),
         )
