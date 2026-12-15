@@ -451,6 +451,9 @@ The user said "Start Studio part b: pad patterns".
 10. **+ Pad rows** (bottom of the "Pattern" section): add another pad. **Remove row** takes the picked row away. **Undo** brings it back.
 11. Leave the song and come back: is everything as you left it? Under **Song**: **Export WAV** and play it.
 
+## Ideas to look into (not planned yet)
+- **"What's playing here?" (15 Dec):** pick part of a song (a slice, an edit section or a Studio clip) and the app works out the note or chord, then shows how to play it: the pads to press in Notes mode (lit up), or guitar tab (which string, which fret). Likely order: single notes first (bassline, melody), then chords, then guitar tab. Works best on a part without drums or vocals on top; stem splitting (plan, Crate library) would help. Must allow for records played faster or slower (Studio and the Sampler know by how much). No theory words on screen.
+
 ## Session 4 notes from the start (11 Dec)
 - Drive backup: decided 11 Dec: share by hand first (a Share/Export button for a recording or a zip, as bug reports do now). Automatic backup on Wi-Fi, which needs a one-time Google Cloud sign-in set up by the user, comes later.
 - Session 2 is still open and also changes the audio engine (`core/audio`): pull main first, and keep changes there small.
