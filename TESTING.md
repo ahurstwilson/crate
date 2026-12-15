@@ -1,10 +1,10 @@
 # Crate test checklist
 
-Every test round in one place, with what a pass looks like. Made 15 Dec 2026 for v0.1.59. The PDF version is `docs/Crate test checklist.pdf` (rebuilt from the same list). Keep this up to date: when a round is done, change its status; when something is built, add its round.
+Every test round in one place, with what a pass looks like. Made 15 Dec 2026 for the release after v0.1.59. The PDF version is `docs/Crate test checklist.pdf` (rebuilt from the same list). Keep this up to date: when a round is done, change its status; when something is built, add its round.
 
 ## How to use it
 
-- Install the latest version first (v0.1.59): on the Pixel, open github.com/ahurstwilson/crate/releases/latest → Assets → the .apk → Update.
+- Install the latest version first (the release after v0.1.59): on the Pixel, open github.com/ahurstwilson/crate/releases/latest → Assets → the .apk → Update.
 - Work down a round step by step. Tick Pass, Fail or Skip, and jot a word or two in Notes when something surprises you.
 - "What should happen" is what a pass looks like. If it's close but not quite, tick Fail and say what you saw: that's the useful part.
 - When something breaks: tap the red Bug button (on every screen) or shake the phone firmly three times, add a note, and save it to Drive.
@@ -15,6 +15,8 @@ Every test round in one place, with what a pass looks like. Made 15 Dec 2026 for
 
 | Round | What | Needs | Time | Status |
 |---|---|---|---|---|
+| A10 | Six new synth sounds (new, in the release after v0.1.59) | Phone, headphones | 10 min | Not tested yet |
+| A11 | Tunes and chords in Studio (new, in the release after v0.1.59) | Phone, headphones; a song (a drum pattern helps) | 25 min | Not tested yet |
 | A1 | Pad patterns (new in v0.1.59) | Phone, headphones, a drum kit | 20 min | Not tested yet |
 | A2 | Studio layering (v0.1.57) | Phone, headphones; an edit and a kit; an MP3 | 20 min | Not tested yet |
 | A3 | Synth pads: Tone, again (fixed in v0.1.57) | Phone, headphones | 5 min | Tested 15 Dec; Tone on Keys did nothing (fixed) |
@@ -34,6 +36,54 @@ Every test round in one place, with what a pass looks like. Made 15 Dec 2026 for
 ## A. Phone and headphones
 
 Nothing else needed. Do these first.
+
+### A10. Six new synth sounds (new, in the release after v0.1.59)
+
+**Needs:** Phone, headphones · **Time:** about 10 min · **Status:** Not tested yet
+
+**Getting there:** First screen → Open Sampler → under "Your kits", tap a kit → tap bank B (above the pads) → tap an empty (dark) pad → scroll down a little to "Sound". The sound buttons are now in three rows: Slice Bass Keys Pad / Pluck 808 Organ Brass / Strings Lead Bell.
+
+| # | What to do | What should happen |
+|---|---|---|
+| 1 | Tap 808. Scroll up and hold the pad for a few seconds. | A deep boom that starts a little higher and drops, then fades away by itself over a couple of seconds, even while you hold. The pad shows ♪. |
+| 2 | Still on 808: move Character all the way right and tap the pad; then Tone all the way left, then right. | Character makes it gritty and distorted. With grit, Tone left is a muffled rumble, right is a bright buzz. |
+| 3 | Another empty pad → Organ. Hold it, let go. Then Character right, and Tone both ways. | A steady organ note for as long as you hold, stopping when you let go. Character makes it fuller and buzzier; Tone darker or brighter. |
+| 4 | Another empty pad → Brass. Tap it a few times, then hold it. | A horn-like note whose brightness swells in quickly at the start of each note. Character makes it rougher. |
+| 5 | Another empty pad → Strings. Hold it for two seconds. | It fades in softly (about a quarter of a second) and, after a moment, has a gentle wobble, like a string section. Character makes it wider and the wobble a little deeper. |
+| 6 | Another empty pad → Lead. Hold it; then move Character. | A buzzy note for tunes, with a slight wobble once held. Character right makes it thinner and more nasal. |
+| 7 | Another empty pad → Bell. Tap it. | A bright, glassy note that rings and fades away by itself. Character right makes it more clangy; Tone brighter or softer. |
+| 8 | Pick the Bell or Strings pad, scroll up to Pads → Notes, then play a tune. Tap Chords and play again. Tap Pads to go back. | In tune all the way up and down; the chords sound good together, as with the first four sounds. |
+| 9 | Tap Bass, Keys, Pad and Pluck on a pad. | Exactly as before (they haven't changed). |
+| 10 | Press Back to the Sampler screen, open the kit again. | The new ♪ pads are still there with their sounds, Tone and Character. |
+
+### A11. Tunes and chords in Studio (new, in the release after v0.1.59)
+
+**Needs:** Phone, headphones; a song (a drum pattern helps) · **Time:** about 25 min · **Status:** Not tested yet
+
+**Getting there:** First screen → Open Studio → tap a song under "Your songs" (or New song → name it → Make it). On the song screen, top to bottom: the timeline, ▶ Play / Start / Zoom, Undo / Redo / Snap, Picked clip, then "Tune" (only while a tune is picked), then Picked track with the add buttons.
+
+| # | What to do | What should happen |
+|---|---|---|
+| 1 | Tap an empty spot at the far left of a track's lane (bar 1); use + Add a track (bottom of Picked track) if the lanes are full. Scroll down to Picked track → A tune (next to A pattern). | A list: your kits' synth pads first ("Kit name, pad B1 · Bass"), then the ten sounds, "Bass, as it starts" to "Bell, as it starts". |
+| 2 | Pick "Keys, as it starts". | A one-bar block called "Keys tune" at bar 1, and a "Tune" section under Picked clip with a grid: 15 rows of 16 squares. Three rows are blue and say "home" on the left (bottom, middle, top). |
+| 3 | Tap "home" at the bottom left, then the left end of each row going up. | Each plays one note, going up step by step. Any two of them work together; the blue rows are the same note an octave apart. |
+| 4 | Tap the first square of the bottom (home) row. | A note 2 squares long appears, with a white mark where it starts, and you hear it. Tap the note again: it goes. Undo brings it back. |
+| 5 | Put in a short tune: a few notes on different rows across the bar. Tap ▶ Loop pattern (under the grid). | It plays round and round in time, with a red column moving along. The notes are in tune with each other. Small marks show on the tune's block in the timeline. |
+| 6 | While it loops: put a finger on an empty square and drag right about 6 squares, then let go. | While you drag, a faint note stretches with your finger; you get one long note, held for as long as it's drawn. Heard the next time round. |
+| 7 | Tap "New notes: 2 squares long" (under ▲ Higher / ▼ Lower) a few times, tapping a square after each. | It goes 4, 8, 16, 1, 2 squares, and each tap makes a note that long. A note never runs past the end of the tune. |
+| 8 | Tap Chords (it shows ✓). Tap squares 1, 5, 9 and 13 on four different rows near the bottom. | Each tap makes a solid note with two fainter ones above it (three notes played together), and you hear a chord. The four chords work one after another. To take a chord away, tap its solid note. |
+| 9 | Tap "Note set: bright". | It says dark: the tune and chords sound sadder, but the notes stay where they are on the grid. Tap again for bright. |
+| 10 | Tap ■ Stop loop. Under Sound (below Swing): tap Pitch + twice, then Pitch − twice. | Each tap plays the home note a step higher or lower, and the line says "pitch +1", "+2"…; the whole tune moves with it. (For fitting a record by ear.) |
+| 11 | Tap Sound… → Strings (you hear a note). Tap ▶ Loop pattern, then while it loops try Sound… → Bass, Bell and 808. | Each time, the same notes carry on playing on the new sound. Bass sounds an octave lower than Keys; 808 lower still. |
+| 12 | While it loops, move Tone and Character. | The sound changes from the next note on. |
+| 13 | Tap ▲ Higher, then ▼ Lower twice. | The grid shows higher, then lower notes (still three blue home rows). Notes you can't see still play. |
+| 14 | Tap ■ Stop loop. Tap Length: 1 bar → 2 bars. Tap Bar 2 and change a note or two. Loop it. | Bar 2 starts as a copy of bar 1; looping plays both. Clear bar takes away the notes in the bar shown, and Undo brings them back. |
+| 15 | While it loops, move Swing to 50%. | Notes on the second square of each pair come later, for a shuffle. Back to none. |
+| 16 | Put the tune on its own track under a drum pattern (A1). Picked clip → Repeats + a few times. Scroll up, ▶ Play. Then Tempo → +1 five times and play again. | Tune and drums play together in time. At the new tempo the tune is faster but at the same pitch. |
+| 17 | Pick the tune → Copy. Change the copy's notes and its sound. | The first tune keeps its notes and sound. |
+| 18 | In the Sampler, make or pick a synth pad (♪) and change its Tone or pitch. Back in Studio: A tune → that pad ("Kit, pad B1 · …"). | The tune sounds like the pad as it is in the kit. If the kit's Notes follow a record (Match a record…), the tune does too. |
+| 19 | Press Back to the Studio screen, open the song again. | Everything is as you left it: notes, chords, sound, pitch, note set, length, swing. |
+| 20 | Song → Export WAV → share to Drive → play it on the laptop. | The tune is in the WAV, in time, with no clicks or crackles. |
 
 ### A1. Pad patterns (new in v0.1.59)
 
