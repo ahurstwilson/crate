@@ -3,7 +3,7 @@
 Update this at the end of every session.
 
 ## Where we are
-**15 Dec: big test round done (results below, under "Big test round results"). Fixes from it are in release v0.1.51 (15 Dec), waiting for their test round. The user said go on synth pads (15 Dec): in release v0.1.53 (15 Dec), waiting for its test round, see "Sampler: synth pads".**
+**15 Dec: big test round done (results under "Big test round results"). Its fixes (v0.1.51) and synth pads (v0.1.53) were tested and worked, except Tone on Keys (fixed, branch `claude/synth-tone`). Session 8 (Studio part a, layering) is built on the branch `claude/studio-a`, which includes the Tone fix: see "Session 8".**
 Session 6 (Sampler, part a) first version is in release v0.1.38 (11 Dec 2026); v0.1.40 (14 Dec) adds trimming (Trim silence, end tabs). Waiting for its first test round. Sampler part b (note mode, sample packs, drum kits) is in release v0.1.42 (14 Dec). Crate's own drums and Recorder part b's first half (levels) are in release v0.1.45 (14 Dec). **Session 5 (Recorder part b): both halves built; set review is in release v0.1.47 (14 Dec). Session 7 (Editor, part a) is built (14 Dec), on the branch, waiting for the user's go to release. Testing backlog: Editor round, Sampler rounds 1–2, Recorder round 1 (2i2 parts), Recorder round 2 (levels), set review (needs decks), Records deck tests.** The user will test the whole Sampler afterwards (rounds 1 and 2). The user said "Sampler now" after Recorder (a): Recorder part b (Session 5: levels, set review, drift) is skipped for now, not dropped.
 Session 4 (Recorder, part a) first version is in release v0.1.29 (11 Dec 2026), waiting for its first test round. Session 2 (Test app) is still open for the gear tests. Session 3 (Records) first version done (v0.1.26); its deck tests wait until the turntables and mixer are back. Session 1 (Setup) is done. Release v0.1.4 installed on the Pixel on 10 Dec 2026, and v0.1.6 installed over it as an update (same key works).
 
@@ -396,6 +396,34 @@ The user wants pads and synths whose sound can be changed: this is the small fir
 4. Bank **A** for drums, bank **B** for the synth: play them one after the other quickly, and two fingers at once. Quick enough? Any crackle?
 5. Press Back to the Sampler screen, then tap the kit again: are the ♪ pads and their Tone and Character still as you left them?
 6. Pick a synth pad, Sound → **Slice**: does it play its slice again (or nothing, if the pad had no slice)?
+## Session 8, Studio (a): layering, built 15 Dec 2026 (branch `claude/studio-a`)
+The user said go after the synth pads round. Chose "audio clips first" (pad patterns next). Open Studio from the first screen.
+### Built
+- **Studio screen:** "New song" and your songs. A song is a project (tool "song") in `Projects/<name>/`: `project.json` (tempo, tracks, clips) and `audio/clip-1.wav…`, each clip's own copy of its sound (originals never changed). Saves itself 1.5 s after each change; last 20 versions kept.
+- **Song screen:** a timeline with one lane per track (up to 8), clips as coloured blocks along a bar ruler. Tap a clip to pick it; tap an empty spot for the cursor (amber line: playing starts there, new clips go there); hold a clip and drag to move it (lands on a bar, or a beat with Snap: beat); drag to scroll; pinch or − / + Zoom.
+- **Adding clips** (on the picked track, at the cursor): **An edit** (the whole edit as it plays, at its tempo), **A kit pad** (one pad's slice, as it is; tempo known if the kit was cut by Beat), **A sound file** (MP3, WAV…: its beat is found and it starts on its first downbeat, up to 10 minutes; if no clear beat, it plays as it is). The first clip with a tempo sets the song's tempo.
+- **Tempo:** ±1 / ±0.1 BPM. Clips that know their tempo play faster or slower to match, like a record (a little higher or lower too). Each clip's text says how much, and warns over 8%. "Follows the song's tempo" can be turned off per clip.
+- **Picked clip:** ◀ Move ▶ (a bar or beat), Copy (after itself), Delete, Repeats − / +, Track ▲ ▼, clip volume.
+- **Picked track:** volume, pan, Mute, Solo, Rename, + Add a track, Delete this track. Volume, pan, mute and solo work while it plays.
+- Undo / Redo (for this visit). ▶ Play / ■ Stop from the cursor; ⏮ Start. **Export WAV** writes Exports/<song>.wav (24-bit) and opens the share sheet.
+- Mixer: 4-point interpolation for the speed change, equal-power pan, 2 ms fades at each pass of a clip (no clicks), soft limiting above −1 dB like the sound engine.
+- Tests: 6 (saving and opening; tempo maths; hits landing on the song's beat when a 100 BPM clip plays at 120; repeats on time; a 44.1 kHz clip keeping its length; mute, solo and pan).
+- Not in this version: pad patterns (next), keeping the pitch when the tempo changes (keylock), trimming a clip's start or end, EQ, reverb and delay, automation, recording into Studio (needs the 2i2), Push 2, synth pads as clips, clips from part of a recording (make an edit of it first).
+
+### Studio test round (phone, headphones; about 20 min)
+**Getting there:** first screen → **Open Studio** → **New song** → name it → **Make it**. (Later: first screen → Open Studio → tap the song under "Your songs".)
+**On the song screen**, top to bottom: the timeline (bar numbers along the top, one lane per track), then ▶ Play / ⏮ Start / − Zoom / + Zoom, then Undo / Redo / Snap, then "Picked clip", then "Picked track" (with the add buttons), then "Tempo", then "Song" (Rename, Export WAV). Scroll down for the lower parts.
+1. Scroll to **Picked track** → **An edit** → pick one of your edits. How long did it take? Does the clip appear in the top lane, and did the tempo (under **Tempo**) change to the edit's?
+2. Scroll up and tap **▶ Play**. Does it play, with a red line moving along? Tap **■ Stop**.
+3. Tap **+ Add a track** (bottom of "Picked track"). Tap an empty spot in the new, lower lane at bar 1 (left edge), then **A kit pad** → a kit → a pad. Play: do they play together, on time?
+4. Pick the kit clip (tap it), then **Repeats +** a few times (under "Picked clip"). Does it loop in time with the edit?
+5. Under **Tempo**, tap **+1** a few times and play. Does everything speed up together? Does the clip text say how much faster?
+6. Hold a clip for a moment, then drag it along and let go. Does it land on a bar? Try **Snap: beat** and drag again.
+7. Picked track: move **Track volume** and **Pan** while it plays. Try **Mute** and **Solo**.
+8. Add **A sound file** (an MP3 with a clear beat). Did it find the tempo (the clip text says "Its tempo is …")? Does it line up with the others?
+9. **Undo** a few times, then **Redo**. Leave the screen and come back: is the song as you left it?
+10. Under **Song**: **Export WAV** → share to Drive → play it on the laptop.
+
 ## Session 4 notes from the start (11 Dec)
 - Drive backup: decided 11 Dec: share by hand first (a Share/Export button for a recording or a zip, as bug reports do now). Automatic backup on Wi-Fi, which needs a one-time Google Cloud sign-in set up by the user, comes later.
 - Session 2 is still open and also changes the audio engine (`core/audio`): pull main first, and keep changes there small.
