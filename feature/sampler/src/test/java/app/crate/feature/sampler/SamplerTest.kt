@@ -1,6 +1,7 @@
 package app.crate.feature.sampler
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.PI
@@ -145,6 +146,29 @@ class SamplerTest {
         assertEquals(listOf(0L until 24_000L, 24_000L until 48_000L, 48_000L until 96_000L), back.slices())
         assertEquals(2f, back.pads[1].toParams()[0])
         assertEquals(Kit.PADS, back.pads.size)
+    }
+
+    @Test fun synthPadsSaveAndSuitTheirSound() {
+        val kit = Kit(frames = 48_000)
+        kit.cuts.add(0L)
+        kit.pads[20].useSynth(PadSettings.PAD)
+        kit.pads[20].apply { tone = -0.5f; character = 0.8f }
+        assertEquals(PadSettings.HOLD, kit.pads[20].mode)
+        assertTrue(kit.pads[20].attackMs > 100f) // a pad sound swells in
+        val back = Kit.fromData(kit.toJson().toString())
+        val p = back.pads[20]
+        assertTrue(p.isSynth)
+        assertEquals(PadSettings.PAD, p.synth)
+        assertEquals(-0.5f, p.tone)
+        assertEquals(0.8f, p.character)
+        // The engine's order: synth, tone, character after the first nine.
+        assertEquals(12, p.toParams().size)
+        assertEquals(PadSettings.PAD.toFloat(), p.toParams()[9])
+        assertFalse(back.pads[0].isSynth)
+        // Back to its slice: a plain one-shot again.
+        p.useSynth(0)
+        assertFalse(p.isSynth)
+        assertEquals(PadSettings.ONE_SHOT, p.mode)
     }
 
     @Test fun trimmedEndsShortenSlicesAndSurviveSaving() {

@@ -3,7 +3,7 @@
 Update this at the end of every session.
 
 ## Where we are
-**15 Dec: big test round done (results below, under "Big test round results"). Fixes from it are in release v0.1.51 (15 Dec), waiting for their test round. Next, once the user says go: synth pads in the Sampler.**
+**15 Dec: big test round done (results below, under "Big test round results"). Fixes from it are in release v0.1.51 (15 Dec), waiting for their test round. The user said go on synth pads (15 Dec): built on the branch `claude/synth-pads`, see \"Sampler: synth pads\".**
 Session 6 (Sampler, part a) first version is in release v0.1.38 (11 Dec 2026); v0.1.40 (14 Dec) adds trimming (Trim silence, end tabs). Waiting for its first test round. Sampler part b (note mode, sample packs, drum kits) is in release v0.1.42 (14 Dec). Crate's own drums and Recorder part b's first half (levels) are in release v0.1.45 (14 Dec). **Session 5 (Recorder part b): both halves built; set review is in release v0.1.47 (14 Dec). Session 7 (Editor, part a) is built (14 Dec), on the branch, waiting for the user's go to release. Testing backlog: Editor round, Sampler rounds 1–2, Recorder round 1 (2i2 parts), Recorder round 2 (levels), set review (needs decks), Records deck tests.** The user will test the whole Sampler afterwards (rounds 1 and 2). The user said "Sampler now" after Recorder (a): Recorder part b (Session 5: levels, set review, drift) is skipped for now, not dropped.
 Session 4 (Recorder, part a) first version is in release v0.1.29 (11 Dec 2026), waiting for its first test round. Session 2 (Test app) is still open for the gear tests. Session 3 (Records) first version done (v0.1.26); its deck tests wait until the turntables and mixer are back. Session 1 (Setup) is done. Release v0.1.4 installed on the Pixel on 10 Dec 2026, and v0.1.6 installed over it as an update (same key works).
 
@@ -369,6 +369,25 @@ Open Editor from the first screen.
 4. Trim silence on a sound with quiet at the start or end: does the message say how much it cut?
 5. Reverse a cymbal or a long sound: does it play backwards as you tap it?
 6. More ▸ → put two long pads in group 1, hit one then the other: does the first stop?
+
+## Sampler: synth pads, first version (15 Dec 2026, branch `claude/synth-pads`)
+The user wants pads and synths whose sound can be changed: this is the small first step, ahead of the Compose synth (plan step 6).
+### Built
+- Any pad, even an empty one, can play a **synth sound** instead of its slice: on the kit screen pick a pad, then **Sound: Slice / Bass / Keys / Pad / Pluck**. The pad shows a ♪. Back to **Slice** to undo it.
+- Two synth knobs: **Tone** (darker ← middle → brighter) and **Character** (clean → rich: Bass and Pluck grittier, Keys more bell-like, Pad wider). Pitch, attack, release, filter, volume, pan and the Plays modes work as for slices. Each sound sets sensible attack and release when picked (Pad swells in). On Push 2: knobs 7 and 8 are Tone and Character.
+- Synth pads play while held (Hold); One-shot plays a half-second note.
+- **Notes and Chords** work on a synth pad: the blue pads are its home note (a C at pitch 0). "Match a record…" moves it to the record's key as with slices.
+- Engine: `core/audio/src/main/cpp/synth.h` (bass: saw and a sub an octave down; keys: a bent sine; pad: three detuned saws, spread left and right; pluck: saw and square with a quick filter sweep), with anti-aliased saws and squares, a low-pass filter with its own envelope, soft drive. About −10 dB per note so chords stay clear. 3 new pad settings in the engine (12 in all) and in the kit file (`synth`, `tone`, `character`); older kits open as before.
+- Checked on the build machine: each sound at the right pitch (−12 to +12), levels and no bad numbers at every Tone and Character setting; the real sampler code plays each sound on an empty pad, stops on let-go, one-shot stops by itself, a 3-note Pad chord peaks at 0.66; slice pads unchanged. Unit test: synth settings save and open.
+- Not in this version: more sounds, an LFO or wobble, saving your own sounds as presets, synth pads in "Export pads as WAVs" (they're skipped), a kit with only synths (a kit still starts from a sound).
+
+### Synth pads test round (phone, headphones; about 15 min)
+1. Open a kit (Crate's own drums is fine). Bank B → tap an empty pad → Sound: Bass. Does it play? Hold the pad: does the note keep going until you let go?
+2. Try Keys, Pad and Pluck on other pads. Move Tone and Character on each: can you hear the change? Any you'd never use?
+3. Pick a synth pad, tap Notes. Play a tune: in tune? Turn on Chords. Do the chords sound good together?
+4. Play drums on bank A and a synth on bank B together (Pads mode). Quick enough? Any crackle?
+5. Leave the kit and open it again: are the synth pads and their settings still there?
+6. Put a pad back to Slice: does it play its slice again?
 
 ## Session 4 notes from the start (11 Dec)
 - Drive backup: decided 11 Dec: share by hand first (a Share/Export button for a recording or a zip, as bug reports do now). Automatic backup on Wi-Fi, which needs a one-time Google Cloud sign-in set up by the user, comes later.

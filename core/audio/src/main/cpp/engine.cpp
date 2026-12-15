@@ -27,6 +27,8 @@
 #include <thread>
 #include <vector>
 
+#include "synth.h"
+
 #define LOG_TAG "CrateAudio"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 #define LOGW(...) __android_log_print(ANDROID_LOG_WARN, LOG_TAG, __VA_ARGS__)
@@ -181,9 +183,11 @@ constexpr int kVoices = 32;
 // Pad settings, shared with AudioEngine.kt (Sampler.PARAMS):
 // 0 pitch (semitones), 1 volume (0..2, 1 = as recorded), 2 pan (-1..1), 3 reverse (0/1),
 // 4 attack ms, 5 release ms, 6 filter (-1 low-pass .. 0 off .. 1 high-pass),
-// 7 mode (0 one-shot, 1 hold, 2 loop), 8 choke group (0 none, 1..4)
-constexpr int kParams = 9;
-enum { kPitch, kVolume, kPan, kReverse, kAttack, kRelease, kFilter, kMode, kChoke };
+// 7 mode (0 one-shot, 1 hold, 2 loop), 8 choke group (0 none, 1..4),
+// 9 synth (0 the slice, 1 bass, 2 keys, 3 pad, 4 pluck), 10 synth tone (-1..1), 11 synth character (0..1)
+constexpr int kParams = 12;
+enum { kPitch, kVolume, kPan, kReverse, kAttack, kRelease, kFilter, kMode, kChoke, kSynth, kTone, kCharacter };
+constexpr float kSynthOneShotFrames = kRate * 0.5f;  // a synth pad set to one-shot plays a half-second note
 enum { kOneShot = 0, kHold = 1, kLoop = 2 };
 constexpr float kQuickFadeFrames = kRate * 0.005f;  // choke and retrigger: 5 ms
 constexpr float kMinFadeFrames = kRate * 0.002f;    // 2 ms so nothing clicks
@@ -205,6 +209,8 @@ struct Voice {
     uint32_t age = 0;
     int note = -1;     // note mode: which note started it (-1 for a pad hit)
     float semis = 0;   // note mode: pitch on top of the pad's own
+    int synth = 0;     // 0: plays the slice; else the synth sound it plays (synth.h)
+    crate::synth::State syn;
 };
 constexpr int kNotes = 256;  // note ids: one per pad on Push 2 and the phone, three each for chords
 
@@ -702,6 +708,12 @@ private:
         v.age = ++voiceAge_;
         v.note = note;
         v.semis = semis;
+        v.synth = std::clamp(int(smpParam_[p][kSynth].load() + 0.5f), 0, crate::synth::kPresets - 1);
+        if (v.synth > 0) {
+            crate::synth::start(v.syn, v.age);
+            v.pos = 0;  // for a synth: frames since the note started
+            v.reverse = false;
+        }
     }
 
     // Audio thread: mixes the sampler's voices into smpBuf_ (stereo).
@@ -721,7 +733,7 @@ private:
             const int64_t t = smpHit_[p].exchange(0);
             if (t == 0) continue;
             const int64_t a = smpStart_[p].load(), b = std::min<int64_t>(smpEnd_[p].load(), total);
-            if (b - a < 2) continue;
+            if (b - a < 2 && smpParam_[p][kSynth].load() < 0.5f) continue;
             const int choke = int(smpParam_[p][kChoke].load());
             for (auto &v : voices_) {
                 // A pad cuts itself off, and its choke group.
@@ -750,7 +762,7 @@ private:
             const int p = noteVoicePad_[id].load();
             if (p < 0 || p >= sampler::kPads) continue;
             const int64_t a = smpStart_[p].load(), b = std::min<int64_t>(smpEnd_[p].load(), total);
-            if (b - a < 2) continue;
+            if (b - a < 2 && smpParam_[p][kSynth].load() < 0.5f) continue;
             for (auto &v : voices_) if (v.active && v.note == id) startRelease(v, kQuickFadeFrames);
             const int mode = int(smpParam_[p][kMode].load()) == kLoop ? kLoop : kHold;
             startVoice(p, a, b, noteVel_[id].load(), id, noteSemis_[id].load(), mode);
@@ -796,6 +808,11 @@ private:
                 a3 = g * a2;
             }
             const int64_t a = v.start, b = v.end;
+            crate::synth::Coefs sc;
+            if (v.synth > 0) {
+                const float note = crate::synth::baseNote(v.synth) + std::clamp(P[kPitch].load() + v.semis, -60.f, 60.f);
+                sc = crate::synth::prepare(v.synth, crate::synth::noteHz(note), P[kTone].load(), P[kCharacter].load(), float(kRate));
+            }
             for (int i = 0; i < n && v.active; ++i) {
                 // Envelope
                 if (v.releasing) {
@@ -804,12 +821,16 @@ private:
                 } else if (v.env < 1) {
                     v.env = std::min(1.f, v.env + v.attackInc);
                 }
-                // Read the sample with 4-point interpolation, clamped to the slice.
-                const int64_t i0 = int64_t(v.pos);
-                const float t = float(v.pos - double(i0));
-                auto at = [&](int64_t idx, int c) { return data[std::clamp(idx, a, b - 1) * 2 + c]; };
                 float s[2];
-                for (int c = 0; c < 2; ++c) s[c] = hermite(at(i0 - 1, c), at(i0, c), at(i0 + 1, c), at(i0 + 2, c), t);
+                if (v.synth > 0) {
+                    crate::synth::tick(v.syn, sc, s[0], s[1]);
+                } else {
+                    // Read the sample with 4-point interpolation, clamped to the slice.
+                    const int64_t i0 = int64_t(v.pos);
+                    const float t = float(v.pos - double(i0));
+                    auto at = [&](int64_t idx, int c) { return data[std::clamp(idx, a, b - 1) * 2 + c]; };
+                    for (int c = 0; c < 2; ++c) s[c] = hermite(at(i0 - 1, c), at(i0, c), at(i0 + 1, c), at(i0 + 2, c), t);
+                }
                 if (ftype != 0) {
                     for (int c = 0; c < 2; ++c) {
                         const float v3 = s[c] - v.s2[c];
@@ -822,6 +843,13 @@ private:
                 }
                 smpBuf_[i * 2] += s[0] * gl * v.env;
                 smpBuf_[i * 2 + 1] += s[1] * gr * v.env;
+                if (v.synth > 0) {
+                    // A synth note plays until let go (one-shot: for half a second), or until it dies away.
+                    v.pos += 1;
+                    if (crate::synth::finished(v.syn, sc)) { v.active = false; break; }
+                    if (v.mode == kOneShot && !v.releasing && v.pos >= kSynthOneShotFrames) startRelease(v, release);
+                    continue;
+                }
                 // Move on; loop, or fade out before the end so it never clicks.
                 v.pos += v.reverse ? -step : step;
                 if (v.mode == kLoop) {
@@ -838,7 +866,7 @@ private:
             if (v.active) {
                 playing |= (1ull << v.pad);
                 ++count;
-                if (v.age >= newest) { newest = v.age; lastPos = int64_t(v.pos); }
+                if (v.age >= newest) { newest = v.age; lastPos = v.synth > 0 ? -1 : int64_t(v.pos); }
             }
         }
         smpPlaying_.store(playing);

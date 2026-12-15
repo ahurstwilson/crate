@@ -73,6 +73,10 @@ class KitActivity : CrateActivity() {
     private lateinit var pads: PadGridView
     private lateinit var padHeading: TextView
     private val sliders = ArrayList<Slider>()
+    /** Synth pads only: Tone and Character. */
+    private val synthSliders = ArrayList<Slider>()
+    private val soundButtons = ArrayList<Button>()
+    private lateinit var synthBox: LinearLayout
     private val modeButtons = ArrayList<Button>()
     private val chokeButtons = ArrayList<Button>()
     private lateinit var reverseButton: Button
@@ -288,7 +292,7 @@ class KitActivity : CrateActivity() {
                 val pad = PushLayout.pad(row, col)
                 AudioEngine.Sampler.hit(pad, timeNanos, velocity / 127f, fromPush = true)
                 push?.setPad(row, col, Push2.Colour.WHITE)
-                main.post { if (pad < kit.slices().size) select(pad, fromPush = true) }
+                main.post { select(pad, fromPush = true) }
             }
 
             override fun onPadUp(row: Int, col: Int) {
@@ -325,7 +329,8 @@ class KitActivity : CrateActivity() {
                     pushConnected = connected
                     if (::pushText.isInitialized) pushText.text = if (connected)
                         "Push 2 connected: its 64 pads are all four banks (A bottom left, B bottom right, C top left, D top right). " +
-                            "The first six knobs above the screen: pitch, filter, attack, release, volume, pan of the last pad played.\n" +
+                            "The first six knobs above the screen: pitch, filter, attack, release, volume, pan of the last pad played; " +
+                            "knobs 7 and 8: a synth pad's tone and character.\n" +
                             "Note button: switch between pads and notes. Octave up/down: higher or lower notes. Scale button: chords on or off."
                     else text
                     if (connected) lightAll()
@@ -344,7 +349,7 @@ class KitActivity : CrateActivity() {
     private fun lightPad(pad: Int) {
         if (!pushConnected) return
         val (r, c) = PushLayout.cell(pad)
-        push?.setPad(r, c, if (pad < kit.slices().size) pushColour(pad) else Push2.Colour.OFF)
+        push?.setPad(r, c, if (pad < kit.slices().size || kit.pads[pad].isSynth) pushColour(pad) else Push2.Colour.OFF)
     }
 
     private fun lightAll() {
@@ -382,7 +387,7 @@ class KitActivity : CrateActivity() {
      */
     private fun noteOn(cell: Int, degree: Int, timeNanos: Long, velocity: Float, fromPush: Boolean) {
         val pad = selectedPad
-        if (pad >= sliceCount) return
+        if (pad >= sliceCount && !kit.pads[pad].isSynth) return
         val key = sliceKey
         val target = kit.matchKey
         val steps = if (chords) Notes.chord(degree) else intArrayOf(degree)
@@ -432,6 +437,8 @@ class KitActivity : CrateActivity() {
 
     /** Works out the selected slice's key in the background (or the whole sound's, if the slice is unclear). */
     private fun findKey() {
+        // A synth sound's home note is a C, as it plays with pitch at 0: C major in Records' numbering.
+        if (kit.pads[selectedPad].isSynth) { sliceKey = 0; return showNotes() }
         val slice = kit.slices().getOrNull(selectedPad) ?: return showNotes()
         sliceKeys[slice]?.let { sliceKey = it; return showNotes() }
         val job = ++keyJob
@@ -466,10 +473,11 @@ class KitActivity : CrateActivity() {
         val pad = Kit.padName(selectedPad)
         val following = when {
             kit.matchKey >= 0 -> "Following ${kit.matchName.ifBlank { "a record" }}: every pad works with that record."
+            kit.pads[selectedPad].isSynth -> "A synth pad: every pad works with the others, and the blue ones are its home note."
             sliceKey >= 0 -> "Following the slice's own key: every pad works with the others."
             else -> "No clear key in this slice, so the notes follow a major scale from the slice as recorded. They may clash."
         }
-        notesText.text = "The pads play pad $pad's slice as notes, low at the bottom left. Blue pads are the home note.\n$following" +
+        notesText.text = "The pads play pad $pad's sound as notes, low at the bottom left. Blue pads are the home note.\n$following" +
             if (chords) "\nChords: each pad plays three notes that work together." else ""
     }
 
@@ -522,6 +530,17 @@ class KitActivity : CrateActivity() {
 
     /** Push 2's knobs: 1 pitch, 2 filter, 3 attack, 4 release, 5 volume, 6 pan, for the selected pad. */
     private fun knob(index: Int, delta: Int) {
+        if (index in 6..7) {
+            // Knobs 7 and 8: a synth pad's tone and character.
+            if (!kit.pads[selectedPad].isSynth || synthSliders.size < 2) return
+            knobTotals[index] += delta.toFloat()
+            val whole = knobTotals[index].toInt()
+            if (whole == 0) return
+            knobTotals[index] -= whole
+            val s = synthSliders[index - 6]
+            s.bar.progress = (s.bar.progress + whole).coerceIn(0, s.bar.max)
+            return
+        }
         if (index !in 0..5 || sliders.size < 6) return
         // Knobs send many small steps per turn: gather them so a turn feels right.
         val stepsPerUnit = floatArrayOf(8f, 1f, 1f, 1f, 1f, 1f)
@@ -600,7 +619,7 @@ class KitActivity : CrateActivity() {
                     }
                     AudioEngine.Sampler.hit(pad, timeNanos)
                     if (!soundOn) startSound()
-                    if (pad < kit.slices().size) select(pad)
+                    select(pad)
                 }
                 override fun onPadUp(pad: Int) = if (noteMode) noteOff(SCREEN_CELLS + pad) else AudioEngine.Sampler.release(pad)
             }
@@ -629,6 +648,27 @@ class KitActivity : CrateActivity() {
         sliders += Slider("Release (fade out)", 100, { (sqrt(it.releaseMs / 2000f) * 100).roundToInt() }, { s, v ->
             s.releaseMs = 2000f * (v / 100f) * (v / 100f)
         }) { if (it.releaseMs < 1) "none" else "${it.releaseMs.roundToInt()} ms" }
+
+        synthSliders.clear()
+        synthSliders += Slider("Tone", 200, { (it.tone * 100 + 100).roundToInt() }, { s, v ->
+            s.tone = ((v - 100) / 100f).let { t -> if (abs(t) < 0.03f) 0f else t }
+        }) {
+            val v = (it.tone * 100).roundToInt()
+            when { v == 0 -> "as designed (middle)"; v < 0 -> "darker ${-v}%"; else -> "brighter $v%" }
+        }
+        synthSliders += Slider("Character", 100, { (it.character * 100).roundToInt() }, { s, v -> s.character = v / 100f }) {
+            val v = (it.character * 100).roundToInt()
+            when { v < 15 -> "clean"; v < 60 -> "a bit rich ($v%)"; else -> "rich ($v%)" }
+        }
+        soundButtons.clear()
+        val soundRow = ui.row(*(listOf(0 to "Slice") + PadSettings.SYNTHS).map { (kind, label) ->
+            ui.button(label) { chooseSound(kind) }.also { soundButtons += it }
+        }.toTypedArray())
+        synthBox = ui.column(
+            *synthSliders.map { it.view }.toTypedArray(),
+            ui.text("Tone: darker or brighter. Character: Bass and Pluck get grittier, Keys more bell-like, Pad wider. " +
+                "Pitch, attack, release, filter, volume and pan below work too. On Push 2: knobs 7 and 8.", 12f, 0.6f),
+        ).apply { visibility = View.GONE }
 
         val modeRow = ui.row(*listOf("One-shot", "Hold", "Loop").mapIndexed { i, label ->
             ui.button(label) { changePad { it.mode = i } }.also { modeButtons += it }
@@ -669,6 +709,10 @@ class KitActivity : CrateActivity() {
         content.addView(notesBox)
         content.addView(pads)
         content.addView(padHeading)
+        content.addView(ui.text("Sound", 14f, 0.7f))
+        content.addView(soundRow)
+        content.addView(ui.text("Slice plays its part of the wave. Bass, Keys, Pad and Pluck are synth sounds you can shape; they work with Notes and Chords too, on any pad, even an empty one.", 12f, 0.6f))
+        content.addView(synthBox)
         content.addView(ui.text("Plays", 14f, 0.7f))
         content.addView(modeRow)
         content.addView(ui.text("One-shot plays to the end. Hold plays while you hold. Loop goes round while you hold.", 12f, 0.6f))
@@ -686,6 +730,7 @@ class KitActivity : CrateActivity() {
 
         showCutBy()
         showCuts()
+        showSynthPads()
         select(0)
         showNoteMode()
         if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) enterBig()
@@ -744,14 +789,19 @@ class KitActivity : CrateActivity() {
     private fun showPad() {
         val p = kit.pads[selectedPad]
         val slice = kit.slices().getOrNull(selectedPad)
+        val synthName = PadSettings.SYNTHS.firstOrNull { it.first == p.synth }?.second
         padHeading.text = "Pad ${Kit.padName(selectedPad)}" +
-            (slice?.let { " · %.2f s".format((it.last - it.first + 1) / Kit.RATE.toDouble()) } ?: " · empty") +
+            (if (synthName != null) " · synth: $synthName" else slice?.let { " · %.2f s".format((it.last - it.first + 1) / Kit.RATE.toDouble()) } ?: " · empty") +
             (if (p.choke > 0) " · stops others in group ${p.choke}" else "")
         positionText.text = slice?.let {
             "Pad ${Kit.padName(selectedPad)} starts at %.3f s and ends at %.3f s.".format(it.first / Kit.RATE.toDouble(), (it.last + 1) / Kit.RATE.toDouble())
         } ?: "Pad ${Kit.padName(selectedPad)} is empty."
         if (moreButton.text.startsWith("More")) moreButton.text = if (p.choke > 0) "More ▸ (group ${p.choke})" else "More ▸"
         sliders.forEach { it.show(p) }
+        synthSliders.forEach { it.show(p) }
+        soundButtons.forEachIndexed { i, b -> mark(b, i == p.synth) }
+        synthBox.visibility = if (p.isSynth) View.VISIBLE else View.GONE
+        reverseButton.visibility = if (p.isSynth) View.GONE else View.VISIBLE
         modeButtons.forEachIndexed { i, b -> mark(b, i == p.mode) }
         chokeButtons.forEachIndexed { i, b -> mark(b, i == p.choke) }
         reverseButton.text = if (p.reverse) "✓ Reverse (plays backwards)" else "Reverse"
@@ -930,11 +980,27 @@ class KitActivity : CrateActivity() {
 
     /** Plays one pad as if tapped; Hold and Loop pads are let go once the slice has played once. */
     private fun preview(pad: Int) {
-        val slice = kit.slices().getOrNull(pad) ?: return
+        val slice = kit.slices().getOrNull(pad)
+        if (slice == null && !kit.pads[pad].isSynth) return
         if (!soundOn) startSound()
         AudioEngine.Sampler.hit(pad, System.nanoTime())
-        val ms = ((slice.last - slice.first) * 1000 / Kit.RATE).coerceIn(100, 4000)
+        val ms = if (kit.pads[pad].isSynth || slice == null) 700L else ((slice.last - slice.first) * 1000 / Kit.RATE).coerceIn(100, 4000)
         main.postDelayed({ AudioEngine.Sampler.release(pad) }, ms)
+    }
+
+    /** The picked pad plays its slice (0) or a synth sound, then plays it so you hear it. */
+    private fun chooseSound(kind: Int) {
+        changePad { it.useSynth(kind) }
+        showSynthPads()
+        lightPad(selectedPad)
+        if (noteMode) { sliceKey = -1; findKey() }
+        preview(selectedPad)
+    }
+
+    private fun showSynthPads() {
+        var bits = 0L
+        for (i in 0 until Kit.PADS) if (kit.pads[i].isSynth) bits = bits or (1L shl i)
+        pads.synthPads = bits
     }
 
     // ---------------------------------------------------------------- big wave (phone sideways)

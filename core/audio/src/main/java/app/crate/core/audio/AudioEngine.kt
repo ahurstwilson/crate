@@ -136,7 +136,10 @@ object AudioEngine {
         const val FILTER = 6   // -1 low-pass .. 0 off .. 1 high-pass
         const val MODE = 7     // 0 one-shot, 1 hold, 2 loop
         const val CHOKE = 8    // 0 none, 1..4
-        const val PARAMS = 9
+        const val SYNTH = 9    // 0 the slice; 1 bass, 2 keys, 3 pad, 4 pluck (synth.h)
+        const val TONE = 10    // synth: -1 darker .. 0 as designed .. 1 brighter
+        const val CHARACTER = 11 // synth: 0 clean .. 1 rich
+        const val PARAMS = 12
 
         /** Interleaved stereo, 48 kHz. Stops anything playing. Copies the data: call off the main thread. */
         fun load(stereo: FloatArray, frames: Int) = AudioEngine.nativeSamplerLoad(stereo, frames)

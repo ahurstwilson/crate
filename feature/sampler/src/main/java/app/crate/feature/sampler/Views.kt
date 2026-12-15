@@ -294,6 +294,9 @@ internal class PadGridView(context: Context) : View(context) {
         set(v) { field = v; invalidate() }
     var slices = 0
         set(v) { field = v; invalidate() }
+    /** Pads that play a synth sound (bits), lit even with no slice. */
+    var synthPads = 0L
+        set(v) { field = v; invalidate() }
     var selected = -1
         set(v) { field = v; invalidate() }
     var playing = 0L
@@ -345,7 +348,8 @@ internal class PadGridView(context: Context) : View(context) {
                 return@let
             }
             if (notes != null) continue
-            val has = pad < slices
+            val synth = (synthPads and (1L shl pad)) != 0L
+            val has = pad < slices || synth
             val on = (playing and (1L shl pad)) != 0L || held.containsValue(pad)
             paint.style = Paint.Style.FILL
             paint.color = when {
@@ -361,7 +365,7 @@ internal class PadGridView(context: Context) : View(context) {
                 canvas.drawRoundRect(r, 10 * density, 10 * density, paint)
             }
             label.color = if (on) 0xFF000000.toInt() else if (has) 0xFFFFFFFF.toInt() else 0xFF666666.toInt()
-            canvas.drawText("${n + 1}", r.centerX(), r.centerY() + label.textSize / 3, label)
+            canvas.drawText(if (synth) "${n + 1} ♪" else "${n + 1}", r.centerX(), r.centerY() + label.textSize / 3, label)
         }
     }
 

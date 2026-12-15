@@ -179,26 +179,58 @@ class PadSettings(
     var mode: Int = ONE_SHOT,
     /** 0 none; pads in the same group cut each other off (1–4). */
     var choke: Int = 0,
+    /** 0: the pad plays its slice. Otherwise it plays a synth sound instead (see [SYNTHS]). */
+    var synth: Int = 0,
+    /** Synth: −1 darker to 0 as designed to 1 brighter. */
+    var tone: Float = 0f,
+    /** Synth: 0 clean to 1 rich. */
+    var character: Float = 0.3f,
 ) {
     /** In the engine's order (AudioEngine.Sampler). */
     fun toParams(): FloatArray = floatArrayOf(
         pitch, volume, pan, if (reverse) 1f else 0f, attackMs, releaseMs, filter, mode.toFloat(), choke.toFloat(),
+        synth.toFloat(), tone, character,
     )
+
+    val isSynth: Boolean get() = synth > 0
+
+    /** Makes this pad a synth sound (or back to its slice), with settings that suit that sound. */
+    fun useSynth(kind: Int) {
+        synth = kind
+        if (kind == 0) { mode = ONE_SHOT; attackMs = 0f; releaseMs = 0f; pitch = 0f; return }
+        reverse = false
+        tone = 0f
+        character = 0.3f
+        pitch = 0f
+        mode = HOLD
+        val (a, r) = when (kind) { BASS -> 3f to 80f; KEYS -> 2f to 300f; PAD -> 300f to 900f; else -> 1f to 150f }
+        attackMs = a
+        releaseMs = r
+    }
 
     fun toJson(): JSONObject = JSONObject()
         .put("pitch", pitch.toDouble()).put("volume", volume.toDouble()).put("pan", pan.toDouble())
         .put("reverse", reverse).put("attackMs", attackMs.toDouble()).put("releaseMs", releaseMs.toDouble())
         .put("filter", filter.toDouble()).put("mode", mode).put("choke", choke)
+        .put("synth", synth).put("tone", tone.toDouble()).put("character", character.toDouble())
 
     fun copyFrom(o: PadSettings) {
         pitch = o.pitch; volume = o.volume; pan = o.pan; reverse = o.reverse; attackMs = o.attackMs
         releaseMs = o.releaseMs; filter = o.filter; mode = o.mode; choke = o.choke
+        synth = o.synth; tone = o.tone; character = o.character
     }
 
     companion object {
         const val ONE_SHOT = 0
         const val HOLD = 1
         const val LOOP = 2
+
+        const val BASS = 1
+        const val KEYS = 2
+        const val PAD = 3
+        const val PLUCK = 4
+        /** The synth sounds, by number, as the engine knows them. */
+        val SYNTHS = listOf(BASS to "Bass", KEYS to "Keys", PAD to "Pad", PLUCK to "Pluck")
 
         fun fromJson(o: JSONObject) = PadSettings(
             pitch = o.optDouble("pitch", 0.0).toFloat(),
@@ -210,6 +242,9 @@ class PadSettings(
             filter = o.optDouble("filter", 0.0).toFloat(),
             mode = o.optInt("mode", ONE_SHOT),
             choke = o.optInt("choke", 0),
+            synth = o.optInt("synth", 0).coerceIn(0, 4),
+            tone = o.optDouble("tone", 0.0).toFloat(),
+            character = o.optDouble("character", 0.3).toFloat(),
         )
     }
 }
