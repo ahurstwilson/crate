@@ -3,7 +3,7 @@
 Update this at the end of every session.
 
 ## Where we are
-**15 Dec: big test round done (results under "Big test round results"). Its fixes (v0.1.51) and synth pads (v0.1.53) were tested and worked, except Tone on Keys (fixed, branch `claude/synth-tone`). Session 8 (Studio part a, layering) is built on the branch `claude/studio-a`, which includes the Tone fix: see "Session 8".**
+**15 Dec: big test round done (results under "Big test round results"). Its fixes (v0.1.51) and synth pads (v0.1.53) were tested and worked, except Tone on Keys (fixed, branch `claude/synth-tone`). Session 8 (Studio part a, layering) is on main (release v0.1.57), with the Tone fix: see "Session 8". Studio part b (pad patterns) is built on the branch `claude/studio-b`, waiting for the user's go to release: see "Session 9".**
 Session 6 (Sampler, part a) first version is in release v0.1.38 (11 Dec 2026); v0.1.40 (14 Dec) adds trimming (Trim silence, end tabs). Waiting for its first test round. Sampler part b (note mode, sample packs, drum kits) is in release v0.1.42 (14 Dec). Crate's own drums and Recorder part b's first half (levels) are in release v0.1.45 (14 Dec). **Session 5 (Recorder part b): both halves built; set review is in release v0.1.47 (14 Dec). Session 7 (Editor, part a) is built (14 Dec), on the branch, waiting for the user's go to release. Testing backlog: Editor round, Sampler rounds 1–2, Recorder round 1 (2i2 parts), Recorder round 2 (levels), set review (needs decks), Records deck tests.** The user will test the whole Sampler afterwards (rounds 1 and 2). The user said "Sampler now" after Recorder (a): Recorder part b (Session 5: levels, set review, drift) is skipped for now, not dropped.
 Session 4 (Recorder, part a) first version is in release v0.1.29 (11 Dec 2026), waiting for its first test round. Session 2 (Test app) is still open for the gear tests. Session 3 (Records) first version done (v0.1.26); its deck tests wait until the turntables and mixer are back. Session 1 (Setup) is done. Release v0.1.4 installed on the Pixel on 10 Dec 2026, and v0.1.6 installed over it as an update (same key works).
 
@@ -423,6 +423,33 @@ The user said go after the synth pads round. Chose "audio clips first" (pad patt
 8. Add **A sound file** (an MP3 with a clear beat). Did it find the tempo (the clip text says "Its tempo is …")? Does it line up with the others?
 9. **Undo** a few times, then **Redo**. Leave the screen and come back: is the song as you left it?
 10. Under **Song**: **Export WAV** → share to Drive → play it on the laptop.
+
+## Session 9, Studio (b): pad patterns, built 15 Dec 2026 (branch `claude/studio-b`)
+The user said "Start Studio part b: pad patterns".
+### Built
+- **A pattern** (Picked track → "A pattern", under the other add buttons): pick a kit, then tick its pads (up to 16; the first 8 are ticked). A new clip appears at the cursor: one bar, empty. It's a clip like the others: Move, Copy, Repeats, Track ▲ ▼, Delete and clip volume all work. On the timeline its hits show as small marks.
+- **Pattern** section (appears under "Picked clip" while a pattern is picked): a grid, one row per pad, 16 squares per bar (16th notes; each beat's first square is brighter). Tap a square to put a hit there, tap again to take it away; drag along to do several. Tap a pad's name to hear it. Changes are heard straight away while it plays.
+- **▶ Loop pattern** plays just that pattern round and round (a red square shows the step). **Length: 1 / 2 / 4 bars** (new bars start as copies of the first; **Bar 1 … Bar 4** buttons pick which bar the grid shows). **Clear bar**. **Swing** (none to 50%). **Row volume** for the picked row. **+ Pad rows** adds more pads from the same kit; **Remove row**.
+- A pattern always plays at the song's tempo. A hit plays the pad's whole sound until the same pad plays again, or another pad in its "stops each other" group (open and closed hats).
+- Each row's sound is a copy of the pad's slice with its settings worked in (pitch, volume, pan, reverse, filter, attack, release), the same sums as the sound engine, saved in the song's audio folder. Changing the kit later doesn't change the song: to pick up changes, remove the row and add it again.
+- Undo and Redo cover every change, including taps on the grid (one drag is one undo). Saved in the song file (`pattern` in a clip); older songs open as before.
+- Tests: 14 new (saving; old songs; hits on the steps; at another tempo; repeats; swing; a new hit stopping the last; ringing into the next repeat; "stops each other" groups; row volume; the same in pieces as in one go; longer bars copying; copies being separate; pad sound pitch, reverse, volume, pan, fades, filter). All 20 Studio tests pass.
+- Not in this version: synth pads in patterns (they're left out of the list), louder and softer hits (accents), playing a pattern in live from the pads or Push 2, note patterns (melodies), more than 4 bars, keeping rows in step with later kit changes.
+
+### Pad patterns test round (phone, headphones; about 20 min)
+**Getting there:** first screen → **Open Studio** → tap a song under "Your songs" (or **New song** → name it → **Make it**). You need a kit: Crate's own drums are best (Sampler → Sample packs and sounds → Add Crate's own drums → Make a drum kit from this pack).
+**On the song screen**, top to bottom: the timeline, then ▶ Play / ⏮ Start / Zoom, then Undo / Redo / Snap, then "Picked clip", then "Pattern" (only while a pattern is picked), then "Picked track" with the add buttons.
+1. Tap an empty spot at bar 1 on a track (left edge of a lane). Scroll down to **Picked track** → **A pattern** (the button under "An edit / A kit pad / A sound file") → your drum kit → leave the ticks as they are → **OK**. Does a clip appear at bar 1, and the "Pattern" section with a grid?
+2. In the grid, tap a pad's name on the left (A1, A2…): do you hear each pad?
+3. Put a kick on squares 1, 5, 9, 13 (the brighter ones), a snare on 5 and 13, a hat on every second square. Tap **▶ Loop pattern** (under the grid). Does it loop in time, with a red square moving along? Add and take away hits while it loops: heard straight away?
+4. Move **Swing** (under the loop button) to about 25% while it loops. Does it feel shuffled? Back to none.
+5. Pick the hat row (tap its name), then move **Row volume**. Tap **■ Stop loop**.
+6. Tap **Length: 1 bar** to get 2 bars. Tap **Bar 2** (just under the grid) and change a hit or two. Loop it: do both bars play?
+7. Scroll up to **Picked clip** → **Repeats +** three times, then **▶ Play** at the top. Does it repeat in time? Change the song's tempo (scroll down to **Tempo**, +1 a few times): does the pattern follow?
+8. If you have an edit or a sound file in the song: does the pattern play in time with it?
+9. Picked clip → **Copy**, then change the copy's hits. Is the first one unchanged? (A and B patterns.)
+10. **+ Pad rows** (bottom of the "Pattern" section): add another pad. **Remove row** takes the picked row away. **Undo** brings it back.
+11. Leave the song and come back: is everything as you left it? Under **Song**: **Export WAV** and play it.
 
 ## Session 4 notes from the start (11 Dec)
 - Drive backup: decided 11 Dec: share by hand first (a Share/Export button for a recording or a zip, as bug reports do now). Automatic backup on Wi-Fi, which needs a one-time Google Cloud sign-in set up by the user, comes later.
