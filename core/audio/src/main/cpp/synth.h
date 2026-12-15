@@ -88,11 +88,13 @@ inline Coefs prepare(int preset, double hz, float tone, float character, float r
             break;
         case kKeys:
             c.inc[0] = hz / rate;
-            c.cutoff = 6000.f * toneMul;
+            // Tone works mostly through the bend (how bright the sine is), as a filter alone
+            // has little to take away from it.
+            c.cutoff = 2500.f * toneMul;
             c.envMul = perFrame(0.25f, rate);
             c.ampMul = perFrame(1.5f, rate);
             c.sustain = 0.2f;
-            c.bite = 0.6f + 1.6f * character;
+            c.bite = (0.6f + 1.6f * character) * std::pow(2.f, tone * 1.5f);
             c.level = 0.26f;
             break;
         case kPad: {
@@ -111,7 +113,7 @@ inline Coefs prepare(int preset, double hz, float tone, float character, float r
             c.inc[0] = hz / rate;
             c.inc[1] = hz * cents(4.f + 12.f * character) / rate;
             c.cutoff = 350.f * toneMul;
-            c.envOctaves = 4.5f;
+            c.envOctaves = 3.5f + 2.f * tone;  // brighter: a wider sweep at the start too
             c.envMul = perFrame(0.09f, rate);
             c.ampMul = perFrame(0.35f, rate);
             c.sustain = 0.f;
@@ -122,6 +124,8 @@ inline Coefs prepare(int preset, double hz, float tone, float character, float r
         default:
             break;
     }
+    // The filter follows the note, so higher notes aren't muffled away (and low ones not harsh).
+    if (preset != kNone) c.cutoff *= float(std::clamp(hz / noteHz(baseNote(preset)), 0.125, 8.0));
     return c;
 }
 
@@ -164,7 +168,8 @@ inline void tick(State &s, const Coefs &c, float &left, float &right) {
         case kKeys: {
             // A sine whose start is brightened by a second sine bending it (a little like an electric piano).
             const float p = float(s.ph[0]);
-            const float x = std::sin(kTwoPi * p + c.bite * s.env * std::sin(kTwoPi * p)) + 0.25f * std::sin(2.f * kTwoPi * p);
+            // Some bend stays after the start, so Tone is heard all through the note.
+            const float x = std::sin(kTwoPi * p + c.bite * (0.25f + s.env) * std::sin(kTwoPi * p)) + 0.25f * std::sin(2.f * kTwoPi * p);
             advance(s.ph[0], c.inc[0]);
             l = r = x * 0.8f;
             break;

@@ -383,6 +383,10 @@ The user wants pads and synths whose sound can be changed: this is the small fir
 - Checked on the build machine: each sound at the right pitch (−12 to +12), levels and no bad numbers at every Tone and Character setting; the real sampler code plays each sound on an empty pad, stops on let-go, one-shot stops by itself, a 3-note Pad chord peaks at 0.66; slice pads unchanged. Unit test: synth settings save and open.
 - Not in this version: more sounds, an LFO or wobble, saving your own sounds as presets, synth pads in "Export pads as WAVs" (they're skipped), a kit with only synths (a kit still starts from a sound).
 
+### Synth pads test results (15 Dec, v0.1.53)
+- All worked well, except **Tone did nothing on Keys** ("not sure all are working fully"). Measured on the build machine: Keys didn't change at all, Pluck only a little, and a dark Pluck played two octaves up was nearly silent. Fixed (branch `claude/synth-tone`): Tone now changes how bright Keys is all through the note, widens Pluck's sweep, and every sound's filter follows the note so high notes stay clear. Brightness from darkest to brightest now: bass 0.5→5.5%, keys 6→19%, pad 2→10%, pluck 6→14% (share of sound above 1 kHz).
+- The user: this first round covers the basics; iterate on everything later.
+
 ### Synth pads test round (phone, headphones; about 15 min)
 **Getting there:** first screen → Open Sampler → under "Your kits", tap a kit. (No kit with Crate's own drums yet? Sampler → Sample packs and sounds → Add Crate's own drums → Make a drum kit from this pack.)
 **On the kit screen**, top to bottom: the wave and its buttons, "Cut by", then "Pads" (Pads / Notes buttons, the bank buttons A B C D, the 16 pads), then the picked pad's settings starting with "Pad A1", then "Sound: Slice Bass Keys Pad Pluck".
