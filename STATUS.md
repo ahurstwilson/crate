@@ -363,13 +363,15 @@ Open Editor from the first screen.
 - **Cut-off groups** renamed **"Stops each other: group"**, with a plain explanation, under **More ▸** (the pad's heading says when it's in a group).
 
 ### Test round for the fixes (phone, headphones; about 15 min)
-1. Editor: make three changes, Undo twice, Redo twice. Back where you were? Undo once, make a new change: Redo should go grey.
-2. Sampler, open a kit, pick a pad. Tap ◀ Start / Start ▶ a few times: does it play each time, starting a touch earlier or later? Same with ◀ End / End ▶.
-3. Turn the phone sideways: does the big wave fill the screen? Drag a cut and the "◀ end" tab. Tap Done: back upright with everything there? Try the Big wave button with the phone upright too.
-4. Trim silence on a sound with quiet at the start or end: does the message say how much it cut?
-5. Reverse a cymbal or a long sound: does it play backwards as you tap it?
-6. More ▸ → put two long pads in group 1, hit one then the other: does the first stop?
+**Editor** (first screen → Open Editor → under "Your edits", tap any edit)
+1. Scroll down to the "Your edit" part. Make three changes (Delete, Copy, Move ▶). The Undo and Redo buttons are just under the "Join" and "Fade out" buttons: Undo twice, then Redo twice. Are you back where you were? Undo once, make a new change: Redo should go grey.
 
+**Sampler** (first screen → Open Sampler → under "Your kits", tap any kit). The wave is at the top of the kit screen; the pads are further down.
+2. Tap the wave on a slice to pick its pad. Under the wave: tap ◀ Start / Start ▶ a few times. Does it play each time, starting a touch earlier or later? Same with ◀ End / End ▶.
+3. Turn the phone sideways: does the wave fill the screen? Drag a coloured tab at the top of the wave, and the "◀ end" tab at the bottom. Tap Done (top right of the buttons). Back upright with everything there? Then, phone upright, tap Big wave (next to Undo, under the wave).
+4. Under the wave: Trim silence. Does the message say how much it cut?
+5. Scroll down past the pads to "Pad A1" (the picked pad's settings). Tap Reverse on a cymbal or a long sound: does it play backwards straight away?
+6. At the bottom of the pad's settings: More ▸ → tap 1. Pick another long pad, More ▸ → 1. Hit one pad, then the other: does the first stop?
 ## Sampler: synth pads, first version (15 Dec 2026, release v0.1.53)
 The user wants pads and synths whose sound can be changed: this is the small first step, ahead of the Compose synth (plan step 6).
 ### Built
@@ -382,13 +384,14 @@ The user wants pads and synths whose sound can be changed: this is the small fir
 - Not in this version: more sounds, an LFO or wobble, saving your own sounds as presets, synth pads in "Export pads as WAVs" (they're skipped), a kit with only synths (a kit still starts from a sound).
 
 ### Synth pads test round (phone, headphones; about 15 min)
-1. Open a kit (Crate's own drums is fine). Bank B → tap an empty pad → Sound: Bass. Does it play? Hold the pad: does the note keep going until you let go?
-2. Try Keys, Pad and Pluck on other pads. Move Tone and Character on each: can you hear the change? Any you'd never use?
-3. Pick a synth pad, tap Notes. Play a tune: in tune? Turn on Chords. Do the chords sound good together?
-4. Play drums on bank A and a synth on bank B together (Pads mode). Quick enough? Any crackle?
-5. Leave the kit and open it again: are the synth pads and their settings still there?
-6. Put a pad back to Slice: does it play its slice again?
-
+**Getting there:** first screen → Open Sampler → under "Your kits", tap a kit. (No kit with Crate's own drums yet? Sampler → Sample packs and sounds → Add Crate's own drums → Make a drum kit from this pack.)
+**On the kit screen**, top to bottom: the wave and its buttons, "Cut by", then "Pads" (Pads / Notes buttons, the bank buttons A B C D, the 16 pads), then the picked pad's settings starting with "Pad A1", then "Sound: Slice Bass Keys Pad Pluck".
+1. Tap bank **B**, then tap an empty (dark) pad. Scroll down a little to **Sound** and tap **Bass**. You should hear a note, and the pad shows ♪. Scroll back up and hold that pad: does the note keep going until you let go?
+2. Do the same with **Keys**, **Pad** and **Pluck** on other empty pads. On a synth pad, **Tone** and **Character** sit just under the Sound buttons: move them and tap the pad. Can you hear the change? Any sound you'd never use?
+3. With a synth pad picked, scroll up to "Pads" and tap **Notes**: the 16 pads become notes (blue = home note). Play a tune: in tune? Tap **Chords** (just above the pads) and play again: do the chords sound good together? Tap **Pads** to go back.
+4. Bank **A** for drums, bank **B** for the synth: play them one after the other quickly, and two fingers at once. Quick enough? Any crackle?
+5. Press Back to the Sampler screen, then tap the kit again: are the ♪ pads and their Tone and Character still as you left them?
+6. Pick a synth pad, Sound → **Slice**: does it play its slice again (or nothing, if the pad had no slice)?
 ## Session 4 notes from the start (11 Dec)
 - Drive backup: decided 11 Dec: share by hand first (a Share/Export button for a recording or a zip, as bug reports do now). Automatic backup on Wi-Fi, which needs a one-time Google Cloud sign-in set up by the user, comes later.
 - Session 2 is still open and also changes the audio engine (`core/audio`): pull main first, and keep changes there small.

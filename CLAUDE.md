@@ -29,6 +29,7 @@ https://claude.ai/artifact/6gPTqmQARar92uYuf77wVg (slug 2dfd8b23-2700-4062-9f4b-
 - Every feature is a first version: keep it simple and expect to change it after real use.
 - The user plays in key by ear and knows no theory, so say "works with" or "clashes", not key names.
 - Write plainly; the user isn't a developer.
+- Test rounds say where everything is: start each part with how to get there from the first screen (button names exactly as in the app), and say where on the screen each button sits ("under the wave", "scroll down to…").
 
 ## Must exist from the first build
 - **Bug report:** a button on every screen, plus shaking the phone. It makes a zip of the last 30 s of audio (from an in-memory ring buffer), a screenshot, the log, the app version, and the gear state (USB devices, sample rate, buffer size, measured delay), plus an optional note. Saved to Drive or shared. Crash details are saved and offered on next launch. Nothing is sent automatically.
