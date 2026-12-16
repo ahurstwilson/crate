@@ -1,10 +1,10 @@
 # Crate test checklist
 
-Every test round in one place, with what a pass looks like. Made 16 Dec 2026 for the release after v0.1.64. The PDF version is `docs/Crate test checklist.pdf` (rebuilt from the same list). Keep this up to date: when a round is done, change its status; when something is built, add its round.
+Every test round in one place, with what a pass looks like. Made 16 Dec 2026 for v0.1.70. The PDF version is `docs/Crate test checklist.pdf` (rebuilt from the same list). Keep this up to date: when a round is done, change its status; when something is built, add its round.
 
 ## How to use it
 
-- Install the latest version first (the release after v0.1.64): on the Pixel, open github.com/ahurstwilson/crate/releases/latest → Assets → the .apk → Update.
+- Install the latest version first (v0.1.70): on the Pixel, open github.com/ahurstwilson/crate/releases/latest → Assets → the .apk → Update.
 - Work down a round step by step. Tick Pass, Fail or Skip, and jot a word or two in Notes when something surprises you.
 - "What should happen" is what a pass looks like. If it's close but not quite, tick Fail and say what you saw: that's the useful part.
 - When something breaks: tap the red Bug button (on every screen) or shake the phone firmly three times, add a note, and save it to Drive.
@@ -15,8 +15,8 @@ Every test round in one place, with what a pass looks like. Made 16 Dec 2026 for
 
 | Round | What | Needs | Time | Status |
 |---|---|---|---|---|
-| A13 | Effects pedals on Studio tracks (new, in the release after v0.1.64) | Phone, headphones; a song with a drum pattern and a tune | 25 min | Not tested yet |
-| A12 | Fixes from 16 Dec: Lead, Swing, turning the phone (new, in the release after v0.1.64) | Phone, headphones; a song with a tune | 10 min | Not tested yet |
+| A13 | Effects pedals on Studio tracks (new in v0.1.70) | Phone, headphones; a song with a drum pattern and a tune | 25 min | Not tested yet |
+| A12 | Fixes from 16 Dec: Lead, Swing, turning the phone (new in v0.1.70) | Phone, headphones; a song with a tune | 10 min | Not tested yet |
 | A10 | Six new synth sounds (new in v0.1.64) | Phone, headphones | 10 min | Tested 16 Dec: all pass except Character on Lead, which felt weak (changed: retest in A12) |
 | A11 | Tunes and chords in Studio (new in v0.1.64) | Phone, headphones; a song (a drum pattern helps) | 25 min | Steps 1–14 pass (16 Dec). Step 15: Swing hard to hear (only moves notes on the in-between squares: retest in A12). Steps 16–20 not done yet |
 | A1 | Pad patterns (new in v0.1.59) | Phone, headphones, a drum kit | 20 min | Not tested yet |
@@ -39,7 +39,7 @@ Every test round in one place, with what a pass looks like. Made 16 Dec 2026 for
 
 Nothing else needed. Do these first.
 
-### A13. Effects pedals on Studio tracks (new, in the release after v0.1.64)
+### A13. Effects pedals on Studio tracks (new in v0.1.70)
 
 **Needs:** Phone, headphones; a song with a drum pattern and a tune · **Time:** about 25 min · **Status:** Not tested yet
 
@@ -62,7 +62,7 @@ Nothing else needed. Do these first.
 | 13 | Song → Export WAV → share to Drive → play it on the laptop. | The pedals are in the WAV, with the echoes and reverb dying away at the end, and no clicks or crackles. |
 | 14 | Put two or three pedals on each of four tracks and play the song. | It plays smoothly, with no stutters or gaps. |
 
-### A12. Fixes from 16 Dec: Lead, Swing, turning the phone (new, in the release after v0.1.64)
+### A12. Fixes from 16 Dec: Lead, Swing, turning the phone (new in v0.1.70)
 
 **Needs:** Phone, headphones; a song with a tune · **Time:** about 10 min · **Status:** Not tested yet
 

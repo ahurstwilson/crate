@@ -2,7 +2,7 @@
 # Each round: (id, title, needs, minutes, status, getting_there, steps)
 # Each step: (what to do, what should happen)
 
-VERSION = "the release after v0.1.64"
+VERSION = "v0.1.70"
 DATE = "16 Dec 2026"
 
 INTRO = [
@@ -23,7 +23,7 @@ SECTIONS = [
 
 ROUNDS = [
 # ---------------------------------------------------------------- A
-("A13", "Effects pedals on Studio tracks (new, in the release after v0.1.64)", "A", "Phone, headphones; a song with a drum pattern and a tune", "25 min", "Not tested yet",
+("A13", "Effects pedals on Studio tracks (new in v0.1.70)", "A", "Phone, headphones; a song with a drum pattern and a tune", "25 min", "Not tested yet",
  "First screen → Open Studio → tap a song under \"Your songs\". On the song screen, top to bottom: the timeline, ▶ Play / Start / Zoom, Undo / Redo / Snap, Picked clip, Pattern or Tune (while one is picked), Picked track, then the new \"Pedals\" part (just under + Add a track / Delete this track), then Tempo.",
  [
   ("Tap the drum pattern's lane on the timeline to pick its track. Scroll down to Pedals and tap + Add a pedal → Echo.",
@@ -56,7 +56,7 @@ ROUNDS = [
    "It plays smoothly, with no stutters or gaps."),
  ]),
 
-("A12", "Fixes from 16 Dec: Lead, Swing, turning the phone (new, in the release after v0.1.64)", "A", "Phone, headphones; a song with a tune", "10 min", "Not tested yet",
+("A12", "Fixes from 16 Dec: Lead, Swing, turning the phone (new in v0.1.70)", "A", "Phone, headphones; a song with a tune", "10 min", "Not tested yet",
  "First screen → Open Sampler → under \"Your kits\", tap the kit with your Lead pad (for step 1); then first screen → Open Studio → tap a song under \"Your songs\" (steps 2–4).",
  [
   ("Pick your Lead pad (♪). Hold it while you move Character slowly from left to right, then back.",
