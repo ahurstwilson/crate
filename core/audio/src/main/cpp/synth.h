@@ -197,10 +197,14 @@ inline Coefs prepare(int preset, double hz, float tone, float character, float r
             break;
         }
         case kLead:
-            // A square that gets thinner with Character, with a little wobble once the note has been held.
+            // A square that gets thinner and grittier with Character, with a little wobble once the note has been held.
+            // The width follows the square root of Character, so the change is spread along the whole knob
+            // (a square only starts to sound thinner well away from even); the level makes up for the thinner
+            // wave's lost loudness, so turning Character changes the sound, not how loud it is.
             c.inc[0] = hz / rate;
-            c.width = 0.5f - 0.35f * character;
-            c.cutoff = 1500.f * toneMul;
+            c.width = 0.5f - 0.4f * std::sqrt(character);
+            c.drive = 1.f + 1.5f * character;
+            c.cutoff = 1500.f * toneMul * (1.f + character);
             c.envOctaves = 1.f;
             c.envMul = perFrame(0.15f, rate);
             c.ampMul = 0;
@@ -209,7 +213,7 @@ inline Coefs prepare(int preset, double hz, float tone, float character, float r
             c.vibrato = 0.004f;
             c.lfoInc = 5.f / rate;
             c.vibratoIn = 0.35f * rate;
-            c.level = 0.2f;
+            c.level = 0.2f / (2.f * std::sqrt(c.width * (1.f - c.width)));
             break;
         case kBell:
             // A sine bent by another four times as fast (FM), which gives the glassy ring; it rings away.

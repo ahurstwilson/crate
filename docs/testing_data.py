@@ -2,8 +2,8 @@
 # Each round: (id, title, needs, minutes, status, getting_there, steps)
 # Each step: (what to do, what should happen)
 
-VERSION = "the release after v0.1.59"
-DATE = "15 Dec 2026"
+VERSION = "the release after v0.1.64"
+DATE = "16 Dec 2026"
 
 INTRO = [
     "Install the latest version first (" + VERSION + "): on the Pixel, open github.com/ahurstwilson/crate/releases/latest → Assets → the .apk → Update.",
@@ -23,7 +23,20 @@ SECTIONS = [
 
 ROUNDS = [
 # ---------------------------------------------------------------- A
-("A10", "Six new synth sounds (new, in the release after v0.1.59)", "A", "Phone, headphones", "10 min", "Not tested yet",
+("A12", "Fixes from 16 Dec: Lead, Swing, turning the phone (new, in the release after v0.1.64)", "A", "Phone, headphones; a song with a tune", "10 min", "Not tested yet",
+ "First screen → Open Sampler → under \"Your kits\", tap the kit with your Lead pad (for step 1); then first screen → Open Studio → tap a song under \"Your songs\" (steps 2–4).",
+ [
+  ("Pick your Lead pad (♪). Hold it while you move Character slowly from left to right, then back.",
+   "The sound changes all along the slider, not just at the far right: thinner, more nasal and a little grittier, without getting quieter. Tone still makes it darker or brighter."),
+  ("In Studio, tap a tune on the timeline. Put a few short notes (New notes: 1 square long) on squares 2, 4, 6 and 8, and some on 1, 3, 5, 7. Tap ▶ Loop pattern, then move Swing (under the grid) to 50% and back to none.",
+   "The notes on 2, 4, 6, 8 come later at 50%, for a clear shuffle; the ones on 1, 3, 5, 7 stay put. The line under Swing says which squares it moves."),
+  ("Same with a drum pattern: hats on every square, then Swing to 50%.",
+   "The hats shuffle; kicks and snares on 1, 5, 9, 13 stay put."),
+  ("With a pattern or tune picked and some changes made, turn the phone sideways, then back upright. Try it while it loops, too. Then make a change and press Back straight away, and open the song again.",
+   "Nothing is lost when the phone turns: the notes, the picked clip and Undo all stay. Opening the song straight after leaving shows your last change. (The Editor's edit screen also keeps everything when turned.)"),
+ ]),
+
+("A10", "Six new synth sounds (new in v0.1.64)", "A", "Phone, headphones", "10 min", "Tested 16 Dec: all pass except Character on Lead, which felt weak (changed: retest in A12)",
  "First screen → Open Sampler → under \"Your kits\", tap a kit → tap bank B (above the pads) → tap an empty (dark) pad → scroll down a little to \"Sound\". The sound buttons are now in three rows: Slice Bass Keys Pad / Pluck 808 Organ Brass / Strings Lead Bell.",
  [
   ("Tap 808. Scroll up and hold the pad for a few seconds.",
@@ -47,7 +60,7 @@ ROUNDS = [
   ("Press Back to the Sampler screen, open the kit again.",
    "The new ♪ pads are still there with their sounds, Tone and Character."),
  ]),
-("A11", "Tunes and chords in Studio (new, in the release after v0.1.59)", "A", "Phone, headphones; a song (a drum pattern helps)", "25 min", "Not tested yet",
+("A11", "Tunes and chords in Studio (new in v0.1.64)", "A", "Phone, headphones; a song (a drum pattern helps)", "25 min", "Steps 1–14 pass (16 Dec). Step 15: Swing hard to hear (only moves notes on the in-between squares: retest in A12). Steps 16–20 not done yet",
  "First screen → Open Studio → tap a song under \"Your songs\" (or New song → name it → Make it). On the song screen, top to bottom: the timeline, ▶ Play / Start / Zoom, Undo / Redo / Snap, Picked clip, then \"Tune\" (only while a tune is picked), then Picked track with the add buttons.",
  [
   ("Tap an empty spot at the far left of a track's lane (bar 1); use + Add a track (bottom of Picked track) if the lanes are full. Scroll down to Picked track → A tune (next to A pattern).",
@@ -79,7 +92,7 @@ ROUNDS = [
   ("Tap ■ Stop loop. Tap Length: 1 bar → 2 bars. Tap Bar 2 and change a note or two. Loop it.",
    "Bar 2 starts as a copy of bar 1; looping plays both. Clear bar takes away the notes in the bar shown, and Undo brings them back."),
   ("While it loops, move Swing to 50%.",
-   "Notes on the second square of each pair come later, for a shuffle. Back to none."),
+   "Notes that start on the 2nd, 4th, 6th… square come later, for a shuffle (notes on 1, 3, 5… stay put, so put some on the in-between squares first). Back to none."),
   ("Put the tune on its own track under a drum pattern (A1). Picked clip → Repeats + a few times. Scroll up, ▶ Play. Then Tempo → +1 five times and play again.",
    "Tune and drums play together in time. At the new tempo the tune is faster but at the same pitch."),
   ("Pick the tune → Copy. Change the copy's notes and its sound.",
@@ -285,7 +298,7 @@ ROUNDS = [
    "In its first 50 s: \"Last time this record ran … dB quieter/louder than usual\"."),
  ]),
 
-("A9", "Bug reports, saving and files", "A", "Phone", "10 min", "Bug button works (10 Dec). Shake not confirmed",
+("A9", "Bug reports, saving and files", "A", "Phone", "10 min", "Steps 1–4 pass (16 Dec), shake included",
  "Any screen.",
  [
   ("Shake the phone firmly three times.",

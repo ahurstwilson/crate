@@ -27,6 +27,7 @@ import app.crate.feature.sampler.Kit
 import app.crate.feature.sampler.KitStore
 import app.crate.feature.sampler.PadSettings
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -164,6 +165,9 @@ class SongActivity : CrateActivity() {
     private fun load() {
         val folder = intent.getStringExtra(EXTRA_FOLDER) ?: return finish()
         thread(name = "song-open") {
+            // A save from the last time this song was open (leaving and coming straight back) must land
+            // before it's read, or the older copy would open and then be saved over the newer one.
+            runCatching { pendingSaves[folder]?.get(10, TimeUnit.SECONDS) }
             val result = runCatching {
                 val it = store.open(folder) ?: error("Couldn't find that song")
                 val r = HashMap<String, SourceReader>()
@@ -315,7 +319,7 @@ class SongActivity : CrateActivity() {
             barRow,
             ui.row(loopButton, lengthButton, ui.button("Clear bar") { clearBar() }),
             swingSlider.view,
-            ui.text("Swing pushes every second 16th note a little late, for a looser, shuffled feel.", 12f, 0.6f),
+            ui.text("Swing pushes hits and notes that start on the 2nd and 4th square of each beat a little late, for a shuffle. Ones on the 1st and 3rd squares stay put, so a tune of 2-square notes won't change: start some notes on the in-between squares to hear it.", 12f, 0.6f),
             *drumEnd.toTypedArray(),
             *tuneEnd.toTypedArray(),
         )
@@ -1078,10 +1082,12 @@ class SongActivity : CrateActivity() {
         val current = item ?: return
         val copy = song.copy()
         if (copy.toJson().toString() == current.project.data) return
-        io.execute {
+        val folder = intent.getStringExtra(EXTRA_FOLDER)
+        val job = io.submit {
             runCatching { item = store.save(item ?: current, copy) }
                 .onFailure { e -> Log.e(SongStore.TAG, "Couldn't save the song", e); main.post { toast("Couldn't save: ${e.message}") } }
         }
+        if (folder != null) pendingSaves[folder] = job
     }
 
     private fun askText(title: String, now: String, then: (String) -> Unit) {
@@ -1134,6 +1140,8 @@ class SongActivity : CrateActivity() {
 
     companion object {
         private const val EXTRA_FOLDER = "folder"
+        /** The last save started for each song folder, so opening it again waits for it. */
+        private val pendingSaves = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.Future<*>>()
         /** How long new notes are, in squares (16th notes): a quarter beat up to a whole bar. */
         private val NOTE_LENGTHS = listOf(1, 2, 4, 8, 16)
 
