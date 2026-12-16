@@ -46,7 +46,7 @@ Nothing else needed. Do these first.
 
 | # | What to do | What should happen |
 |---|---|---|
-| 1 | Pick your Lead pad (♪). Hold it while you move Character slowly from left to right, then back. | The sound changes all along the slider, not just at the far right: thinner, more nasal and a little grittier, without getting quieter. Tone still makes it darker or brighter. |
+| 1 | Pick your Lead pad (♪). Hold it while you move Character slowly from left to right, then back. | The sound changes all along the slider, not just at the far right: thinner, more nasal and brighter, without getting quieter. Tone still makes it darker or brighter. |
 | 2 | In Studio, tap a tune on the timeline. Put a few short notes (New notes: 1 square long) on squares 2, 4, 6 and 8, and some on 1, 3, 5, 7. Tap ▶ Loop pattern, then move Swing (under the grid) to 50% and back to none. | The notes on 2, 4, 6, 8 come later at 50%, for a clear shuffle; the ones on 1, 3, 5, 7 stay put. The line under Swing says which squares it moves. |
 | 3 | Same with a drum pattern: hats on every square, then Swing to 50%. | The hats shuffle; kicks and snares on 1, 5, 9, 13 stay put. |
 | 4 | With a pattern or tune picked and some changes made, turn the phone sideways, then back upright. Try it while it loops, too. Then make a change and press Back straight away, and open the song again. | Nothing is lost when the phone turns: the notes, the picked clip and Undo all stay. Opening the song straight after leaving shows your last change. (The Editor's edit screen also keeps everything when turned.) |

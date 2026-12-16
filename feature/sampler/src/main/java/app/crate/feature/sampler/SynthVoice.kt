@@ -139,9 +139,9 @@ object SynthVoice {
                 c.inc[0] = hz / rate
                 // Width follows the square root of Character (heard along the whole knob); level makes up for the thinner wave.
                 val w = 0.5f - 0.4f * sqrt(character)
-                c.width = w.toDouble(); c.drive = 1f + 1.5f * character
-                c.cutoff = 1500f * toneMul * (1f + character); c.envOctaves = 1f; c.envMul = perFrame(0.15f); c.ampMul = 0f; c.sustain = 1f; c.k = 1.1f
-                c.vibrato = 0.004f; c.lfoInc = 5.0 / rate; c.vibratoIn = 0.35f * rate; c.level = 0.2f / (2f * sqrt(w * (1f - w)))
+                c.width = w.toDouble()
+                c.cutoff = 1500f * toneMul * (1f + 0.5f * character); c.envOctaves = 1f; c.envMul = perFrame(0.15f); c.ampMul = 0f; c.sustain = 1f; c.k = 1.1f
+                c.vibrato = 0.004f; c.lfoInc = 5.0 / rate; c.vibratoIn = 0.35f * rate; c.level = 0.16f / (2f * sqrt(w * (1f - w)))
             }
             PadSettings.BELL -> {
                 c.inc[0] = hz / rate; c.inc[1] = hz * 4.0 / rate

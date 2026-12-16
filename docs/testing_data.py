@@ -27,7 +27,7 @@ ROUNDS = [
  "First screen → Open Sampler → under \"Your kits\", tap the kit with your Lead pad (for step 1); then first screen → Open Studio → tap a song under \"Your songs\" (steps 2–4).",
  [
   ("Pick your Lead pad (♪). Hold it while you move Character slowly from left to right, then back.",
-   "The sound changes all along the slider, not just at the far right: thinner, more nasal and a little grittier, without getting quieter. Tone still makes it darker or brighter."),
+   "The sound changes all along the slider, not just at the far right: thinner, more nasal and brighter, without getting quieter. Tone still makes it darker or brighter."),
   ("In Studio, tap a tune on the timeline. Put a few short notes (New notes: 1 square long) on squares 2, 4, 6 and 8, and some on 1, 3, 5, 7. Tap ▶ Loop pattern, then move Swing (under the grid) to 50% and back to none.",
    "The notes on 2, 4, 6, 8 come later at 50%, for a clear shuffle; the ones on 1, 3, 5, 7 stay put. The line under Swing says which squares it moves."),
   ("Same with a drum pattern: hats on every square, then Swing to 50%.",
