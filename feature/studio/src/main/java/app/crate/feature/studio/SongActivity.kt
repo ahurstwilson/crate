@@ -98,6 +98,9 @@ class SongActivity : CrateActivity() {
     private lateinit var rowText: TextView
     private lateinit var rowVolume: Slider
     private lateinit var exportText: TextView
+    private lateinit var pedalsText: TextView
+    private lateinit var pedalsBox: LinearLayout
+    private val pedalSliders = ArrayList<Pair<Slider, () -> String>>()
     private val drumViews = ArrayList<View>()
     private val tuneViews = ArrayList<View>()
     private lateinit var tuneView: TuneView
@@ -355,6 +358,15 @@ class SongActivity : CrateActivity() {
         content.addView(ui.text("Mute silences this track. Solo plays only the solo tracks. Volume, pan, mute and solo work while it plays.", 12f, 0.6f))
         content.addView(ui.row(ui.button("+ Add a track") { addTrack() }, ui.button("Delete this track") { deleteTrack() }))
 
+        content.addView(ui.heading("Pedals"))
+        pedalsText = ui.text("", 14f)
+        pedalsBox = ui.column()
+        content.addView(pedalsText)
+        content.addView(pedalsBox)
+        content.addView(ui.row(ui.button("+ Add a pedal") { addPedal() }))
+        content.addView(ui.text("Effects for the picked track. Its sound goes through the pedals from the top down, then the track's volume and pan. " +
+            "Tap On / Off like a footswitch. Knobs and switches are heard while it plays or loops.", 12f, 0.6f))
+
         content.addView(ui.heading("Tempo"))
         content.addView(tempoText)
         content.addView(ui.row(ui.button("−1") { setBpm(song.bpm - 1) }, ui.button("−0.1") { setBpm(song.bpm - 0.1) },
@@ -454,6 +466,67 @@ class SongActivity : CrateActivity() {
         showMix()
         val t = track()
         trackText.text = if (t == null) "No tracks." else "Track ${pickedTrack + 1} of ${song.tracks.size}: ${t.name} · ${t.clips.size} clips"
+        showPedals()
+    }
+
+    // ---------------------------------------------------------------- pedals
+
+    /** The picked track's pedals, one card each, top to bottom as the sound goes through them. */
+    private fun showPedals() {
+        if (!::pedalsBox.isInitialized) return
+        pedalsBox.removeAllViews()
+        pedalSliders.clear()
+        val t = track()
+        val list = t?.pedals.orEmpty()
+        pedalsText.text = when {
+            t == null -> "No track picked."
+            list.isEmpty() -> "No pedals on ${t.name} yet: tap + Add a pedal."
+            else -> "On ${t.name}: " + list.joinToString(" → ") { PedalKind.of(it.kind).name + if (it.on) "" else " (off)" }
+        }
+        if (t == null) return
+        for ((i, p) in list.withIndex()) {
+            val kind = PedalKind.of(p.kind)
+            val name = ui.text("${i + 1} · ${kind.name}", 17f).apply { typeface = android.graphics.Typeface.DEFAULT_BOLD }
+            val sw = ui.button(if (p.on) "✓ On" else "Off") { mixChange { p.on = !p.on }; showPedals() }
+            sw.alpha = if (p.on) 1f else 0.7f
+            val up = ui.button("▲") { movePedal(p, -1) }.apply { isEnabled = i > 0 }
+            val down = ui.button("▼") { movePedal(p, 1) }.apply { isEnabled = i < list.size - 1 }
+            val remove = ui.button("✕") { val tr = track() ?: return@button; mixChange { tr.pedals = tr.pedals.filter { it !== p } }; showPedals() }
+            val card = ui.card(name, ui.text(kind.about, 13f, 0.7f), ui.row(sw, up, down, remove))
+            card.alpha = if (p.on) 1f else 0.6f
+            for (k in 0 until 3) {
+                val sl = Slider(kind.knobNames[k], 100, { (p.knobs[k] * 100).roundToInt() }) { v -> p.knobs[k] = v / 100f }
+                val text = { kind.show(k, p.knobs[k]) }
+                sl.show(text())
+                pedalSliders += sl to text
+                card.addView(sl.view)
+            }
+            pedalsBox.addView(card)
+        }
+    }
+
+    private fun addPedal() {
+        val t = track() ?: return toast("Add a track first.")
+        if (t.pedals.size >= Pedal.MAX) return toast("A track can have up to ${Pedal.MAX} pedals.")
+        AlertDialog.Builder(this).setTitle("Add a pedal to ${t.name}")
+            .setItems(PedalKind.ALL.map { "${it.name}: ${it.about}" }.toTypedArray()) { _, i ->
+                val kind = PedalKind.ALL[i]
+                mixChange { t.pedals = t.pedals + Pedal(kind.id) }
+                showPedals()
+                toast(if (player.isPlaying) "${kind.name} added." else "${kind.name} added: play or loop to hear it.")
+            }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun movePedal(p: Pedal, by: Int) {
+        val t = track() ?: return
+        val list = t.pedals.toMutableList()
+        val i = list.indexOfFirst { it === p }
+        val j = i + by
+        if (i < 0 || j !in list.indices) return
+        list[i] = list[j]; list[j] = p
+        mixChange { t.pedals = list.toList() }
+        showPedals()
     }
 
     private fun pattern(): Pattern? = clip()?.pattern
@@ -606,6 +679,7 @@ class SongActivity : CrateActivity() {
             swingSlider.show(if (p.swing < 0.01f) "none" else "${(p.swing * 100).roundToInt()}%")
             p.rows.getOrNull(pickedRow)?.let { r -> rowVolume.show("${(r.volume * 100).roundToInt()}%") }
         }
+        pedalSliders.forEach { (sl, text) -> sl.show(text()) }
         mark(muteButton, t?.mute == true)
         mark(soloButton, t?.solo == true)
         timeline.invalidate()
@@ -1034,7 +1108,7 @@ class SongActivity : CrateActivity() {
         val live = song
         val loop = Clip("", c.name, Song.RATE, 0, 0.0, repeats = 10_000, gain = c.gain, pattern = p)
         val one = Song(bpm = song.bpm, beatsPerBar = song.beatsPerBar).apply { tracks += Track("loop", clips = mutableListOf(loop)) }
-        val render = SongRender(one, { live.tracks.getOrNull(ti)?.let { t -> Track(t.name, t.volume, t.pan) } }) { f, a, n -> readers[f]?.read(a, n) ?: FloatArray(n * 2) }
+        val render = SongRender(one, { live.tracks.getOrNull(ti)?.let { t -> Track(t.name, t.volume, t.pan, pedals = t.pedals) } }) { f, a, n -> readers[f]?.read(a, n) ?: FloatArray(n * 2) }
         looping = true
         loopClip = loop
         player.play(render, 0) { main.post { looping = false; showPlaying() } }

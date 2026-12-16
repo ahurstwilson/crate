@@ -60,7 +60,11 @@ class Song(
     }
 }
 
-/** A track: its clips, and how loud it is and where it sits left to right. */
+/**
+ * A track: its clips, its effects pedals, and how loud it is and where it sits left to right.
+ * [pedals] is replaced as a whole when one is added, taken away or moved (never changed in place),
+ * so the player can read it while it plays.
+ */
 class Track(
     var name: String,
     var volume: Float = 1f,
@@ -68,10 +72,12 @@ class Track(
     var mute: Boolean = false,
     var solo: Boolean = false,
     val clips: MutableList<Clip> = ArrayList(),
+    @Volatile var pedals: List<Pedal> = emptyList(),
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("name", name).put("volume", volume.toDouble()).put("pan", pan.toDouble()).put("mute", mute).put("solo", solo)
         .put("clips", JSONArray().apply { clips.forEach { put(it.toJson()) } })
+        .apply { if (pedals.isNotEmpty()) put("pedals", JSONArray().apply { pedals.forEach { put(it.toJson()) } }) }
 
     companion object {
         fun fromJson(o: JSONObject) = Track(
@@ -81,6 +87,7 @@ class Track(
             mute = o.optBoolean("mute"),
             solo = o.optBoolean("solo"),
             clips = o.optJSONArray("clips").let { a -> if (a == null) ArrayList() else MutableList(a.length()) { Clip.fromJson(a.getJSONObject(it)) } },
+            pedals = Pedal.listFromJson(o.optJSONArray("pedals")),
         )
     }
 }
@@ -145,7 +152,11 @@ class Clip(
  * work as on a mixing desk. Each pass of a clip fades in and out over 2 ms so it never clicks.
  * Plain Kotlin, so it can be tested. [read] gives a sound file's sound from a frame, as interleaved
  * stereo; outside the sound it should give silence. Pad patterns play through [PatternPlay]. [mix], if given, supplies each track's volume,
- * pan, mute and solo as they are now, so they can be changed while it plays.
+ * pan, mute, solo and pedals as they are now, so they can be changed while it plays.
+ *
+ * Each track's clips go through its pedals (top to bottom), then its volume and pan. Pedals have a
+ * memory (echoes, reverb), so [render] must be asked for the song in order, block after block, as
+ * playing and exporting do; the song's length includes the echoes and reverb dying away.
  */
 class SongRender(
     private val song: Song,
@@ -154,7 +165,19 @@ class SongRender(
 ) {
     private val fpb = song.framesPerBeat
     private val fade = Song.RATE * 0.002
-    val length: Long = ceil(song.beats * fpb).toLong()
+    private val fx = java.util.IdentityHashMap<Pedal, PedalFx>()
+    private var trackBuf = FloatArray(0)
+    val length: Long = ceil(song.beats * fpb).toLong() + tail()
+
+    /** How long the last echoes and reverb ring on after the last clip ends, in frames. */
+    private fun tail(): Long {
+        if (song.beats <= 0) return 0
+        val s = song.tracks.indices.maxOfOrNull { i ->
+            val t = mix?.invoke(i) ?: song.tracks[i]
+            t.pedals.maxOfOrNull { PedalKind.tailSeconds(it, song.bpm) } ?: 0.0
+        } ?: 0.0
+        return (s * Song.RATE).toLong()
+    }
 
     /** Works out the tunes' notes ahead of playing (slow the first time; they're kept). */
     fun prepare() {
@@ -168,13 +191,28 @@ class SongRender(
         val anySolo = desk.any { it.solo }
         for ((i, track) in song.tracks.withIndex()) {
             val m = desk[i]
-            if (m.mute || (anySolo && !m.solo)) continue
+            val pedals = m.pedals
+            if (m.mute || (anySolo && !m.solo)) { pedals.forEach { fx.remove(it) }; continue }
             // Equal-power pan: the middle is as loud as before.
             val angle = (m.pan.coerceIn(-1f, 1f) + 1f) * Math.PI / 4
             val gl = (m.volume * cos(angle) * Math.sqrt(2.0)).toFloat()
             val gr = (m.volume * sin(angle) * Math.sqrt(2.0)).toFloat()
-            for (clip in track.clips) mixClip(clip, at, frames, out, gl * clip.gain, gr * clip.gain)
+            if (pedals.isEmpty()) {
+                for (clip in track.clips) mixClip(clip, at, frames, out, gl * clip.gain, gr * clip.gain)
+                continue
+            }
+            // Through the pedals first, then the track's volume and pan.
+            if (trackBuf.size < frames * 2) trackBuf = FloatArray(frames * 2)
+            val tb = trackBuf
+            java.util.Arrays.fill(tb, 0, frames * 2, 0f)
+            for (clip in track.clips) mixClip(clip, at, frames, tb, clip.gain, clip.gain)
+            for (p in pedals) fx.getOrPut(p) { PedalFx(p.kind) }.process(tb, frames, p, at, fpb)
+            for (n in 0 until frames) {
+                out[2 * n] += tb[2 * n] * gl
+                out[2 * n + 1] += tb[2 * n + 1] * gr
+            }
         }
+        if (fx.size > 64) fx.keys.retainAll(desk.flatMap { it.pedals }.toSet()) // forget pedals taken away
         for (i in out.indices) out[i] = softClip(out[i])
         return out
     }
