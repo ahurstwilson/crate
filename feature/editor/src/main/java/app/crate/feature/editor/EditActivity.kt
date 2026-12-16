@@ -75,7 +75,7 @@ class EditActivity : CrateActivity() {
         super.onCreate(savedInstanceState)
         nameText = ui.title("…").apply { setOnClickListener { rename() } }
         infoText = ui.text("Opening…", 13f, 0.7f)
-        content = ui.column().apply { visibility = View.GONE }
+        content = ui.sections().apply { visibility = View.GONE }
         setContentView(ui.page(nameText, infoText, content))
         val folder = intent.getStringExtra(EXTRA_FOLDER) ?: return finish()
         thread(name = "edit-open") {

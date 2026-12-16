@@ -2,6 +2,7 @@ package app.crate.feature.sampler
 
 import android.annotation.SuppressLint
 import android.content.Context
+import app.crate.core.ui.Look
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
@@ -69,15 +70,18 @@ class PianoView(context: Context) : View(context) {
             val isHome = home >= 0 && n == home
             paint.style = Paint.Style.FILL
             paint.color = when {
-                key in playing -> PLAYING
-                isHome -> HOME
-                set[n] -> if (black) BLACK_LIT else WHITE_LIT
-                else -> if (black) BLACK else WHITE
+                key in playing -> Look.amber
+                isHome -> Look.blue
+                set[n] -> if (black) Look.keyBlack else Look.keyWhite
+                else -> if (black) Look.keyBlackOff else Look.keyWhiteOff
             }
+            // A soft glow on the home key and keys that are playing.
+            if (key in playing || isHome) paint.setShadowLayer(6 * density, 0f, 0f, Look.alpha(paint.color, 0xAA))
             canvas.drawRoundRect(shape, r, r, paint)
+            paint.clearShadowLayer()
             // Names: at the foot of each key.
-            val dark = !black && !isHome && key !in playing
-            name.color = if (dark) 0xFF202020.toInt() else 0xFFFFFFFF.toInt()
+            val dark = key in playing || (!black && !isHome && set[n])
+            name.color = if (dark) Look.onLight else Look.text
             name.textSize = (if (black) 8.5f else 11f) * density
             val cx = shape.centerX()
             canvas.drawText(Notes.noteName(n), cx, shape.bottom - (if (black) 5f else 6f) * density, name)
@@ -115,12 +119,6 @@ class PianoView(context: Context) : View(context) {
         /** Each white note's place among the seven white keys of an octave (black notes: unused). */
         private val WHITE_INDEX = intArrayOf(0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6)
 
-        private const val WHITE = 0xFF8A8A8A.toInt()
-        private const val WHITE_LIT = 0xFFF4F4F4.toInt()
-        private const val BLACK = 0xFF1A1A1A.toInt()
-        private const val BLACK_LIT = 0xFF5C6B7A.toInt()
-        private const val HOME = 0xFF3F6FD8.toInt()
-        private const val PLAYING = 0xFFFFA000.toInt()
 
         /**
          * Where a note [semis] above home note [home] sits on the piano (0–23): the home note in the

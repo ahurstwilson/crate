@@ -17,6 +17,7 @@ import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
 import android.view.ViewConfiguration
+import app.crate.core.ui.Look
 import kotlin.concurrent.thread
 import kotlin.math.abs
 import kotlin.math.floor
@@ -130,8 +131,8 @@ class TimelineView(context: Context) : View(context) {
 
     private val density = context.resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 12 * density; typeface = Typeface.DEFAULT_BOLD; color = 0xFFFFFFFF.toInt() }
-    private val small = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 10 * density; color = 0x99FFFFFF.toInt() }
+    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 12 * density; typeface = Typeface.DEFAULT_BOLD; color = Look.text }
+    private val small = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 10 * density; color = Look.help }
     private val rulerH = 20 * density
     private val laneH = 56 * density
 
@@ -181,7 +182,7 @@ class TimelineView(context: Context) : View(context) {
             if (x > w) break
             if (x >= 0) {
                 canvas.drawText("${bar + 1}", x + 2 * density, rulerH - 6 * density, small)
-                paint.color = 0x22FFFFFF
+                paint.color = Look.line
                 paint.strokeWidth = 1f
                 canvas.drawLine(x, rulerH, x, height.toFloat(), paint)
             }
@@ -191,7 +192,7 @@ class TimelineView(context: Context) : View(context) {
         for ((ti, t) in song.tracks.withIndex()) {
             val top = rulerH + ti * laneH
             paint.style = Paint.Style.FILL
-            paint.color = if (ti == pickedTrack) 0x22FFFFFF else 0x0FFFFFFF
+            paint.color = if (ti == pickedTrack) Look.control else Look.well
             canvas.drawRect(0f, top + 1, w, top + laneH - 1, paint)
             val muted = t.mute || (song.tracks.any { it.solo } && !t.solo)
             for ((ci, c) in t.clips.withIndex()) {
@@ -205,7 +206,7 @@ class TimelineView(context: Context) : View(context) {
                 canvas.drawRoundRect(r, 6 * density, 6 * density, paint)
                 // Where each repeat starts.
                 if (c.repeats > 1) {
-                    paint.color = 0x88FFFFFF.toInt()
+                    paint.color = Look.alpha(Look.text, 0x88)
                     paint.strokeWidth = 1.5f * density
                     val pass = c.beatsPerPass(song)
                     for (k in 1 until c.repeats) {
@@ -218,7 +219,7 @@ class TimelineView(context: Context) : View(context) {
                     val n = p.steps(song)
                     val stepPx = pxPerBeat / 4
                     if (n > 0 && stepPx >= 1 * density) {
-                        paint.color = 0xAAFFFFFF.toInt()
+                        paint.color = Look.alpha(Look.text, 0xAA)
                         val y = r.bottom - 8 * density
                         for (k in 0 until c.repeats) for (s in 0 until n) {
                             if (!p.startsAt(s)) continue
@@ -231,7 +232,7 @@ class TimelineView(context: Context) : View(context) {
                 if (ti == pickedTrack && ci == pickedClip) {
                     paint.style = Paint.Style.STROKE
                     paint.strokeWidth = 3 * density
-                    paint.color = 0xFFFFFFFF.toInt()
+                    paint.color = Look.text
                     canvas.drawRoundRect(r, 6 * density, 6 * density, paint)
                 }
                 val text = if (c.repeats > 1) "${c.name} ×${c.repeats}" else c.name
@@ -244,16 +245,16 @@ class TimelineView(context: Context) : View(context) {
         }
         // Cursor (amber) and playhead (red).
         paint.style = Paint.Style.FILL
-        paint.color = 0xFFFFB300.toInt()
+        paint.color = Look.amber
         val cx = xOf(cursor)
         canvas.drawRect(cx - 1 * density, 0f, cx + 1 * density, height.toFloat(), paint)
         if (playhead >= 0) {
-            paint.color = 0xFFFF5252.toInt()
+            paint.color = Look.playhead
             val x = xOf(playhead)
             canvas.drawRect(x - 1.5f * density, 0f, x + 1.5f * density, height.toFloat(), paint)
         }
         if (dragging) {
-            paint.color = 0xFFFFFFFF.toInt()
+            paint.color = Look.text
             val x = xOf(dragTo)
             canvas.drawRect(x - 2 * density, rulerH, x + 2 * density, height.toFloat(), paint)
         }
@@ -352,8 +353,7 @@ class TimelineView(context: Context) : View(context) {
     companion object {
         /** One colour per track. */
         fun colour(track: Int): Int {
-            val palette = intArrayOf(0xFF3F6FD8.toInt(), 0xFF2E9E6A.toInt(), 0xFFC0563A.toInt(), 0xFF8E5BC8.toInt(),
-                0xFFB8892E.toInt(), 0xFF2B8FA6.toInt(), 0xFFB0457A.toInt(), 0xFF6A7A2E.toInt())
+            val palette = Look.lanes
             return palette[Math.floorMod(track, palette.size)]
         }
     }
@@ -382,14 +382,14 @@ class PatternView(context: Context) : View(context) {
         set(v) { field = v; invalidate() }
     var pickedRow = 0
         set(v) { field = v; invalidate() }
-    var colour = 0xFF3F6FD8.toInt()
+    var colour = Look.lanes[0]
     /** The step playing now (across all bars), or -1. */
     var playStep = -1
         set(v) { if (v != field) { field = v; invalidate() } }
 
     private val density = context.resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 12 * density; typeface = Typeface.DEFAULT_BOLD; color = 0xFFFFFFFF.toInt() }
+    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 12 * density; typeface = Typeface.DEFAULT_BOLD; color = Look.text }
     private val labelW = 44 * density
     private val rowH = 34 * density
 
@@ -407,7 +407,7 @@ class PatternView(context: Context) : View(context) {
         for ((ri, row) in rows.withIndex()) {
             val top = ri * rowH
             paint.style = Paint.Style.FILL
-            paint.color = if (ri == pickedRow) 0x33FFFFFF else 0x14FFFFFF
+            paint.color = if (ri == pickedRow) Look.alpha(Look.text, 0x33) else Look.alpha(Look.text, 0x14)
             canvas.drawRoundRect(RectF(0f, top + gap, labelW - gap, top + rowH - gap), 4 * density, 4 * density, paint)
             canvas.drawText(row.name, 6 * density, top + rowH / 2 + 4 * density, label)
             for (s in 0 until stepsPerBar) {
@@ -417,13 +417,13 @@ class PatternView(context: Context) : View(context) {
                 val on = row.hit(step)
                 paint.color = when {
                     on -> colour
-                    s % 4 == 0 -> 0x33FFFFFF
-                    else -> 0x1AFFFFFF
+                    s % 4 == 0 -> Look.alpha(Look.text, 0x33)
+                    else -> Look.alpha(Look.text, 0x1A)
                 }
                 if (on && row.volume <= 0f) paint.alpha = 90
                 canvas.drawRoundRect(r, 3 * density, 3 * density, paint)
                 if (step == playStep) {
-                    paint.color = 0x66FF5252
+                    paint.color = Look.alpha(Look.playhead, 0x66)
                     canvas.drawRoundRect(r, 3 * density, 3 * density, paint)
                 }
             }
@@ -501,13 +501,13 @@ class TuneView(context: Context) : View(context) {
     var newLength = 2
     /** New notes' chord shape ([Notes.SHAPES]), or −1 for single notes. */
     var chordShape = -1
-    var colour = 0xFF3F6FD8.toInt()
+    var colour = Look.lanes[0]
     var playStep = -1
         set(v) { if (v != field) { field = v; invalidate() } }
 
     private val density = context.resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 11 * density; typeface = Typeface.DEFAULT_BOLD; color = 0xFFFFFFFF.toInt() }
+    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 11 * density; typeface = Typeface.DEFAULT_BOLD; color = Look.text }
     private val labelW = 44 * density
     private val rowH = 26 * density
 
@@ -526,16 +526,16 @@ class TuneView(context: Context) : View(context) {
             val top = row * rowH
             val home = Math.floorMod(d, 7) == 0
             paint.style = Paint.Style.FILL
-            paint.color = if (home) 0x553F6FD8 else 0x14FFFFFF
+            paint.color = if (home) Look.alpha(Look.blue, 0x55) else Look.alpha(Look.text, 0x14)
             canvas.drawRoundRect(RectF(0f, top + gap / 2, labelW - gap, top + rowH - gap / 2), 4 * density, 4 * density, paint)
             if (home) canvas.drawText("home", 6 * density, top + rowH / 2 + 4 * density, label)
             for (s in 0 until stepsPerBar) {
                 val x = labelW + s * cellW
                 paint.color = when {
-                    bar * stepsPerBar + s == playStep -> 0x55FF5252
-                    home -> if (s % 4 == 0) 0x403F6FD8 else 0x283F6FD8
-                    s % 4 == 0 -> 0x2EFFFFFF
-                    else -> 0x14FFFFFF
+                    bar * stepsPerBar + s == playStep -> Look.alpha(Look.playhead, 0x55)
+                    home -> if (s % 4 == 0) Look.alpha(Look.blue, 0x40) else Look.alpha(Look.blue, 0x28)
+                    s % 4 == 0 -> Look.alpha(Look.text, 0x2E)
+                    else -> Look.alpha(Look.text, 0x14)
                 }
                 canvas.drawRect(x + gap / 2, top + gap / 2, x + cellW - gap / 2, top + rowH - gap / 2, paint)
             }
@@ -557,7 +557,7 @@ class TuneView(context: Context) : View(context) {
                 canvas.drawRoundRect(r, 4 * density, 4 * density, paint)
                 if (i == 0 && n.step >= from) {
                     // A brighter mark where the note starts.
-                    paint.color = 0xCCFFFFFF.toInt()
+                    paint.color = Look.alpha(Look.text, 0xCC)
                     canvas.drawRect(r.left, r.top, r.left + 3 * density, r.bottom, paint)
                 }
             }

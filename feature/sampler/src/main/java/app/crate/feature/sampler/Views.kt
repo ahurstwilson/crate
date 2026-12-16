@@ -13,11 +13,12 @@ import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
 import android.view.ViewConfiguration
+import app.crate.core.ui.Look
 import kotlin.math.abs
 
 /** Pad colours for banks A–D, on the phone; Push 2 uses the nearest of its own (see [pushColour]). */
 internal object BankColours {
-    val screen = intArrayOf(0xFF1E88E5.toInt(), 0xFF43A047.toInt(), 0xFFE53935.toInt(), 0xFFB0BEC5.toInt())
+    val screen get() = Look.banks
     fun of(pad: Int) = screen[(pad / Kit.BANK).coerceIn(0, 3)]
 }
 
@@ -121,7 +122,7 @@ internal class WaveView(context: Context) : View(context) {
         val top = TAB_H * density // room for the cut tabs
         val mid = top + (h - top) / 2
         val amp = (h - top) / 2 - 2 * density
-        paint.color = 0x22888888
+        paint.color = Look.well
         canvas.drawRect(0f, top, w, h, paint)
         if (frames == 0L) return
 
@@ -141,7 +142,7 @@ internal class WaveView(context: Context) : View(context) {
             val b1 = ((f0 + fpp) / BLOCK).toInt().coerceIn(b0, mins.size - 1)
             var lo = 0f; var hi = 0f
             for (b in b0..b1) { lo = minOf(lo, mins[b]); hi = maxOf(hi, maxs[b]) }
-            paint.color = if (onPad((f0 + fpp / 2).toLong())) 0xFFCFD8DC.toInt() else 0xFF555555.toInt()
+            paint.color = if (onPad((f0 + fpp / 2).toLong())) Look.text else Look.dim
             canvas.drawLine(x.toFloat(), mid - hi * amp, x.toFloat(), mid - lo * amp + 1, paint)
         }
         // Cuts, with a numbered tab in the bank's colour.
@@ -166,7 +167,7 @@ internal class WaveView(context: Context) : View(context) {
             canvas.drawText("◀ end", r.centerX(), h - 7 * density, text)
         }
         if (playhead >= 0) {
-            paint.color = 0xFFFFFFFF.toInt()
+            paint.color = Look.amber
             paint.strokeWidth = 2 * density
             val x = xOf(playhead)
             canvas.drawLine(x, top, x, h, paint)
@@ -335,6 +336,7 @@ internal class PadGridView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         val cw = width / 4f
         val ch = height / 4f
+        val radius = Look.PAD_RADIUS * density
         for (n in 0 until Kit.BANK) {
             val pad = bank * Kit.BANK + n
             val col = n % 4
@@ -342,30 +344,54 @@ internal class PadGridView(context: Context) : View(context) {
             val r = RectF(col * cw + gap / 2, rowFromTop * ch + gap / 2, (col + 1) * cw - gap / 2, (rowFromTop + 1) * ch - gap / 2)
             notes?.let { home ->
                 val down = held.containsValue(n)
-                paint.style = Paint.Style.FILL
-                paint.color = when { down -> 0xFFFFFFFF.toInt(); home.getOrElse(n) { false } -> 0xFF3D6FD8.toInt(); else -> 0xFF4A4A52.toInt() }
-                canvas.drawRoundRect(r, 10 * density, 10 * density, paint)
+                val isHome = home.getOrElse(n) { false }
+                when {
+                    down -> drawPad(canvas, r, Look.amber, Look.amberSoft, glow = Look.amber)
+                    isHome -> drawPad(canvas, r, Look.blueDark, Look.blue, glow = Look.blue)
+                    else -> drawPad(canvas, r, Look.control, null, glow = null)
+                }
+                if (isHome && !down) {
+                    label.color = Look.text
+                    label.textSize = 12 * density
+                    canvas.drawText("home", r.centerX(), r.centerY() + label.textSize / 3, label)
+                    label.textSize = 15 * density
+                }
                 return@let
             }
             if (notes != null) continue
             val synth = (synthPads and (1L shl pad)) != 0L
             val has = pad < slices || synth
             val on = (playing and (1L shl pad)) != 0L || held.containsValue(pad)
-            paint.style = Paint.Style.FILL
-            paint.color = when {
-                !has -> 0xFF26262B.toInt()
-                on -> 0xFFFFFFFF.toInt()
-                else -> (BankColours.of(pad) and 0x00FFFFFF) or 0xB0000000.toInt()
+            when {
+                on -> drawPad(canvas, r, Look.amber, Look.amberSoft, glow = Look.amber)
+                !has -> drawPad(canvas, r, Look.card, Look.line, glow = null)
+                else -> drawPad(canvas, r, Look.alpha(BankColours.of(pad), 0x99), null, glow = null)
             }
-            canvas.drawRoundRect(r, 10 * density, 10 * density, paint)
             if (pad == selected) {
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = 3 * density
-                paint.color = 0xFFFFFFFF.toInt()
-                canvas.drawRoundRect(r, 10 * density, 10 * density, paint)
+                paint.color = Look.text
+                canvas.drawRoundRect(r, radius, radius, paint)
             }
-            label.color = if (on) 0xFF000000.toInt() else if (has) 0xFFFFFFFF.toInt() else 0xFF666666.toInt()
+            label.color = if (on) Look.bg else if (has) Look.text else Look.dim
             canvas.drawText(if (synth) "${n + 1} ♪" else "${n + 1}", r.centerX(), r.centerY() + label.textSize / 3, label)
+        }
+    }
+
+    /** One pad: filled, with an optional edge and a soft glow (home and playing pads). */
+    private fun drawPad(canvas: Canvas, r: RectF, fill: Int, edge: Int?, glow: Int?) {
+        val radius = Look.PAD_RADIUS * density
+        paint.style = Paint.Style.FILL
+        paint.color = fill
+        if (glow != null) paint.setShadowLayer(10 * density, 0f, 0f, Look.alpha(glow, 0xAA))
+        canvas.drawRoundRect(r, radius, radius, paint)
+        paint.clearShadowLayer()
+        if (edge != null) {
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 2 * density
+            paint.color = edge
+            canvas.drawRoundRect(r, radius, radius, paint)
+            paint.style = Paint.Style.FILL
         }
     }
 
@@ -422,21 +448,21 @@ internal class OverviewView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()
-        paint.color = 0x22888888
+        paint.color = Look.well
         canvas.drawRect(0f, 0f, w, h, paint)
-        paint.color = 0x661E88E5
+        paint.color = Look.alpha(Look.blue, 0x66)
         canvas.drawRect(xOf(startMs), 0f, maxOf(xOf(startMs) + 2 * density, xOf(startMs + sectionMs)), h, paint)
-        paint.color = 0xFFCFD8DC.toInt()
+        paint.color = Look.text
         paint.strokeWidth = 1f
         if (peaks.isNotEmpty()) for (x in 0 until width) {
             val p = peaks[(x.toLong() * peaks.size / width).toInt().coerceIn(0, peaks.size - 1)]
             canvas.drawLine(x.toFloat(), h / 2 - p * h / 2, x.toFloat(), h / 2 + p * h / 2 + 1, paint)
         }
-        paint.color = 0xFFFFB300.toInt()
+        paint.color = Look.amber
         paint.strokeWidth = density
         for (m in marks) canvas.drawLine(xOf(m), 0f, xOf(m), h * 0.25f, paint)
         if (playMs >= 0) {
-            paint.color = 0xFFFFFFFF.toInt()
+            paint.color = Look.amber
             paint.strokeWidth = 2 * density
             canvas.drawLine(xOf(playMs), 0f, xOf(playMs), h, paint)
         }

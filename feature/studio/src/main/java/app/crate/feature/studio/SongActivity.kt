@@ -146,7 +146,7 @@ class SongActivity : CrateActivity() {
         super.onCreate(savedInstanceState)
         nameText = ui.title("…").apply { setOnClickListener { rename() } }
         infoText = ui.text("Opening…", 13f, 0.7f)
-        content = ui.column().apply { visibility = View.GONE }
+        content = ui.sections().apply { visibility = View.GONE }
         setContentView(ui.page(nameText, infoText, content))
         load()
     }
@@ -224,11 +224,11 @@ class SongActivity : CrateActivity() {
         tempoText = ui.text("", 18f)
         clipText = ui.text("", 14f)
         followButton = ui.button("") { val c = clip() ?: return@button; change { c.follow = !c.follow } }
-        clipVolume = Slider("Clip volume", 200, { clip()?.gain?.times(100)?.roundToInt() ?: 100 }) { v ->
+        clipVolume = Slider("Clip volume", 200, { clip()?.gain?.times(100)?.roundToInt() ?: 100 }, home = 100) { v ->
             clip()?.gain = v / 100f
         }
         trackText = ui.text("", 14f)
-        trackVolume = Slider("Track volume", 200, { track()?.volume?.times(100)?.roundToInt() ?: 100 }) { v -> track()?.volume = v / 100f }
+        trackVolume = Slider("Track volume", 200, { track()?.volume?.times(100)?.roundToInt() ?: 100 }, home = 100) { v -> track()?.volume = v / 100f }
         trackPan = Slider("Pan", 200, { ((track()?.pan ?: 0f) * 100 + 100).roundToInt() }) { v ->
             track()?.pan = ((v - 100) / 100f).let { p -> if (abs(p) < 0.03f) 0f else p }
         }
@@ -258,12 +258,12 @@ class SongActivity : CrateActivity() {
                 }
             }
         }
-        barRow = ui.row()
+        barRow = ui.choices()
         loopButton = ui.button("▶ Loop pattern") { if (looping) stopPlaying() else loopPattern() }
         lengthButton = ui.button("") { cycleLength() }
-        swingSlider = Slider("Swing", 50, { ((pattern()?.swing ?: 0f) * 100).roundToInt() }) { v -> pattern()?.swing = v / 100f }
+        swingSlider = Slider("Swing", 50, { ((pattern()?.swing ?: 0f) * 100).roundToInt() }, home = 0) { v -> pattern()?.swing = v / 100f }
         rowText = ui.text("", 14f)
-        rowVolume = Slider("Row volume", 200, { pattern()?.rows?.getOrNull(pickedRow)?.volume?.times(100)?.roundToInt() ?: 100 }) { v ->
+        rowVolume = Slider("Row volume", 200, { pattern()?.rows?.getOrNull(pickedRow)?.volume?.times(100)?.roundToInt() ?: 100 }, home = 100) { v ->
             pattern()?.rows?.getOrNull(pickedRow)?.volume = v / 100f
         }
         tuneView = TuneView(this).apply {
@@ -296,7 +296,7 @@ class SongActivity : CrateActivity() {
         toneSlider = Slider("Tone", 200, { ((tune()?.sound?.tone ?: 0f) * 100 + 100).roundToInt() }) { v ->
             tune()?.let { t -> t.sound = t.sound.changed { it.tone = ((v - 100) / 100f).let { x -> if (abs(x) < 0.03f) 0f else x } }; warmTune() }
         }
-        characterSlider = Slider("Character", 100, { ((tune()?.sound?.character ?: 0.3f) * 100).roundToInt() }) { v ->
+        characterSlider = Slider("Character", 100, { ((tune()?.sound?.character ?: 0.3f) * 100).roundToInt() }, home = 30) { v ->
             tune()?.let { t -> t.sound = t.sound.changed { it.character = v / 100f }; warmTune() }
         }
         drumViews += listOf(
@@ -317,7 +317,7 @@ class SongActivity : CrateActivity() {
         )
         val drumEnd = listOf(
             rowText,
-            rowVolume.view,
+            ui.knobs(rowVolume.view),
             ui.row(ui.button("+ Pad rows") { addRows() }, ui.button("Remove row") { removeRow() }),
         )
         drumViews += drumEnd
@@ -326,18 +326,17 @@ class SongActivity : CrateActivity() {
             ui.row(ui.button("Sound…") { chooseTuneSound() }, ui.button("Pitch −") { tunePitch(-1) }, ui.button("Pitch +") { tunePitch(1) }),
             noteSetButton,
             ui.text("Pitch moves every note up or down, to fit a record by ear (or tap a piano key at the top of Tune to pick the home note). The dark note set sounds sadder; the notes stay where they are on the grid.", 12f, 0.6f),
-            toneSlider.view,
-            characterSlider.view,
+            ui.knobs(toneSlider.view, characterSlider.view),
         )
         tuneViews += tuneEnd
-        patternBox = ui.column(
+        patternBox = ui.card(
             patternHeading,
             patternText,
             *drumViews.take(2).toTypedArray(),
             *tuneViews.take(7).toTypedArray(),
             barRow,
             ui.row(loopButton, lengthButton, ui.button("Clear bar") { clearBar() }),
-            swingSlider.view,
+            ui.knobs(swingSlider.view),
             ui.text("Swing pushes hits and notes that start on the 2nd and 4th square of each beat a little late, for a shuffle. Ones on the 1st and 3rd squares stay put, so a tune of 2-square notes won't change: start some notes on the in-between squares to hear it.", 12f, 0.6f),
             *drumEnd.toTypedArray(),
             *tuneEnd.toTypedArray(),
@@ -348,7 +347,7 @@ class SongActivity : CrateActivity() {
             ui.row(ui.button("◀ Move") { moveClip(-1) }, ui.button("Move ▶") { moveClip(1) }, ui.button("Copy") { copyClip() }, ui.button("Delete") { deleteClip() }),
             ui.row(ui.button("Repeats −") { repeats(-1) }, ui.button("Repeats +") { repeats(1) }, ui.button("Track ▲") { clipToTrack(-1) }, ui.button("Track ▼") { clipToTrack(1) }),
             followButton,
-            clipVolume.view,
+            ui.knobs(clipVolume.view),
         )
 
         content.addView(ui.text("Tap a clip to pick it. Tap an empty spot to put the cursor (amber line) there: playing starts there, and new clips go there. " +
@@ -368,8 +367,7 @@ class SongActivity : CrateActivity() {
         content.addView(ui.row(ui.button("An edit") { addFromEdit() }, ui.button("A kit pad") { addFromKit() }, ui.button("A sound file") { if (!busy) pickFile.launch(arrayOf("audio/*")) }))
         content.addView(ui.row(ui.button("A pattern") { addPattern() }, ui.button("A tune") { addTune() }))
         content.addView(statusText)
-        content.addView(trackVolume.view)
-        content.addView(trackPan.view)
+        content.addView(ui.knobs(trackVolume.view, trackPan.view))
         content.addView(ui.row(muteButton, soloButton, ui.button("Rename") { renameTrack() }))
         content.addView(ui.text("Mute silences this track. Solo plays only the solo tracks. Volume, pan, mute and solo work while it plays.", 12f, 0.6f))
         content.addView(ui.row(ui.button("+ Add a track") { addTrack() }, ui.button("Delete this track") { deleteTrack() }))
@@ -397,31 +395,26 @@ class SongActivity : CrateActivity() {
         showAll()
     }
 
-    /** A labelled slider for a setting; [set] gets 0..max. Changes are mixed in while playing. */
-    private inner class Slider(val label: String, max: Int, val get: () -> Int, val set: (Int) -> Unit) {
-        val title: TextView = ui.text("", 14f)
-        val bar = SeekBar(this@SongActivity).apply { this.max = max }
-        val view = ui.column(title, bar)
+    /** A knob for a setting (a slider before the new look); [set] gets 0..max. Changes are mixed in while playing. */
+    private inner class Slider(val label: String, max: Int, val get: () -> Int, home: Int = max / 2, val set: (Int) -> Unit) {
+        val view = ui.knob(label, max, home)
         private var updating = false
 
         init {
-            bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(b: SeekBar, p: Int, fromUser: Boolean) {
-                    if (updating || !fromUser) return
-                    set(p)
+            view.onStart = { remember() }
+            view.onChange = { v ->
+                if (!updating) {
+                    set(v)
                     showMix()
                     scheduleSave()
                 }
-                override fun onStartTrackingTouch(b: SeekBar) { remember() }
-                override fun onStopTrackingTouch(b: SeekBar) {}
-            })
+            }
         }
 
         fun show(text: String, enabled: Boolean = true) {
             updating = true
-            bar.progress = get()
-            bar.isEnabled = enabled
-            title.text = "$label: $text"
+            view.set(get(), text)
+            view.isEnabled = enabled
             updating = false
         }
     }
@@ -504,19 +497,21 @@ class SongActivity : CrateActivity() {
             val kind = PedalKind.of(p.kind)
             val name = ui.text("${i + 1} · ${kind.name}", 17f).apply { typeface = android.graphics.Typeface.DEFAULT_BOLD }
             val sw = ui.button(if (p.on) "✓ On" else "Off") { mixChange { p.on = !p.on }; showPedals() }
-            sw.alpha = if (p.on) 1f else 0.7f
+            sw.isSelected = p.on
             val up = ui.button("▲") { movePedal(p, -1) }.apply { isEnabled = i > 0 }
             val down = ui.button("▼") { movePedal(p, 1) }.apply { isEnabled = i < list.size - 1 }
             val remove = ui.button("✕") { val tr = track() ?: return@button; mixChange { tr.pedals = tr.pedals.filter { it !== p } }; showPedals() }
-            val card = ui.card(name, ui.text(kind.about, 13f, 0.7f), ui.row(sw, up, down, remove))
+            val card = ui.panel(name, ui.text(kind.about, 13f, 0.7f), ui.row(sw, up, down, remove))
             card.alpha = if (p.on) 1f else 0.6f
+            val knobs = ArrayList<View>()
             for (k in 0 until 3) {
                 val sl = Slider(kind.knobNames[k], 100, { (p.knobs[k] * 100).roundToInt() }) { v -> p.knobs[k] = v / 100f }
                 val text = { kind.show(k, p.knobs[k]) }
                 sl.show(text())
                 pedalSliders += sl to text
-                card.addView(sl.view)
+                knobs += sl.view
             }
+            card.addView(ui.knobs(*knobs.toTypedArray()))
             pedalsBox.addView(card)
         }
     }
@@ -568,7 +563,9 @@ class SongActivity : CrateActivity() {
             patternText.text = "From the kit ${p.kitName}: ${p.rows.size} pads. It always plays at the song's tempo."
         }
         barRow.removeAllViews()
-        if (p.bars > 1) for (b in 0 until p.bars) barRow.addView(ui.button("Bar ${b + 1}") { patternBar = b; showPattern() }.also { mark(it, b == patternBar) })
+        if (p.bars > 1) for (b in 0 until p.bars) barRow.addView(ui.button("Bar ${b + 1}") { patternBar = b; showPattern() }.also { ui.asChoice(it); mark(it, b == patternBar) },
+            LinearLayout.LayoutParams(0, ui.dp(44), 1f))
+        barRow.visibility = if (p.bars > 1) View.VISIBLE else View.GONE
         lengthButton.text = "Length: ${p.bars} bar" + if (p.bars > 1) "s" else ""
         loopButton.text = if (looping) "■ Stop loop" else "▶ Loop pattern"
         swingSlider.show(if (p.swing < 0.01f) "none" else "${(p.swing * 100).roundToInt()}%")
@@ -768,11 +765,7 @@ class SongActivity : CrateActivity() {
         return if (abs(b - b.roundToLong()) < 0.01) b.roundToLong().toString() else "%.1f".format(b)
     }
 
-    private fun mark(b: Button, on: Boolean) {
-        val base = b.text.toString().removePrefix("✓ ")
-        b.text = if (on) "✓ $base" else base
-        b.alpha = if (on) 1f else 0.7f
-    }
+    private fun mark(b: Button, on: Boolean) = Ui.mark(b, on)
 
     private fun setEnabledDeep(v: View, on: Boolean) {
         if (v is LinearLayout) for (i in 0 until v.childCount) setEnabledDeep(v.getChildAt(i), on) else if (v is Button) v.isEnabled = on

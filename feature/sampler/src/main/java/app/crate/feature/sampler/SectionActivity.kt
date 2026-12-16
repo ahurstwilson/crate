@@ -65,7 +65,7 @@ class SectionActivity : CrateActivity() {
         where = ui.text("", 16f)
         listenButton = ui.button("▶ Listen") { listen() }
         nameEdit = EditText(this).apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES; hint = "Kit name" }
-        makeButton = ui.bigButton("Chop it", 0xFF1E88E5.toInt()) { make() }
+        makeButton = ui.bigButton("Chop it", Ui.BLUE) { make() }
         trackBox = ui.column()
         val lengths = listOf(2_000L to "2 s", 5_000L to "5 s", 10_000L to "10 s", 20_000L to "20 s", 30_000L to "30 s", 60_000L to "1 min", 120_000L to "2 min")
         controls = ui.column(

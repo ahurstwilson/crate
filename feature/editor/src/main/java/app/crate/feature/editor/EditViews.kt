@@ -12,6 +12,7 @@ import android.media.AudioTrack
 import android.util.Log
 import android.view.MotionEvent
 import android.view.View
+import app.crate.core.ui.Look
 import kotlin.concurrent.thread
 import kotlin.math.abs
 
@@ -120,7 +121,7 @@ class StripView(context: Context) : View(context) {
     private val density = context.resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 12 * density; typeface = Typeface.DEFAULT_BOLD }
-    private val small = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 10 * density; color = 0x99FFFFFF.toInt() }
+    private val small = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 10 * density; color = Look.help }
     private var dragFrom = -1
     private var dragX = 0f
     private var downX = 0f
@@ -154,17 +155,17 @@ class StripView(context: Context) : View(context) {
             canvas.drawRoundRect(r, 6 * density, 6 * density, paint)
             if (it.crossfade > 0) {
                 // A slope at the start for a long join.
-                paint.color = 0x66FFFFFF
+                paint.color = Look.alpha(Look.text, 0x66)
                 val w = xOf(at + it.crossfade / 2) - xOf(at)
                 canvas.drawRect(r.left, r.top, r.left + w, r.bottom, paint)
             }
             if (i == selected) {
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = 3 * density
-                paint.color = 0xFFFFFFFF.toInt()
+                paint.color = Look.text
                 canvas.drawRoundRect(r, 6 * density, 6 * density, paint)
             }
-            label.color = 0xFFFFFFFF.toInt()
+            label.color = Look.text
             val text = it.name
             if (label.measureText(text) < r.width() - 6 * density) canvas.drawText(text, r.left + 4 * density, r.top + 16 * density, label)
             else if (r.width() > 14 * density) canvas.drawText(text.take(1), r.left + 3 * density, r.top + 16 * density, label)
@@ -182,12 +183,12 @@ class StripView(context: Context) : View(context) {
         }
         if (playhead >= 0) {
             paint.style = Paint.Style.FILL
-            paint.color = 0xFFFF5252.toInt()
+            paint.color = Look.playhead
             val x = xOf(playhead)
             canvas.drawRect(x - 1.5f * density, 0f, x + 1.5f * density, barH, paint)
         }
         if (dragFrom >= 0) {
-            paint.color = 0xFFFFFFFF.toInt()
+            paint.color = Look.text
             canvas.drawRect(dragX - 2 * density, 0f, dragX + 2 * density, barH, paint)
         }
     }
@@ -232,12 +233,11 @@ class StripView(context: Context) : View(context) {
     companion object {
         /** The same name, the same colour, so repeats of a section are easy to see. */
         fun colour(name: String): Int {
-            val palette = intArrayOf(0xFF3F6FD8.toInt(), 0xFF2E9E6A.toInt(), 0xFFC0563A.toInt(), 0xFF8E5BC8.toInt(),
-                0xFFB8892E.toInt(), 0xFF2B8FA6.toInt(), 0xFFB0457A.toInt(), 0xFF6A7A2E.toInt())
+            val palette = Look.lanes
             val base = name.substringBefore(" ×").removePrefix("½ ").trim()
             return when (base) {
-                "Intro", "Outro" -> 0xFF5A5A66.toInt()
-                "Break" -> 0xFF3C4A5C.toInt()
+                "Intro", "Outro" -> Look.dim
+                "Break" -> Look.line
                 else -> palette[Math.floorMod(base.hashCode(), palette.size)]
             }
         }

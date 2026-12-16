@@ -24,6 +24,8 @@ import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import app.crate.core.bugreport.CrateActivity
+import app.crate.core.ui.Look
+import app.crate.core.ui.Ui
 
 /**
  * Base for the Records screens: loads the collection, redraws when it changes,
@@ -81,12 +83,11 @@ abstract class RecordsScreen : CrateActivity() {
         views.forEach { addView(it) }
     }
 
-    /** A scrolling page with room at the bottom for the bug button. */
-    fun page(vararg views: View): View {
-        val col = column(20, *views)
-        col.setPadding(dp(20), dp(20), dp(20), dp(96))
-        return ScrollView(this).apply { addView(col) }
-    }
+    /** The shared look's parts (see core:ui). */
+    val ui by lazy { Ui(this) }
+
+    /** A scrolling page: what follows each heading is grouped into a card. */
+    fun page(vararg views: View): View = ui.page(*views)
 
     fun row(vararg views: View) = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -94,49 +95,22 @@ abstract class RecordsScreen : CrateActivity() {
         views.forEach { addView(it) }
     }
 
-    fun title(s: String) = TextView(this).apply {
-        text = s
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f)
-        typeface = Typeface.DEFAULT_BOLD
-    }
+    fun title(s: String) = ui.title(s)
 
-    fun heading(s: String) = TextView(this).apply {
-        text = s
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-        typeface = Typeface.DEFAULT_BOLD
-        setPadding(0, 0, 0, dp(6))
-    }
+    fun heading(s: String) = ui.heading(s)
 
-    fun text(s: String = "", size: Float = 15f, alpha: Float = 1f) = TextView(this).apply {
-        text = s
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
-        this.alpha = alpha
-    }
+    fun text(s: String = "", size: Float = 15f, alpha: Float = 1f) = ui.text(s, size, alpha)
 
     fun big(s: String = "") = TextView(this).apply {
         text = s
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 34f)
         typeface = Typeface.DEFAULT_BOLD
+        setTextColor(Look.text)
     }
 
-    fun button(label: String, onClick: () -> Unit) = Button(this).apply {
-        text = label
-        isAllCaps = false
-        setOnClickListener { onClick() }
-    }
+    fun button(label: String, onClick: () -> Unit) = ui.button(label, onClick)
 
-    fun card(vararg content: View) = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        val p = dp(14)
-        setPadding(p, p, p, p)
-        background = GradientDrawable().apply {
-            cornerRadius = dp(14).toFloat()
-            setStroke(dp(1), 0x55888888)
-        }
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            .apply { topMargin = dp(12) }
-        content.forEach { addView(it) }
-    }
+    fun card(vararg content: View) = ui.card(*content)
 
     fun numberField(hint: String, onChange: (Double?) -> Unit) = EditText(this).apply {
         this.hint = hint
@@ -156,10 +130,11 @@ abstract class RecordsScreen : CrateActivity() {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
         typeface = Typeface.DEFAULT_BOLD
         minHeight = dp(150)
+        setTextColor(Look.text)
         background = GradientDrawable().apply {
             cornerRadius = dp(18).toFloat()
-            setColor(0x332E7D32)
-            setStroke(dp(2), 0xFF2E7D32.toInt())
+            setColor(Look.alpha(Look.green, 0x33))
+            setStroke(dp(2), Look.green)
         }
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             .apply { topMargin = dp(10); bottomMargin = dp(10) }
@@ -247,9 +222,9 @@ class FaderView(context: Context) : View(context) {
         set(v) { field = v; invalidate() }
 
     private val density = resources.displayMetrics.density
-    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 3 * density; color = 0xFF888888.toInt() }
-    private val mark = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF2E7D32.toInt() }
-    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 13 * density; color = 0xFF888888.toInt(); textAlign = Paint.Align.CENTER }
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 3 * density; color = Look.dim }
+    private val mark = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Look.amber }
+    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 13 * density; color = Look.help; textAlign = Paint.Align.CENTER }
 
     override fun onMeasure(w: Int, h: Int) =
         setMeasuredDimension(MeasureSpec.getSize(w), (64 * density).toInt())

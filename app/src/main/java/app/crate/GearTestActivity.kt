@@ -27,6 +27,8 @@ import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import app.crate.core.ui.Look
+import app.crate.core.ui.Ui
 import app.crate.core.audio.AudioDevices
 import app.crate.core.audio.AudioEngine
 import app.crate.core.bugreport.AppInfo
@@ -160,18 +162,11 @@ class GearTestActivity : CrateActivity() {
     private fun buildScreen(): View {
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            val p = dp(20)
-            setPadding(p, p, p, dp(96))
+            val p = dp(Look.PAGE_PAD)
+            setPadding(p, p, p, dp(48))
         }
-        column.addView(TextView(this).apply {
-            text = "Gear tests"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f)
-            typeface = Typeface.DEFAULT_BOLD
-        })
-        column.addView(TextView(this).apply {
-            text = "Session 2 checks. Plug the 2i2 into the hub first. Keep the 2i2's Direct Monitor and the phone's volume low until you've heard what comes out."
-            alpha = 0.75f
-        })
+        column.addView(ui.title("Gear tests"))
+        column.addView(ui.help("Session 2 checks. Plug the 2i2 into the hub first. Keep the 2i2's Direct Monitor and the phone's volume low until you've heard what comes out."))
 
         deviceText = TextView(this)
         startButton = button("Start listening") { if (running) stopEngine() else ensureRunning() }
@@ -211,13 +206,7 @@ class GearTestActivity : CrateActivity() {
         column.addView(card("Results", resultsText,
             button("Save results to your folder") { saveResults() }))
 
-        val scroll = ScrollView(this).apply { addView(column) }
-        ViewCompat.setOnApplyWindowInsetsListener(scroll) { v, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            insets
-        }
-        return scroll
+        return ui.scroll(column)
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -233,7 +222,7 @@ class GearTestActivity : CrateActivity() {
                     gravity = Gravity.CENTER
                     setTextColor(Color.WHITE)
                     typeface = Typeface.DEFAULT_BOLD
-                    val bg = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(0xFF34343A.toInt()) }
+                    val bg = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(Look.control) }
                     background = bg
                     // Ask for touches as they happen, not batched to the screen's frames.
                     requestUnbufferedDispatch(InputDevice.SOURCE_CLASS_POINTER)
@@ -246,9 +235,9 @@ class GearTestActivity : CrateActivity() {
                                     padText.text = "Starting the sound… tap again in a moment."
                                     ensureRunning()
                                 }
-                                bg.setColor(0xFFE5432D.toInt())
+                                bg.setColor(Look.amber)
                             }
-                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> bg.setColor(0xFF34343A.toInt())
+                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> bg.setColor(Look.control)
                         }
                         true
                     }
@@ -563,26 +552,11 @@ class GearTestActivity : CrateActivity() {
 
     private fun ms(v: Double?) = v?.let { "%.1f ms".format(it) } ?: "unknown"
 
-    private fun card(title: String, vararg content: View): View = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        val p = dp(16)
-        setPadding(p, p, p, p)
-        background = GradientDrawable().apply {
-            cornerRadius = dp(16).toFloat()
-            setStroke(dp(1), 0x55888888)
-        }
-        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            .apply { topMargin = dp(16) }
-        addView(TextView(context).apply {
-            text = title
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, 0, 0, dp(8))
-        })
-        content.forEach { addView(it) }
-    }
+    private val ui by lazy { Ui(this) }
 
-    private fun hint(text: String) = TextView(this).apply { this.text = text; alpha = 0.75f; setPadding(0, 0, 0, dp(6)) }
+    private fun card(title: String, vararg content: View): View = ui.card(ui.heading(title), *content)
+
+    private fun hint(text: String) = ui.help(text)
 
     private fun button(label: String, onClick: () -> Unit) = Button(this).apply {
         text = label
@@ -592,6 +566,7 @@ class GearTestActivity : CrateActivity() {
 
     private fun mono(initial: String) = TextView(this).apply {
         text = initial
+        setTextColor(Look.text)
         typeface = Typeface.MONOSPACE
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
         setTextIsSelectable(true)

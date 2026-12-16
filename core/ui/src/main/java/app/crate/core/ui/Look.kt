@@ -33,6 +33,8 @@ object Look {
     var amber = 0xFFFFB020.toInt(); private set
     var amberSoft = 0xFFFFD27A.toInt(); private set
     var red = 0xFFC9372C.toInt(); private set
+    /** The red playhead line in Studio and the Editor (the amber line is the cursor). */
+    val playhead get() = 0xFFFF5A4F.toInt()
     var green = 0xFF3DBE6E.toInt(); private set
 
     // ---- Piano keys ----
@@ -95,6 +97,9 @@ object Look {
         typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         color = colour
     }
+
+    /** Pad colours for the Sampler's banks A–D (the Push 2 has its own nearest matches). */
+    val banks get() = intArrayOf(blue, green, 0xFFE0605A.toInt(), 0xFF9AA3B2.toInt())
 
     /**
      * Track and clip colours for timelines and edit strips: muted, so they sit on the dark screen,

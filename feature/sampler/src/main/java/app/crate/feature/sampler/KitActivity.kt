@@ -162,7 +162,7 @@ class KitActivity : CrateActivity() {
         super.onCreate(savedInstanceState)
         nameText = ui.title("…").apply { setOnClickListener { rename() } }
         infoText = ui.text("Opening…", 13f, 0.7f)
-        content = ui.column().apply { visibility = View.GONE }
+        content = ui.sections().apply { visibility = View.GONE }
         root = ui.page(nameText, infoText, content)
         setContentView(root)
         root.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
@@ -596,8 +596,7 @@ class KitActivity : CrateActivity() {
             val whole = knobTotals[index].toInt()
             if (whole == 0) return
             knobTotals[index] -= whole
-            val s = synthSliders[index - 6]
-            s.bar.progress = (s.bar.progress + whole).coerceIn(0, s.bar.max)
+            synthSliders[index - 6].nudge(whole)
             return
         }
         if (index !in 0..5 || sliders.size < 6) return
@@ -608,8 +607,7 @@ class KitActivity : CrateActivity() {
         val whole = knobTotals[index].toInt()
         if (whole == 0) return
         knobTotals[index] -= whole
-        val s = sliders[order[index]]
-        s.bar.progress = (s.bar.progress + whole).coerceIn(0, s.bar.max)
+        sliders[order[index]].nudge(whole)
     }
 
     // ---------------------------------------------------------------- screen
@@ -651,13 +649,13 @@ class KitActivity : CrateActivity() {
         waveBox = ui.column(wave, positionText, controls, helpTexts[0], ui.gap(4), helpTexts[1])
 
         cutBox = ui.column()
-        val cutRow = ui.row(*listOf(Kit.HITS to "Hits", Kit.EQUAL to "Equal", Kit.BEAT to "Beat", Kit.HAND to "By hand").map { (k, label) ->
+        val cutRow = ui.choices(*listOf(Kit.HITS to "Hits", Kit.EQUAL to "Equal", Kit.BEAT to "Beat", Kit.HAND to "By hand").map { (k, label) ->
             ui.button(label) { chooseCutBy(k) }.also { cutByButtons[k] = it }
         }.toTypedArray())
 
-        bankRow = ui.row(*(0..3).map { b -> ui.button("${'A' + b}") { showBank(b) }.also { bankButtons += it } }.toTypedArray())
+        bankRow = ui.choices(*(0..3).map { b -> ui.button("${'A' + b}") { showBank(b) }.also { bankButtons += it } }.toTypedArray())
         playModeButtons.clear()
-        val playModeRow = ui.row(
+        val playModeRow = ui.choices(
             ui.button("Pads") { setNoteMode(false) }.also { playModeButtons += it },
             ui.button("Notes") { setNoteMode(true) }.also { playModeButtons += it },
         )
@@ -694,7 +692,7 @@ class KitActivity : CrateActivity() {
             val v = it.pitch.roundToInt()
             if (v == 0) "as it is" else "%+d (%s)".format(v, if (v > 0) "higher, faster" else "lower, slower")
         }
-        sliders += Slider("Volume", 200, { (it.volume * 100).roundToInt() }, { s, v -> s.volume = v / 100f }) { "${(it.volume * 100).roundToInt()}%" }
+        sliders += Slider("Volume", 200, { (it.volume * 100).roundToInt() }, { s, v -> s.volume = v / 100f }, home = 100) { "${(it.volume * 100).roundToInt()}%" }
         sliders += Slider("Pan", 200, { (it.pan * 100 + 100).roundToInt() }, { s, v -> s.pan = (v - 100) / 100f }) {
             val v = (it.pan * 100).roundToInt()
             when { abs(v) < 3 -> "middle"; v < 0 -> "left ${-v}%"; else -> "right $v%" }
@@ -707,10 +705,10 @@ class KitActivity : CrateActivity() {
         }
         sliders += Slider("Attack (fade in)", 100, { (sqrt(it.attackMs / 1000f) * 100).roundToInt() }, { s, v ->
             s.attackMs = 1000f * (v / 100f) * (v / 100f)
-        }) { if (it.attackMs < 1) "none" else "${it.attackMs.roundToInt()} ms" }
+        }, home = 0) { if (it.attackMs < 1) "none" else "${it.attackMs.roundToInt()} ms" }
         sliders += Slider("Release (fade out)", 100, { (sqrt(it.releaseMs / 2000f) * 100).roundToInt() }, { s, v ->
             s.releaseMs = 2000f * (v / 100f) * (v / 100f)
-        }) { if (it.releaseMs < 1) "none" else "${it.releaseMs.roundToInt()} ms" }
+        }, home = 0) { if (it.releaseMs < 1) "none" else "${it.releaseMs.roundToInt()} ms" }
 
         synthSliders.clear()
         synthSliders += Slider("Tone", 200, { (it.tone * 100 + 100).roundToInt() }, { s, v ->
@@ -719,26 +717,26 @@ class KitActivity : CrateActivity() {
             val v = (it.tone * 100).roundToInt()
             when { v == 0 -> "as designed (middle)"; v < 0 -> "darker ${-v}%"; else -> "brighter $v%" }
         }
-        synthSliders += Slider("Character", 100, { (it.character * 100).roundToInt() }, { s, v -> s.character = v / 100f }) {
+        synthSliders += Slider("Character", 100, { (it.character * 100).roundToInt() }, { s, v -> s.character = v / 100f }, home = 30) {
             val v = (it.character * 100).roundToInt()
             when { v < 15 -> "clean"; v < 60 -> "a bit rich ($v%)"; else -> "rich ($v%)" }
         }
         soundButtons.clear()
         // Slice and the ten synth sounds, four to a row so they fit on the phone.
         val soundRow = ui.column(*(listOf(0 to "Slice") + PadSettings.SYNTHS).chunked(4).map { chunk ->
-            ui.row(*chunk.map { (kind, label) -> ui.button(label) { chooseSound(kind) }.also { soundButtons += it } }.toTypedArray())
+            ui.choices(*chunk.map { (kind, label) -> ui.button(label) { chooseSound(kind) }.also { soundButtons += it } }.toTypedArray())
         }.toTypedArray())
         synthBox = ui.column(
-            *synthSliders.map { it.view }.toTypedArray(),
+            ui.knobs(*synthSliders.map { it.view }.toTypedArray()),
             ui.text("Tone: darker or brighter. Character: Bass, Pluck, 808 and Brass get grittier, Keys more bell-like, Pad and Strings wider, " +
                 "Organ fuller, Lead thinner and buzzier, Bell more clangy. " +
                 "Pitch, attack, release, filter, volume and pan below work too. On Push 2: knobs 7 and 8.", 12f, 0.6f),
         ).apply { visibility = View.GONE }
 
-        val modeRow = ui.row(*listOf("One-shot", "Hold", "Loop").mapIndexed { i, label ->
+        val modeRow = ui.choices(*listOf("One-shot", "Hold", "Loop").mapIndexed { i, label ->
             ui.button(label) { changePad { it.mode = i } }.also { modeButtons += it }
         }.toTypedArray())
-        val chokeRow = ui.row(*(0..4).map { g ->
+        val chokeRow = ui.choices(*(0..4).map { g ->
             ui.button(if (g == 0) "Off" else "$g") { changePad { it.choke = g } }.also { chokeButtons += it }
         }.toTypedArray())
         reverseButton = ui.button("Reverse") {
@@ -782,7 +780,7 @@ class KitActivity : CrateActivity() {
         content.addView(ui.text("Plays", 14f, 0.7f))
         content.addView(modeRow)
         content.addView(ui.text("One-shot plays to the end. Hold plays while you hold. Loop goes round while you hold.", 12f, 0.6f))
-        sliders.forEach { content.addView(it.view) }
+        content.addView(ui.knobs(*sliders.map { it.view }.toTypedArray()))
         content.addView(reverseButton)
         content.addView(ui.button("Remove this pad's cut (joins it to the slice before)") { removeCut(selectedPad) })
         content.addView(moreButton)
@@ -802,34 +800,31 @@ class KitActivity : CrateActivity() {
         if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) enterBig()
     }
 
-    /** One labelled slider for a pad setting. */
+    /** One knob for a pad setting (these were sliders before the new look). */
     private inner class Slider(
         val label: String,
         max: Int,
         val get: (PadSettings) -> Int,
         val set: (PadSettings, Int) -> Unit,
+        home: Int = max / 2,
         val describe: (PadSettings) -> String,
     ) {
-        val title: TextView = ui.text("", 14f)
-        val bar = SeekBar(this@KitActivity).apply { this.max = max }
-        val view = ui.column(title, bar)
+        val view = ui.knob(label, max, home)
         var updating = false
 
         init {
-            bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(b: SeekBar, progress: Int, fromUser: Boolean) {
-                    if (updating) return
-                    changePad { set(it, progress) }
-                }
-                override fun onStartTrackingTouch(b: SeekBar) {}
-                override fun onStopTrackingTouch(b: SeekBar) {}
-            })
+            view.onChange = { v -> if (!updating) changePad { set(it, v) } }
+        }
+
+        /** Push 2's knobs turn it by [steps]. */
+        fun nudge(steps: Int) {
+            val v = (view.value + steps).coerceIn(0, view.max)
+            if (v != view.value) changePad { set(it, v) }
         }
 
         fun show(p: PadSettings) {
             updating = true
-            bar.progress = get(p)
-            title.text = "$label: ${describe(p)}"
+            view.set(get(p), describe(p))
             updating = false
         }
     }
@@ -874,11 +869,7 @@ class KitActivity : CrateActivity() {
         reverseButton.text = if (p.reverse) "✓ Reverse (plays backwards)" else "Reverse"
     }
 
-    private fun mark(b: Button, on: Boolean) {
-        val base = b.text.toString().removePrefix("✓ ")
-        b.text = if (on) "✓ $base" else base
-        b.alpha = if (on) 1f else 0.6f
-    }
+    private fun mark(b: Button, on: Boolean) = Ui.mark(b, on)
 
     private fun showBank(b: Int) {
         bank = b
@@ -887,7 +878,7 @@ class KitActivity : CrateActivity() {
         bankButtons.forEachIndexed { i, button ->
             val n = (count - i * Kit.BANK).coerceIn(0, Kit.BANK)
             button.text = "${'A' + i}" + if (n > 0) " ($n)" else ""
-            button.alpha = if (i == b) 1f else 0.6f
+            mark(button, i == b)
         }
     }
 
@@ -1084,7 +1075,8 @@ class KitActivity : CrateActivity() {
         bigWave = true
         backFromBig.isEnabled = true
         hiddenForBig.clear()
-        val toHide = listOf(nameText, infoText) + (0 until content.childCount).map { content.getChildAt(it) }.filter { it !== waveBox } +
+        val waveCard = waveBox.parent as? View
+        val toHide = listOf(nameText, infoText, soundText) + (0 until content.childCount).map { content.getChildAt(it) }.filter { it !== waveBox && it !== waveCard } +
             helpTexts + trimRow
         toHide.filter { it.visibility == View.VISIBLE }.forEach { it.visibility = View.GONE; hiddenForBig += it }
         layOutControls(across = true)
@@ -1144,7 +1136,8 @@ class KitActivity : CrateActivity() {
             val want = if (!bigWave) ui.dp(SMALL_WAVE_DP) else {
                 val page = content.parent as View
                 val free = root.height - root.paddingTop - root.paddingBottom - page.paddingTop - page.paddingBottom -
-                    controls.height - positionText.height - ui.dp(4)
+                    controls.height - positionText.height - ui.dp(4) -
+                    ((waveBox.parent as? View)?.let { it.paddingTop + it.paddingBottom } ?: 0)
                 maxOf(ui.dp(SMALL_WAVE_DP), free)
             }
             if (lp.height != want) { lp.height = want; wave.layoutParams = lp }
@@ -1264,7 +1257,7 @@ class KitActivity : CrateActivity() {
             }
             Kit.EQUAL -> {
                 cutBox.addView(ui.text("How many equal parts:", 14f))
-                cutBox.addView(ui.row(*listOf(2, 4, 8, 16, 32, 64).map { n ->
+                cutBox.addView(ui.choices(*listOf(2, 4, 8, 16, 32, 64).map { n ->
                     ui.button("$n") { kit.equalParts = n; recut() }.also { mark(it, n == kit.equalParts) }
                 }.toTypedArray()))
             }
@@ -1280,7 +1273,7 @@ class KitActivity : CrateActivity() {
                     ui.button("Double") { setBpm(kit.bpm * 2) }, ui.button("Find") { kit.bpm = 0.0; chooseCutBy(Kit.BEAT) },
                 ))
                 cutBox.addView(ui.text("A slice every:", 14f))
-                cutBox.addView(ui.row(*listOf(0.25 to "¼ beat", 0.5 to "½ beat", 1.0 to "beat", 2.0 to "2 beats", 4.0 to "bar").map { (b, label) ->
+                cutBox.addView(ui.choices(*listOf(0.25 to "¼ beat", 0.5 to "½ beat", 1.0 to "beat", 2.0 to "2 beats", 4.0 to "bar").map { (b, label) ->
                     ui.button(label) { kit.beatsPerSlice = b; recut() }.also { mark(it, b == kit.beatsPerSlice) }
                 }.toTypedArray()))
                 cutBox.addView(ui.text("The grid starts at the first cut: drag it to the first beat and the rest follow.", 12f, 0.6f))

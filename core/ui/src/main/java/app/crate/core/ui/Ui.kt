@@ -137,6 +137,17 @@ class Ui(private val context: Context) {
     /** A card: a rounded panel on the dark screen. */
     fun card(vararg content: View): LinearLayout = Card(context).apply { content.forEach { addView(it) } }
 
+    /** A panel inside a card (a pedal, a list item that needs its own box): a darker rounded box. */
+    fun panel(vararg content: View) = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        val p = dp(12)
+        setPadding(p, p, p, p)
+        background = Look.box(context, Look.well, 12)
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            .apply { topMargin = dp(8) }
+        content.forEach { addView(it) }
+    }
+
     /**
      * Choices shown as one row of joined buttons, the picked one filled (Pads / Notes, Snap,
      * Sound…). Pick with [mark]. Each button keeps its own click.
@@ -171,7 +182,8 @@ class Ui(private val context: Context) {
 
     /** Knobs side by side, up to 4 in a row (3 when there are 5 or more), wrapping onto more rows. */
     fun knobs(vararg knobs: View): LinearLayout {
-        val perRow = if (knobs.size == 4 || knobs.size <= 3) knobs.size.coerceAtLeast(1) else 3
+        // Always 3 or 4 to a row, so knobs are the same size everywhere; a lone knob sits on the left.
+        val perRow = if (knobs.size == 4) 4 else 3
         val col = column()
         knobs.toList().chunked(perRow).forEach { chunk ->
             val r = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
