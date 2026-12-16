@@ -224,12 +224,14 @@ class SoundsActivity : CrateActivity() {
             setPadding(0, ui.dp(8), ui.dp(8), ui.dp(8))
         }
         val pick = ui.button(if (picked.containsKey(id)) "✓ Picked" else "Pick") {}
+        pick.isSelected = picked.containsKey(id)
         pick.setOnClickListener {
             if (picked.remove(id) == null) {
                 if (picked.size >= Kit.PADS) return@setOnClickListener toast("A kit has 64 pads: that's the most.")
                 picked[id] = item to s
             }
             pick.text = if (picked.containsKey(id)) "✓ Picked" else "Pick"
+            pick.isSelected = picked.containsKey(id)
             showPicked()
         }
         return LinearLayout(this).apply {

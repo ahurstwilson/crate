@@ -165,8 +165,8 @@ class GearTestActivity : CrateActivity() {
             val p = dp(Look.PAGE_PAD)
             setPadding(p, p, p, dp(48))
         }
-        column.addView(ui.title("Gear tests"))
-        column.addView(ui.help("Session 2 checks. Plug the 2i2 into the hub first. Keep the 2i2's Direct Monitor and the phone's volume low until you've heard what comes out."))
+        column.addView(look.title("Gear tests"))
+        column.addView(look.help("Session 2 checks. Plug the 2i2 into the hub first. Keep the 2i2's Direct Monitor and the phone's volume low until you've heard what comes out."))
 
         deviceText = TextView(this)
         startButton = button("Start listening") { if (running) stopEngine() else ensureRunning() }
@@ -206,7 +206,7 @@ class GearTestActivity : CrateActivity() {
         column.addView(card("Results", resultsText,
             button("Save results to your folder") { saveResults() }))
 
-        return ui.scroll(column)
+        return look.scroll(column)
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -552,11 +552,11 @@ class GearTestActivity : CrateActivity() {
 
     private fun ms(v: Double?) = v?.let { "%.1f ms".format(it) } ?: "unknown"
 
-    private val ui by lazy { Ui(this) }
+    private val look by lazy { Ui(this) }
 
-    private fun card(title: String, vararg content: View): View = ui.card(ui.heading(title), *content)
+    private fun card(title: String, vararg content: View): View = look.card(look.heading(title), *content)
 
-    private fun hint(text: String) = ui.help(text)
+    private fun hint(text: String) = look.help(text)
 
     private fun button(label: String, onClick: () -> Unit) = Button(this).apply {
         text = label
