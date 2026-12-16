@@ -1,10 +1,10 @@
 # Crate test checklist
 
-Every test round in one place, with what a pass looks like. Made 16 Dec 2026 for v0.1.85. The PDF version is `docs/Crate test checklist.pdf` (rebuilt from the same list). Keep this up to date: when a round is done, change its status; when something is built, add its round.
+Every test round in one place, with what a pass looks like. Made 16 Dec 2026 for v0.1.92. The PDF version is `docs/Crate test checklist.pdf` (rebuilt from the same list). Keep this up to date: when a round is done, change its status; when something is built, add its round.
 
 ## How to use it
 
-- Install the latest version first (v0.1.85): on the Pixel, open github.com/ahurstwilson/crate/releases/latest → Assets → the .apk → Update.
+- Install the latest version first (v0.1.92): on the Pixel, open github.com/ahurstwilson/crate/releases/latest → Assets → the .apk → Update.
 - Work down a round step by step. Tick Pass, Fail or Skip, and jot a word or two in Notes when something surprises you.
 - "What should happen" is what a pass looks like. If it's close but not quite, tick Fail and say what you saw: that's the useful part.
 - When something breaks: tap the red Bug button (on every screen) or shake the phone firmly three times, add a note, and save it to Drive.
@@ -16,7 +16,7 @@ Every test round in one place, with what a pass looks like. Made 16 Dec 2026 for
 | Round | What | Needs | Time | Status |
 |---|---|---|---|---|
 | A15 | The new look (new in v0.1.85) | Phone, headphones; a kit and a song you've made before | 20 min | Not tested yet |
-| A17 | Publishing a show to Mixcloud (new in the next version) | Phone, headphones, Wi-Fi; a show from A16 made of recordings with Now playing lines; a Mixcloud account | 25 min | Not tested yet |
+| A17 | Publishing a show to Mixcloud (new in v0.1.92) | Phone, headphones, Wi-Fi; a show from A16 made of recordings with Now playing lines; a Mixcloud account | 25 min | Not tested yet |
 | A16 | Radio show builder (new in v0.1.85) | Phone, headphones (wired or Bluetooth); two or three recordings in the Recorder (one with a tracklist helps) | 30 min | Not tested yet |
 | A14 | Keys, chords and a piano view (new in v0.1.75) | Phone, headphones; a kit with a synth pad (♪); a song with a tune | 25 min | Not tested yet |
 | A13 | Effects pedals on Studio tracks (new in v0.1.70) | Phone, headphones; a song with a drum pattern and a tune | 25 min | Not tested yet |
@@ -67,7 +67,7 @@ Nothing else needed. Do these first.
 | 14 | Scroll down to Pedals and add one (or look at one you have). | Each pedal's settings are knobs on its own panel; On / Off shows filled when on. Its knobs are heard while it plays. |
 | 15 | Play an older song all the way through. | It sounds exactly as before. |
 
-### A17. Publishing a show to Mixcloud (new in the next version)
+### A17. Publishing a show to Mixcloud (new in v0.1.92)
 
 **Needs:** Phone, headphones, Wi-Fi; a show from A16 made of recordings with Now playing lines; a Mixcloud account · **Time:** about 25 min · **Status:** Not tested yet
 
