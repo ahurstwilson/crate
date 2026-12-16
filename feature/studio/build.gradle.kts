@@ -24,6 +24,7 @@ dependencies {
     implementation(project(":feature:editor"))   // edits, the beat grid finder, reading WAVs
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.ktx)
+    implementation(libs.jump3r) // MP3s for Mixcloud
     testImplementation(libs.junit)
     testImplementation(libs.json) // the real org.json, since Android's is only a stub in unit tests
 }

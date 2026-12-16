@@ -1326,6 +1326,12 @@ class SongActivity : CrateActivity() {
         content.addView(nextTakeButton)
         content.addView(ui.text("Record a link again over the same spot to make a new take: the old one is kept (greyed out on the timeline). " +
             "Tap a link on the Voice track, then Use the next take to go through its takes.", 12f, 0.6f))
+        content.addView(ui.button("Publish to Mixcloud…") {
+            stopPlaying()
+            flushSave()
+            intent.getStringExtra(EXTRA_FOLDER)?.let { ShowPublishActivity.open(this, it) }
+        })
+        content.addView(ui.text("The tracklist, a check against Mixcloud's rules, an MP3 at streaming loudness, and the upload.", 12f, 0.6f))
         if (sh.crossfadeSec < 0) sh.crossfadeSec = ShowSettings.CROSSFADE
     }
 
@@ -1551,6 +1557,9 @@ class SongActivity : CrateActivity() {
         private const val KEY_DELAY = "showDelayMs"
         /** The last save started for each song folder, so opening it again waits for it. */
         private val pendingSaves = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.Future<*>>()
+
+        /** Waits (up to 10 s) for a save of this song that's still going, so a screen opening it reads the latest. */
+        internal fun waitForSave(folder: String) { runCatching { pendingSaves[folder]?.get(10, TimeUnit.SECONDS) } }
         /** How long new notes are, in squares (16th notes): a quarter beat up to a whole bar. */
         private val NOTE_LENGTHS = listOf(1, 2, 4, 8, 16)
 
