@@ -82,7 +82,16 @@ class KnobView(context: Context) : View(context) {
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = resolveSize(minimumWidth, widthMeasureSpec)
-        setMeasuredDimension(w, minimumHeight)
+        // A long name ("Attack (fade in)") goes onto two lines: the bracket part under the rest.
+        // A long value ("+3 (higher, faster)") does the same; room is kept for it either way.
+        val extra = (lines(name, nameText, w.toFloat()).size - 1) * 16 + 15
+        setMeasuredDimension(w, minimumHeight + (extra * d).toInt())
+    }
+
+    private fun lines(text: String, p: Paint, w: Float): List<String> {
+        if (p.measureText(text) <= w - 4 * d) return listOf(text)
+        val cut = text.indexOf(" (")
+        return if (cut > 0) listOf(text.substring(0, cut), text.substring(cut + 1)) else listOf(text)
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -123,10 +132,16 @@ class KnobView(context: Context) : View(context) {
         // Name, then value
         nameText.color = if (on) Look.text else Look.dim
         var y = cy + size / 2 + 14 * d
-        canvas.drawText(fit(name, nameText), cx, y, nameText)
-        y += 17 * d
+        for (line in lines(name, nameText, width.toFloat())) {
+            canvas.drawText(fit(line, nameText), cx, y, nameText)
+            y += 16 * d
+        }
+        y += 1 * d
         val vp = if (turning) valueBig.apply { color = Look.amber } else valueSmall.apply { color = if (on) Look.help else Look.dim }
-        canvas.drawText(fit(valueText, vp), cx, y, vp)
+        for (line in lines(valueText, vp, width.toFloat()).take(2)) {
+            canvas.drawText(fit(line, vp), cx, y, vp)
+            y += 15 * d
+        }
     }
 
     private fun fit(s: String, p: Paint): String {
