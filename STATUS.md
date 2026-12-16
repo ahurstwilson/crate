@@ -3,7 +3,7 @@
 Update this at the end of every session.
 
 ## Where we are
-**16 Dec: release v0.1.70 has Session 11 (effects pedals on Studio tracks) and the 16 Dec fixes (Lead's Character, the Swing hint, Studio losing changes when the phone turns). Test rounds: A13 (pedals) and A12 (fixes). Session 12 (keys, chords and a piano view) is built on branch `claude/keys-chords-piano`, waiting for the user's go to release; its test round is A14. Still waiting for test rounds: A11 steps 16–20, A1 (pad patterns), A2 (layering). Asked for and noted, not started: a radio show builder (see "Ideas to look into").**
+**16 Dec: release v0.1.70 has Session 11 (effects pedals on Studio tracks) and the 16 Dec fixes (Lead's Character, the Swing hint, Studio losing changes when the phone turns). Test rounds: A13 (pedals) and A12 (fixes). Release v0.1.75 (16 Dec) adds Session 12 (keys, chords and a piano view); its test round is A14. Still waiting for test rounds: A11 steps 16–20, A1 (pad patterns), A2 (layering). Asked for and noted, not started: a radio show builder (see "Ideas to look into").**
 **Testing: every round, with what a pass looks like, is in `TESTING.md` (and the PDF `docs/Crate test checklist.pdf`, built by `docs/make_testing.py` from `docs/testing_data.py`). Update its statuses when results come in.**
 **Fill-in page: "Crate test rounds", https://claude.ai/artifact/PHr6YRZqLbsBvvjpQyZ7qb (slug b4833500-fbb4-464c-928d-a1cb963c197a). The user ticks steps there and it saves itself. It has every round from `docs/testing_data.py` (step ids like "A11-6"), plus the first page's rounds from 15 Dec with their marks under "Earlier rounds". When rounds are added to the checklist, add them to this page too, keeping its saved marks (the JSON in `<script id="data">`). Read results from it with read_artifact.**
 Session 6 (Sampler, part a) first version is in release v0.1.38 (11 Dec 2026); v0.1.40 (14 Dec) adds trimming (Trim silence, end tabs). Waiting for its first test round. Sampler part b (note mode, sample packs, drum kits) is in release v0.1.42 (14 Dec). Crate's own drums and Recorder part b's first half (levels) are in release v0.1.45 (14 Dec). **Session 5 (Recorder part b): both halves built; set review is in release v0.1.47 (14 Dec). Session 7 (Editor, part a) is built (14 Dec), on the branch, waiting for the user's go to release. Testing backlog: Editor round, Sampler rounds 1–2, Recorder round 1 (2i2 parts), Recorder round 2 (levels), set review (needs decks), Records deck tests.** The user will test the whole Sampler afterwards (rounds 1 and 2). The user said "Sampler now" after Recorder (a): Recorder part b (Session 5: levels, set review, drift) is skipped for now, not dropped.
@@ -491,7 +491,7 @@ The user asked for "pedal style" effects to add and remove, and chose Studio tra
 ### Test round
 In `TESTING.md` (and the PDF and the fill-in page): **A13**.
 
-## Session 12, keys, chords and a piano view: built 16 Dec 2026 (branch `claude/keys-chords-piano`, not released)
+## Session 12, keys, chords and a piano view: built 16 Dec 2026 (release v0.1.75)
 The user said go on 16 Dec. Decided: note names (C, D, E…, sharps on black keys) on the piano keyboard only, with the home note marked; everywhere else stays "works with" / "clashes"; no theory words.
 ### Built
 - **Piano keyboard** (`feature/sampler/PianoView.kt`, used by both screens): two octaves from C, names on every key. The home note is blue with "home"; the note set's keys are light, the rest grey (white keys) or black; what's playing or just picked is amber. Tap a key: it becomes the home note.
@@ -504,7 +504,7 @@ The user said go on 16 Dec. Decided: note names (C, D, E…, sharps on black key
 - Not in this version: changing an already drawn note's chord (take it away and draw it again), the piano in Pads mode, a piano under Records' tracks, chord names (by decision), playing the piano keys as an instrument.
 
 ### Test round
-In `TESTING.md` (and the PDF and the fill-in page): **A14**, once released.
+In `TESTING.md` (and the PDF and the fill-in page): **A14**.
 
 ## Ideas to look into (not planned yet)
 - **Stem DJing on Push 2 (16 Dec, the user's idea):** instead of two decks, each song is split into its stems (drums, bass, vocals, the rest) and its sections, laid out as a row on the 8×8 grid; you start and stop stems in time, and the next song is the next row. Everything plays at one tempo (each song stretched to it, keeping its pitch); starts wait for the next bar or phrase, so it's always in time and beatmatching by ear isn't needed. Pieces that exist: beat grid and sections (Editor), playing clips at the song's tempo (Studio), "works with / clashes" keys (Records), pedals. New: stems on the phone (the big unknown: which model, how long per song, how clean; done ahead of time), keeping pitch when the tempo changes (keylock), the launch grid, Push 2 mapping. Suggested start: research stems on the Pixel first, then a small on-screen version with two songs. Also discussed for normal DJing: the 2i2's headphones play the same as its outputs, so cueing needs the WARM2 (one phone deck plus a turntable) or a 4-output interface later. Needs the user's go.

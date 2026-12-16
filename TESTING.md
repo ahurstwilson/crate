@@ -1,10 +1,10 @@
 # Crate test checklist
 
-Every test round in one place, with what a pass looks like. Made 16 Dec 2026 for v0.1.70. The PDF version is `docs/Crate test checklist.pdf` (rebuilt from the same list). Keep this up to date: when a round is done, change its status; when something is built, add its round.
+Every test round in one place, with what a pass looks like. Made 16 Dec 2026 for v0.1.75. The PDF version is `docs/Crate test checklist.pdf` (rebuilt from the same list). Keep this up to date: when a round is done, change its status; when something is built, add its round.
 
 ## How to use it
 
-- Install the latest version first (v0.1.70): on the Pixel, open github.com/ahurstwilson/crate/releases/latest → Assets → the .apk → Update.
+- Install the latest version first (v0.1.75): on the Pixel, open github.com/ahurstwilson/crate/releases/latest → Assets → the .apk → Update.
 - Work down a round step by step. Tick Pass, Fail or Skip, and jot a word or two in Notes when something surprises you.
 - "What should happen" is what a pass looks like. If it's close but not quite, tick Fail and say what you saw: that's the useful part.
 - When something breaks: tap the red Bug button (on every screen) or shake the phone firmly three times, add a note, and save it to Drive.
@@ -15,7 +15,7 @@ Every test round in one place, with what a pass looks like. Made 16 Dec 2026 for
 
 | Round | What | Needs | Time | Status |
 |---|---|---|---|---|
-| A14 | Keys, chords and a piano view (in the next release, after your go) | Phone, headphones; a kit with a synth pad (♪); a song with a tune | 25 min | Not tested yet |
+| A14 | Keys, chords and a piano view (new in v0.1.75) | Phone, headphones; a kit with a synth pad (♪); a song with a tune | 25 min | Not tested yet |
 | A13 | Effects pedals on Studio tracks (new in v0.1.70) | Phone, headphones; a song with a drum pattern and a tune | 25 min | Not tested yet |
 | A12 | Fixes from 16 Dec: Lead, Swing, turning the phone (new in v0.1.70) | Phone, headphones; a song with a tune | 10 min | Not tested yet |
 | A10 | Six new synth sounds (new in v0.1.64) | Phone, headphones | 10 min | Tested 16 Dec: all pass except Character on Lead, which felt weak (changed: retest in A12) |
@@ -40,7 +40,7 @@ Every test round in one place, with what a pass looks like. Made 16 Dec 2026 for
 
 Nothing else needed. Do these first.
 
-### A14. Keys, chords and a piano view (in the next release, after your go)
+### A14. Keys, chords and a piano view (new in v0.1.75)
 
 **Needs:** Phone, headphones; a kit with a synth pad (♪); a song with a tune · **Time:** about 25 min · **Status:** Not tested yet
 

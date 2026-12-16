@@ -2,7 +2,7 @@
 # Each round: (id, title, needs, minutes, status, getting_there, steps)
 # Each step: (what to do, what should happen)
 
-VERSION = "v0.1.70"
+VERSION = "v0.1.75"
 DATE = "16 Dec 2026"
 
 INTRO = [
@@ -23,7 +23,7 @@ SECTIONS = [
 
 ROUNDS = [
 # ---------------------------------------------------------------- A
-("A14", "Keys, chords and a piano view (in the next release, after your go)", "A", "Phone, headphones; a kit with a synth pad (♪); a song with a tune", "25 min", "Not tested yet",
+("A14", "Keys, chords and a piano view (new in v0.1.75)", "A", "Phone, headphones; a kit with a synth pad (♪); a song with a tune", "25 min", "Not tested yet",
  "Sampler, steps 1–7: first screen → Open Sampler → under \"Your kits\", tap a kit → pick a synth pad (♪) → scroll up to Pads (above the 16 pads) and tap Notes. The piano keyboard is the first thing under Pads / Notes, above − Octave / + Octave / Chords. Studio, steps 8–15: first screen → Open Studio → tap a song under \"Your songs\" → tap a tune on the timeline; the piano is at the top of the \"Tune\" part, above the grid.",
  [
   ("Look at the piano under Pads / Notes.",
