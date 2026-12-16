@@ -110,6 +110,8 @@ class KitActivity : CrateActivity() {
     @Volatile private var noteMode = false
     @Volatile private var octave = 0
     @Volatile private var chords = false
+    /** Which chord shape the pads play when Chords is on ([Notes.SHAPES]). */
+    @Volatile private var chordShape = 0
     /** The key found in each slice (start to end), or -1: worked out once, in the background. */
     private val sliceKeys = HashMap<LongRange, Int>()
     @Volatile private var wholeKey: Int? = null
@@ -119,6 +121,9 @@ class KitActivity : CrateActivity() {
     private lateinit var notesText: TextView
     private lateinit var chordsButton: Button
     private lateinit var octaveText: TextView
+    private lateinit var piano: PianoView
+    /** Piano keys sounding, by note cell (Push or screen); read on the main thread. */
+    private val pianoHeld = java.util.concurrent.ConcurrentHashMap<Int, Set<Int>>()
     private val playModeButtons = ArrayList<Button>()
     /** Push cells being held in note mode, for their lights. */
     private val pushHeld = HashSet<Int>()
@@ -390,16 +395,48 @@ class KitActivity : CrateActivity() {
         if (pad >= sliceCount && !kit.pads[pad].isSynth) return
         val key = sliceKey
         val target = kit.matchKey
-        val steps = if (chords) Notes.chord(degree) else intArrayOf(degree)
+        val steps = if (chords) Notes.chord(degree, chordShape) else intArrayOf(degree)
         steps.forEachIndexed { i, d ->
             val semis = Notes.pitch(d, key, target).coerceIn(-48, 48)
-            AudioEngine.Sampler.note(cell * 3 + i, pad, semis.toFloat(), timeNanos, velocity, fromPush)
+            AudioEngine.Sampler.note(cell * Notes.MAX_CHORD + i, pad, semis.toFloat(), timeNanos, velocity, fromPush)
+        }
+        // The piano lights the notes as heard (the home note plus each note's place in the note set).
+        val home = homeHeard
+        if (home >= 0) {
+            val minor = Notes.minor(key, target)
+            pianoHeld[cell] = steps.map { PianoView.keyFor(home, Notes.semitones(it, minor)) }.toSet()
+            main.post { showPlaying() }
         }
         if (!fromPush && !soundOn) main.post { startSound() }
     }
 
     private fun noteOff(cell: Int) {
-        for (i in 0 until 3) AudioEngine.Sampler.noteOff(cell * 3 + i)
+        for (i in 0 until Notes.MAX_CHORD) AudioEngine.Sampler.noteOff(cell * Notes.MAX_CHORD + i)
+        if (pianoHeld.remove(cell) != null) main.post { showPlaying() }
+    }
+
+    private fun showPlaying() {
+        if (::piano.isInitialized) piano.playing = pianoHeld.values.flatten().toSet()
+    }
+
+    /** The home note as heard (0 = C): the notes' home plus the pad's own Pitch; −1 if not known. Kept up to date by [showNotes]. */
+    @Volatile private var homeHeard = -1
+
+    /** The piano's key was tapped: make it the home note (the note set stays bright or dark). */
+    private fun pickHome(note: Int) {
+        if (sliceKey < 0) {
+            return toast("Crate couldn't hear which note this slice plays, so it can't move it to a key you pick. Use the pad's Pitch by ear.")
+        }
+        val padPitch = kit.pads[selectedPad].pitch.roundToInt()
+        val minor = Notes.minor(sliceKey, kit.matchKey)
+        kit.matchKey = Notes.keyOf(note - padPitch, minor)
+        kit.matchName = ""
+        kit.homePicked = true
+        showNotes()
+        scheduleSave()
+        // Play the new home note, so it's heard.
+        noteOn(PREVIEW_CELL, octave * 7, 0L, 1f, fromPush = false)
+        main.postDelayed({ noteOff(PREVIEW_CELL) }, 450)
     }
 
     // Read by the Push thread: kept up to date on the main thread.
@@ -425,6 +462,13 @@ class KitActivity : CrateActivity() {
         chords = on
         showNotes()
         lightButtons()
+    }
+
+    /** The Chords button: off, then each chord shape in turn, then off again. */
+    private fun nextChord() {
+        if (!chords) { chordShape = 0; setChords(true) }
+        else if (chordShape + 1 < Notes.SHAPES.size) { chordShape++; setChords(true) }
+        else setChords(false)
     }
 
     private fun showNoteMode() {
@@ -462,9 +506,14 @@ class KitActivity : CrateActivity() {
     }
 
     private fun showNotes() {
-        if (!::notesText.isInitialized) return
+        if (!::notesText.isInitialized || !::piano.isInitialized) return
         pads.notes = if (noteMode) BooleanArray(Kit.BANK) { Notes.isRoot(Notes.degree(it / 4, it % 4, SCREEN_ROW_STEP, octave)) } else null
         mark(chordsButton, chords)
+        chordsButton.text = if (chords) "Chords: ${Notes.shapeName(chordShape)}" else "Chords: off"
+        val h = Notes.home(sliceKey, kit.matchKey)
+        homeHeard = if (h < 0) -1 else Math.floorMod(h + kit.pads[selectedPad].pitch.roundToInt(), 12)
+        piano.home = homeHeard
+        piano.minor = Notes.minor(sliceKey, kit.matchKey)
         octaveText.text = when {
             octave == 0 -> "Octave: as recorded"
             octave > 0 -> "Octave: +$octave (higher)"
@@ -472,13 +521,22 @@ class KitActivity : CrateActivity() {
         }
         val pad = Kit.padName(selectedPad)
         val following = when {
+            kit.matchKey >= 0 && kit.homePicked -> "Home note picked on the piano: every pad works with the others."
             kit.matchKey >= 0 -> "Following ${kit.matchName.ifBlank { "a record" }}: every pad works with that record."
             kit.pads[selectedPad].isSynth -> "A synth pad: every pad works with the others, and the blue ones are its home note."
             sliceKey >= 0 -> "Following the slice's own key: every pad works with the others."
             else -> "No clear key in this slice, so the notes follow a major scale from the slice as recorded. They may clash."
         }
         notesText.text = "The pads play pad $pad's sound as notes, low at the bottom left. Blue pads are the home note.\n$following" +
-            if (chords) "\nChords: each pad plays three notes that work together." else ""
+            (if (chords) "\nChords: each pad plays ${chordLine(chordShape)}" else "") +
+            if (homeHeard < 0 && noteMode && sliceKey < 0) "\nThe piano can't show this slice's notes: Crate couldn't hear which note it plays." else ""
+    }
+
+    private fun chordLine(shape: Int) = when (shape) {
+        1 -> "four notes that work together."
+        2 -> "three notes that work together, spread wide (open)."
+        3 -> "two notes that work together."
+        else -> "three notes that work together."
     }
 
     /** Pick a record from Records (one whose key is known) for the notes to follow. */
@@ -524,6 +582,7 @@ class KitActivity : CrateActivity() {
     private fun setMatch(key: Int, name: String) {
         kit.matchKey = key
         kit.matchName = name
+        kit.homePicked = false
         showNotes()
         scheduleSave()
     }
@@ -602,11 +661,15 @@ class KitActivity : CrateActivity() {
             ui.button("Pads") { setNoteMode(false) }.also { playModeButtons += it },
             ui.button("Notes") { setNoteMode(true) }.also { playModeButtons += it },
         )
-        chordsButton = ui.button("Chords") { setChords(!chords) }
+        chordsButton = ui.button("Chords: off") { nextChord() }
         octaveText = ui.text("", 14f)
         notesText = ui.text("", 13f, 0.7f)
+        piano = PianoView(this).apply { onKey = { pickHome(it) } }
         notesBox = ui.column(
+            piano,
+            ui.text(PianoView.HELP, 12f, 0.6f),
             ui.row(ui.button("− Octave") { setOctave(octave - 1) }, ui.button("+ Octave") { setOctave(octave + 1) }, chordsButton),
+            ui.text("Chords: tap to go through off, 3 notes, 4 notes, Open (spread wide) and 2 notes.", 12f, 0.6f),
             octaveText,
             ui.button("Match a record…") { matchRecord() },
             notesText,
@@ -776,6 +839,7 @@ class KitActivity : CrateActivity() {
         change(p)
         AudioEngine.Sampler.pad(selectedPad, p.toParams())
         showPad()
+        if (noteMode) showNotes() // the pad's Pitch moves the home note on the piano
         scheduleSave()
     }
 
@@ -1299,6 +1363,8 @@ class KitActivity : CrateActivity() {
         private const val SCREEN_ROW_STEP = 4
         /** Screen cells' note ids start after Push's 64 cells. */
         private const val SCREEN_CELLS = 64
+        /** The note id cell for hearing a newly picked home note (after the 16 screen cells). */
+        private const val PREVIEW_CELL = SCREEN_CELLS + 16
         private const val MAX_OCTAVE = 2
         /** How far ◀ ▶ Start and End move a pad's start or end. */
         private const val NUDGE_MS = 10

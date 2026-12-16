@@ -116,8 +116,11 @@ class Tune(
     /** Semitones above the home note for note-set step [degree]. */
     fun semis(degree: Int): Int = Notes.semitones(degree, minor)
 
-    /** The degrees a note plays: one, or three for a chord. */
-    fun degrees(n: TuneNote): IntArray = if (n.chord) Notes.chord(n.degree) else intArrayOf(n.degree)
+    /** The degrees a note plays: one, or a chord's (in its shape). */
+    fun degrees(n: TuneNote): IntArray = if (n.chord) Notes.chord(n.degree, n.shape) else intArrayOf(n.degree)
+
+    /** The home note as heard (0 = C): a synth sound's home note is a C at pitch 0, so it's the pitch. */
+    val home: Int get() = Math.floorMod(Math.round(sound.pitch), 12)
 
     /** One note's sound, held for [holdFrames] then let go (48 kHz stereo). */
     fun noteSound(semis: Int, holdFrames: Int): FloatArray {
@@ -153,17 +156,22 @@ class Tune(
     }
 }
 
-/** One note of a tune: it starts at [step] and is held for [length] steps. */
-data class TuneNote(val step: Int, val degree: Int, val length: Int = 1, val chord: Boolean = false) {
+/**
+ * One note of a tune: it starts at [step] and is held for [length] steps. A [chord] note plays the
+ * chord [shape] ([Notes.SHAPES]; 0 the plain three-note one, as before shapes existed).
+ */
+data class TuneNote(val step: Int, val degree: Int, val length: Int = 1, val chord: Boolean = false, val shape: Int = 0) {
     /** True if the note is held through [s]. */
     fun covers(s: Int) = s >= step && s < step + length
 
     fun toJson(): JSONObject = JSONObject().put("step", step).put("degree", degree).put("length", length).put("chord", chord)
+        .apply { if (shape != 0) put("shape", shape) }
 
     companion object {
         fun fromJson(o: JSONObject) = TuneNote(
             step = o.optInt("step").coerceAtLeast(0), degree = o.optInt("degree").coerceIn(-28, 35),
             length = o.optInt("length", 1).coerceIn(1, Tune.MAX_LENGTH), chord = o.optBoolean("chord"),
+            shape = o.optInt("shape", 0).coerceIn(0, Notes.SHAPES.size - 1),
         )
     }
 }

@@ -499,7 +499,8 @@ class TuneView(context: Context) : View(context) {
     var low = 0
         set(v) { field = v; invalidate() }
     var newLength = 2
-    var chords = false
+    /** New notes' chord shape ([Notes.SHAPES]), or −1 for single notes. */
+    var chordShape = -1
     var colour = 0xFF3F6FD8.toInt()
     var playStep = -1
         set(v) { if (v != field) { field = v; invalidate() } }
@@ -539,7 +540,7 @@ class TuneView(context: Context) : View(context) {
                 canvas.drawRect(x + gap / 2, top + gap / 2, x + cellW - gap / 2, top + rowH - gap / 2, paint)
             }
         }
-        // Notes: the main note solid, a chord's other two fainter.
+        // Notes: the main note solid, a chord's others fainter.
         val from = bar * stepsPerBar
         val until = from + stepsPerBar
         for (n in t.notes + listOfNotNull(pending)) {
@@ -589,7 +590,7 @@ class TuneView(context: Context) : View(context) {
                 moved = false
                 val d = degreeOf(r)
                 hitNote = t.notes.lastOrNull { it.degree == d && it.covers(downStep) }
-                pending = if (hitNote == null) TuneNote(downStep, d, 1, chords) else null
+                pending = if (hitNote == null) TuneNote(downStep, d, 1, chordShape >= 0, maxOf(0, chordShape)) else null
                 invalidate()
             }
             MotionEvent.ACTION_MOVE -> {

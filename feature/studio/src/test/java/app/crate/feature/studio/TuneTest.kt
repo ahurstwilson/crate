@@ -217,4 +217,60 @@ class TuneTest {
             assertTrue("sound $kind is too loud", x.maxOf { abs(it) } < 1f)
         }
     }
+
+    // ---------------------------------------------------------------- keys and chord shapes (16 Dec)
+
+    @Test fun chordShapeSavesAndOldNotesArePlainChords() {
+        val n = TuneNote(4, 2, 2, chord = true, shape = 2)
+        assertEquals(n, TuneNote.fromJson(JSONObject(n.toJson().toString())))
+        // Notes saved before shapes existed open as the plain three-note chord, and save as before.
+        val old = TuneNote.fromJson(JSONObject("""{"step":0,"degree":1,"length":2,"chord":true}"""))
+        assertEquals(0, old.shape)
+        assertFalse(old.toJson().has("shape"))
+        assertEquals(3, TuneNote.fromJson(JSONObject("""{"step":0,"degree":1,"chord":true,"shape":42}""")).shape)
+    }
+
+    @Test fun eachShapeIsItsNotesTogether() {
+        for (shape in app.crate.feature.sampler.Notes.SHAPES.indices) {
+            val chord = render(songWith(tunePattern(listOf(TuneNote(0, 0, 8, chord = true, shape = shape)))))
+            val sum = FloatArray(chord.size)
+            for (d in app.crate.feature.sampler.Notes.chord(0, shape)) {
+                val one = render(songWith(tunePattern(listOf(TuneNote(0, d, 8)))), 0, chord.size / 2)
+                for (i in sum.indices) sum[i] += one[i]
+            }
+            assertTrue(chord.maxOf { abs(it) } < 0.9f)
+            assertArrayEquals("shape $shape", sum, chord, 1e-5f)
+        }
+    }
+
+    @Test fun everySoundPlaysEveryShapeSafely() {
+        for ((kind, _) in PadSettings.SYNTHS) for (shape in app.crate.feature.sampler.Notes.SHAPES.indices) {
+            val x = render(songWith(tunePattern(listOf(TuneNote(0, 0, 8, true, shape), TuneNote(8, 4, 8, true, shape)), kind = kind, release = 300f)))
+            assertTrue(x.all { it.isFinite() })
+            assertTrue("sound $kind shape $shape is too loud", x.maxOf { abs(it) } < 1f)
+        }
+    }
+
+    @Test fun homeNoteFollowsThePitch() {
+        val t = tunePattern(emptyList()).tune!!
+        assertEquals(0, t.home)
+        t.sound = PadSettings().apply { useSynth(PadSettings.KEYS); pitch = 7f }
+        assertEquals(7, t.home)
+        t.sound = PadSettings().apply { useSynth(PadSettings.KEYS); pitch = -3f }
+        assertEquals(9, t.home)
+    }
+
+    @Test fun pickingAHomeNoteMovesEveryNoteTogether() {
+        // Moving the home note from C to D: every note is two semitones up, and keeps its place.
+        val notes = listOf(TuneNote(0, 0, 4), TuneNote(4, 2, 4), TuneNote(8, 4, 4))
+        val c = tunePattern(notes)
+        val d = tunePattern(notes).also { p -> val old = p.tune!!.sound; p.tune.sound = PadSettings().also { it.copyFrom(old); it.pitch = 2f } }
+        assertEquals(c.tune!!.notes, d.tune!!.notes)
+        val x = render(songWith(c)); val y = render(songWith(d))
+        for ((k, n) in notes.withIndex()) {
+            val a = 24000 * k + 2000
+            val organ = 60.0 + c.tune.semis(n.degree)
+            assertEquals(200.0, cents(pitch(y, a, 2000, hz(organ + 2)), pitch(x, a, 2000, hz(organ))), 6.0)
+        }
+    }
 }

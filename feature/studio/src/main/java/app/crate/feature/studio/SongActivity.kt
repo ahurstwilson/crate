@@ -25,7 +25,9 @@ import app.crate.feature.recorder.Tracklist
 import app.crate.feature.recorder.Ui
 import app.crate.feature.sampler.Kit
 import app.crate.feature.sampler.KitStore
+import app.crate.feature.sampler.Notes
 import app.crate.feature.sampler.PadSettings
+import app.crate.feature.sampler.PianoView
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -57,7 +59,11 @@ class SongActivity : CrateActivity() {
     /** Tunes: the lowest note shown, how long new notes are, and whether they're chords. */
     private var tuneLow = 0
     private var newLength = 2
-    private var chordNotes = false
+    /** New notes' chord shape ([Notes.SHAPES]), or −1 for single notes. */
+    private var chordShape = -1
+    /** Piano keys just picked (a note drawn or a row tapped), lit until [pianoFlashUntil]. */
+    private var pianoFlash: Set<Int> = emptySet()
+    private var pianoFlashUntil = 0L
     /** Works out new tune notes in the background, so playing doesn't wait for them. */
     private val warmer = Executors.newSingleThreadExecutor { Thread(it, "tune-warm").apply { priority = Thread.MIN_PRIORITY } }
     private val undo = ArrayList<String>()
@@ -104,6 +110,7 @@ class SongActivity : CrateActivity() {
     private val drumViews = ArrayList<View>()
     private val tuneViews = ArrayList<View>()
     private lateinit var tuneView: TuneView
+    private lateinit var tunePiano: PianoView
     private lateinit var tuneSoundText: TextView
     private lateinit var lengthNotesButton: Button
     private lateinit var chordsButton: Button
@@ -128,6 +135,7 @@ class SongActivity : CrateActivity() {
                     val step = playingStep()
                     patternView.playStep = step
                     tuneView.playStep = step
+                    if (::tunePiano.isInitialized && tunePiano.visibility == View.VISIBLE) showPianoPlaying(step)
                 }
             }
             main.postDelayed(this, 50)
@@ -264,7 +272,8 @@ class SongActivity : CrateActivity() {
                     val t = tune() ?: return
                     remember()
                     t.notes = (t.notes + note).sortedBy { it.step }
-                    if (!player.isPlaying) hearNote(note.degree, note.chord, note.length)
+                    if (!player.isPlaying) hearNote(note.degree, if (note.chord) note.shape else -1, note.length)
+                    flashPiano(note.degree, if (note.chord) note.shape else -1)
                     tuneEdited()
                 }
                 override fun onRemove(note: TuneNote) {
@@ -273,12 +282,16 @@ class SongActivity : CrateActivity() {
                     t.notes = t.notes.filter { it !== note }
                     tuneEdited()
                 }
-                override fun onRowTap(degree: Int) = hearNote(degree, chordNotes, 4)
+                override fun onRowTap(degree: Int) { hearNote(degree, chordShape, 4); flashPiano(degree, chordShape) }
             }
         }
         tuneSoundText = ui.text("", 14f)
         lengthNotesButton = ui.button("") { newLength = NOTE_LENGTHS.getOrElse(NOTE_LENGTHS.indexOf(newLength) + 1) { NOTE_LENGTHS[0] }; showTune() }
-        chordsButton = ui.button("Chords") { chordNotes = !chordNotes; showTune() }
+        chordsButton = ui.button("Chords: off") {
+            chordShape = if (chordShape + 1 < Notes.SHAPES.size) chordShape + 1 else -1
+            showTune()
+        }
+        tunePiano = PianoView(this).apply { onKey = { pickTuneHome(it) } }
         noteSetButton = ui.button("") { val t = tune() ?: return@button; tuneChange { t.minor = !t.minor } }
         toneSlider = Slider("Tone", 200, { ((tune()?.sound?.tone ?: 0f) * 100 + 100).roundToInt() }) { v ->
             tune()?.let { t -> t.sound = t.sound.changed { it.tone = ((v - 100) / 100f).let { x -> if (abs(x) < 0.03f) 0f else x } }; warmTune() }
@@ -292,11 +305,14 @@ class SongActivity : CrateActivity() {
             patternView,
         )
         tuneViews += listOf(
+            tunePiano,
+            ui.text(PianoView.HELP + " Notes already drawn keep their places and all move together.", 12f, 0.6f),
             ui.text("Tap a square to put a note there; drag along the row from an empty square for a longer note. Tap a note to take it away. " +
                 "Higher rows are higher notes, and every row works with the others; blue rows are the home note. Tap \"home\" (or any row's left end) to hear it.", 12f, 0.6f),
             tuneView,
             ui.row(ui.button("▲ Higher") { tuneLow = (tuneLow + 7).coerceAtMost(TuneView.HIGHEST); showTune() },
                 ui.button("▼ Lower") { tuneLow = (tuneLow - 7).coerceAtLeast(TuneView.LOWEST); showTune() }, chordsButton),
+            ui.text("Chords: tap to go through off, 3 notes, 4 notes, Open (spread wide) and 2 notes. New notes get the chord shown; notes already drawn keep theirs.", 12f, 0.6f),
             lengthNotesButton,
         )
         val drumEnd = listOf(
@@ -309,7 +325,7 @@ class SongActivity : CrateActivity() {
             tuneSoundText,
             ui.row(ui.button("Sound…") { chooseTuneSound() }, ui.button("Pitch −") { tunePitch(-1) }, ui.button("Pitch +") { tunePitch(1) }),
             noteSetButton,
-            ui.text("Pitch moves every note up or down, to fit a record by ear. The dark note set sounds sadder; the notes stay where they are on the grid.", 12f, 0.6f),
+            ui.text("Pitch moves every note up or down, to fit a record by ear (or tap a piano key at the top of Tune to pick the home note). The dark note set sounds sadder; the notes stay where they are on the grid.", 12f, 0.6f),
             toneSlider.view,
             characterSlider.view,
         )
@@ -318,7 +334,7 @@ class SongActivity : CrateActivity() {
             patternHeading,
             patternText,
             *drumViews.take(2).toTypedArray(),
-            *tuneViews.take(4).toTypedArray(),
+            *tuneViews.take(7).toTypedArray(),
             barRow,
             ui.row(loopButton, lengthButton, ui.button("Clear bar") { clearBar() }),
             swingSlider.view,
@@ -574,15 +590,17 @@ class SongActivity : CrateActivity() {
         tuneView.bar = patternBar
         tuneView.low = tuneLow
         tuneView.newLength = newLength
-        tuneView.chords = chordNotes
+        tuneView.chordShape = chordShape
+        tunePiano.home = t.home
+        tunePiano.minor = t.minor
         tuneView.tune = t
         val name = PadSettings.synthName(t.sound.synth)
         patternText.text = "${t.notes.size} notes on $name" + (if (t.from != name) " (from ${t.from})" else "") + ". It always plays at the song's tempo."
         val semis = t.sound.pitch.roundToInt()
         tuneSoundText.text = "Sound: $name · pitch " + when { semis == 0 -> "as it is"; semis > 0 -> "+$semis"; else -> "$semis" }
         lengthNotesButton.text = "New notes: $newLength square" + (if (newLength > 1) "s" else "") + " long (tap to change)"
-        chordsButton.text = "Chords"
-        mark(chordsButton, chordNotes)
+        chordsButton.text = if (chordShape < 0) "Chords: off" else "Chords: ${Notes.shapeName(chordShape)}"
+        mark(chordsButton, chordShape >= 0)
         noteSetButton.text = if (t.minor) "Note set: dark (tap for bright)" else "Note set: bright (tap for dark)"
         showTuneSliders()
     }
@@ -625,7 +643,40 @@ class SongActivity : CrateActivity() {
         val next = (now + by).coerceIn(-24, 24)
         if (next == now) return
         tuneChange { t.sound = t.sound.changed { it.pitch = next.toFloat() } }
-        hearNote(0, false, 4)
+        hearNote(0, -1, 4)
+        flashPiano(0, -1)
+    }
+
+    /** A piano key was tapped: it becomes the home note. The notes keep their places; the whole tune moves (by 6 semitones at most). */
+    private fun pickTuneHome(note: Int) {
+        val t = tune() ?: return
+        val now = t.sound.pitch.roundToInt()
+        var next = now + Notes.move(t.home, note)
+        if (next > 24) next -= 12
+        if (next < -24) next += 12
+        if (next != now) tuneChange { t.sound = t.sound.changed { it.pitch = next.toFloat() } }
+        hearNote(0, -1, 4)
+        flashPiano(0, -1)
+    }
+
+    /** Lights the piano keys of a note (or chord, [shape] ≥ 0) for a moment. */
+    private fun flashPiano(degree: Int, shape: Int) {
+        val t = tune() ?: return
+        val degrees = if (shape >= 0) Notes.chord(degree, shape) else intArrayOf(degree)
+        pianoFlash = degrees.map { PianoView.keyFor(t.home, t.semis(it)) }.toSet()
+        pianoFlashUntil = android.os.SystemClock.uptimeMillis() + 600
+        tunePiano.playing = pianoFlash
+    }
+
+    /** The piano's amber keys: the notes sounding at the play line, or those just picked. */
+    private fun showPianoPlaying(step: Int) {
+        val t = tune()
+        if (t == null) { tunePiano.playing = emptySet(); return }
+        tunePiano.playing = when {
+            step >= 0 -> t.notes.filter { it.covers(step) }.flatMap { n -> t.degrees(n).map { PianoView.keyFor(t.home, t.semis(it)) } }.toSet()
+            android.os.SystemClock.uptimeMillis() < pianoFlashUntil -> pianoFlash
+            else -> emptySet()
+        }
     }
 
     /** Another synth sound for the tune; its pitch, volume, pan and filter stay. */
@@ -641,15 +692,15 @@ class SongActivity : CrateActivity() {
                         pitch = old.pitch.roundToInt().toFloat(); volume = old.volume; pan = old.pan; filter = old.filter
                     }
                 }
-                hearNote(0, chordNotes, 4)
+                hearNote(0, chordShape, 4)
             }.setNegativeButton("Cancel", null).show()
     }
 
     /** Plays one note (or chord) of the picked tune's sound, [steps] 16th notes long. */
-    private fun hearNote(degree: Int, chord: Boolean, steps: Int) {
+    private fun hearNote(degree: Int, shape: Int, steps: Int) {
         if (player.isPlaying) return
         val t = tune() ?: return
-        val one = Tune(t.sound, t.minor, notes = listOf(TuneNote(0, degree, steps.coerceIn(1, 8), chord)))
+        val one = Tune(t.sound, t.minor, notes = listOf(TuneNote(0, degree, steps.coerceIn(1, 8), shape >= 0, maxOf(0, shape))))
         val bars = (steps.coerceIn(1, 8) + 15) / 16 + 1
         val s = Song(bpm = song.bpm, beatsPerBar = song.beatsPerBar).apply {
             tracks += Track("x", clips = mutableListOf(Clip("", "note", Song.RATE, 0, 0.0, gain = clip()?.gain ?: 1f, pattern = Pattern(bars = bars, tune = one))))

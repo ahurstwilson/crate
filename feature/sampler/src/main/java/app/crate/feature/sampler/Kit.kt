@@ -46,6 +46,8 @@ class Kit(
     var matchKey: Int = -1,
     /** That record, for the screen: "Artist – Title". */
     var matchName: String = "",
+    /** True if [matchKey] is a home note picked on the piano, not a record's key. */
+    var homePicked: Boolean = false,
 ) {
     /** Slices as start (inclusive) to end (exclusive) frames, in order. */
     fun slices(): List<LongRange> {
@@ -84,6 +86,7 @@ class Kit(
         .put("pads", JSONArray().apply { pads.forEach { put(it.toJson()) } })
         .put("matchKey", matchKey)
         .put("matchName", matchName)
+        .apply { if (homePicked) put("homePicked", true) }
 
     companion object {
         const val TOOL = "kit"
@@ -123,6 +126,7 @@ class Kit(
                 pads = List(PADS) { i -> padsJson?.optJSONObject(i)?.let(PadSettings::fromJson) ?: PadSettings() },
                 matchKey = o.optInt("matchKey", -1),
                 matchName = o.optString("matchName", ""),
+                homePicked = o.optBoolean("homePicked", false),
             )
         }
 

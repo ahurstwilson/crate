@@ -212,7 +212,7 @@ struct Voice {
     int synth = 0;     // 0: plays the slice; else the synth sound it plays (synth.h)
     crate::synth::State syn;
 };
-constexpr int kNotes = 256;  // note ids: one per pad on Push 2 and the phone, three each for chords
+constexpr int kNotes = 336;  // note ids: 84 cells (Push 2, the phone, a preview), four each for chords
 
 static inline float hermite(float xm1, float x0, float x1, float x2, float t) {
     const float c = (x1 - xm1) * 0.5f;
@@ -521,7 +521,7 @@ public:
 
     void samplerStopAll() { smpStopAll_.store(true); }
 
-    // Note mode: note [id] (0..255) plays pad [pad]'s slice [semis] semitones up (or down).
+    // Note mode: note [id] (0..335) plays pad [pad]'s slice [semis] semitones up (or down).
     void samplerNote(int id, int pad, float semis, float velocity, int64_t eventNanos, int source) {
         if (id < 0 || id >= sampler::kNotes || pad < 0 || pad >= sampler::kPads) return;
         noteVoicePad_[id].store(pad);
