@@ -256,8 +256,20 @@ class ShowPublishActivity : CrateActivity() {
         if (details.name.isBlank()) { nameEdit.requestFocus(); uploadText.text = "Give the show a name first."; return }
         val problems = ShowTracklist.problems(tracks, details.name, details.description)
         val go = {
-            uploadText.text = "Making a fresh MP3 first…"
-            makeMp3 { file -> send(file) }
+            uploadText.text = "Checking the token with Mixcloud…"
+            working(true)
+            thread(name = "publish-token") {
+                val who = runCatching { publisher.checkToken() }
+                runOnUiThread {
+                    if (isDestroyed) return@runOnUiThread
+                    working(false)
+                    who.onSuccess { name ->
+                        uploadText.text = "Token works" + (if (name.isNotEmpty()) " ($name)" else "") + ". Making a fresh MP3 first…"
+                        makeMp3 { file -> send(file) }
+                    }.onFailure { e -> uploadText.text = "Upload stopped: ${e.message}" }
+                }
+            }
+            Unit
         }
         if (problems.isEmpty()) go() else AlertDialog.Builder(this).setTitle("Upload anyway?")
             .setMessage(problems.joinToString("\n\n") + "\n\nIt goes up private, so you can fix it on Mixcloud before anyone hears it.")

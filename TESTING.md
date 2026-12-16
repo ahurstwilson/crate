@@ -16,6 +16,7 @@ Every test round in one place, with what a pass looks like. Made 16 Dec 2026 for
 | Round | What | Needs | Time | Status |
 |---|---|---|---|---|
 | A15 | The new look (new in v0.1.85) | Phone, headphones; a kit and a song you've made before | 20 min | Not tested yet |
+| A17 | Publishing a show to Mixcloud (new in the next version) | Phone, headphones, Wi-Fi; a show from A16 made of recordings with Now playing lines; a Mixcloud account | 25 min | Not tested yet |
 | A16 | Radio show builder (new in v0.1.85) | Phone, headphones (wired or Bluetooth); two or three recordings in the Recorder (one with a tracklist helps) | 30 min | Not tested yet |
 | A14 | Keys, chords and a piano view (new in v0.1.75) | Phone, headphones; a kit with a synth pad (♪); a song with a tune | 25 min | Not tested yet |
 | A13 | Effects pedals on Studio tracks (new in v0.1.70) | Phone, headphones; a song with a drum pattern and a tune | 25 min | Not tested yet |
@@ -65,6 +66,26 @@ Nothing else needed. Do these first.
 | 13 | Tap a pattern or a tune. | Swing and Row volume (pattern) or Tone and Character (tune) are knobs. |
 | 14 | Scroll down to Pedals and add one (or look at one you have). | Each pedal's settings are knobs on its own panel; On / Off shows filled when on. Its knobs are heard while it plays. |
 | 15 | Play an older song all the way through. | It sounds exactly as before. |
+
+### A17. Publishing a show to Mixcloud (new in the next version)
+
+**Needs:** Phone, headphones, Wi-Fi; a show from A16 made of recordings with Now playing lines; a Mixcloud account · **Time:** about 25 min · **Status:** Not tested yet
+
+**Getting there:** First screen → Open Studio → tap your show under "Your songs" → scroll down the Show card, past Use the next take, to the new Publish to Mixcloud… button. The Publish screen, top to bottom: Mixcloud page (name, description, tags, picture), Tracklist, MP3, Upload. Getting a token (step 6) is on mixcloud.com in a browser.
+
+| # | What to do | What should happen |
+|---|---|---|
+| 1 | Tap Publish to Mixcloud…. | The Publish screen opens with the show's name filled in. |
+| 2 | Look at Tracklist. | One line per track the show plays: the time into the show, then "Artist – Title", in order. Times line up with where each track starts in the show (a crossfade counts from its start). Under it, a green ✓ if it fits Mixcloud's rules, or amber lines saying what doesn't. |
+| 3 | Put a song title from the tracklist into the Description. | An amber line straight away: "The description has a song title in it…". Take it out again: back to green (if nothing else is wrong). |
+| 4 | Type a few tags with commas (e.g. funk, soul, disco). Tap Pick a picture… and pick a photo. | "Picture:" shows the photo's name. Leave the screen (Back) and open it again: name, description, tags and picture are all still there. |
+| 5 | Under MP3, tap Make the MP3. Keep the screen open. | "Making the MP3… %" counts up (the screen stays on); an hour's show may take several minutes. Then "Made Exports/<show>.mp3: turned up … dB to streaming loudness." Tap ■ Stop part-way on a second try: it stops and the earlier MP3 is still there. |
+| 6 | Tap Share the MP3 → Drive. Play it on the laptop. | It plays start to end, sounds like the show in the app (crossfades, your voice, the music dipping), about as loud as other things on Mixcloud or Spotify, with no crackles. |
+| 7 | On mixcloud.com/developers (logged in, in a browser): Personal access tokens → Create a token → Read and write; pick how long it lasts. Copy it. In Crate: Mixcloud token… → paste → Save. | The line says "Mixcloud token: saved". (The token never shows again in Crate; Remove is in the same box.) |
+| 8 | On Wi-Fi, tap Upload to Mixcloud (private). If it asks "Upload anyway?", read why and tap Upload. | It checks the token ("Token works (your name)"), makes a fresh MP3, then "Uploading… %", then "Sent: Mixcloud is checking it…", then "Uploaded, private: https://www.mixcloud.com/…". |
+| 9 | Tap Open it on Mixcloud. | The show's page on Mixcloud: private (only you, or people with the link), with your name, description, tags, picture and the tracklist at the right times. It plays. |
+| 10 | On Mixcloud, make it public (or delete it if it was only a test). | Done on Mixcloud's site; Crate doesn't change it after the upload. |
+| 11 | Try Upload with a wrong token (Mixcloud token… → paste "abc" → Save), then put the real one back. | Within a few seconds (before any MP3 is made) it says Mixcloud didn't accept the token, and nothing is uploaded. |
 
 ### A16. Radio show builder (new in v0.1.85)
 

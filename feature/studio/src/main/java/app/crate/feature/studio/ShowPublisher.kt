@@ -124,6 +124,25 @@ class ShowPublisher(context: Context) {
         }
     }
 
+    /** Checks the token with Mixcloud (a quick read of /me/). Returns your Mixcloud username. */
+    fun checkToken(): String {
+        val tok = token.read() ?: throw IOException("No Mixcloud token yet: add one first")
+        val conn = URL("https://api.mixcloud.com/me/").openConnection() as HttpURLConnection
+        try {
+            conn.connectTimeout = 20_000; conn.readTimeout = 20_000
+            conn.setRequestProperty("Authorization", "Bearer $tok")
+            val code = conn.responseCode
+            if (code == 401 || code == 403) throw IOException("Mixcloud didn't accept the token (it may be wrong, expired or removed, or Read only): add a new one with Read and write")
+            if (code !in 200..299) throw IOException("Mixcloud answered $code: try again in a moment")
+            val text = conn.inputStream.bufferedReader().use { it.readText() }
+            return runCatching { JSONObject(text).optString("username") }.getOrDefault("")
+        } catch (e: java.net.UnknownHostException) {
+            throw IOException("Can't reach Mixcloud: check the phone is online")
+        } finally {
+            conn.disconnect()
+        }
+    }
+
     /**
      * Uploads [mp3] to Mixcloud as a private (unlisted) show, with its name, description, tags,
      * picture and tracklist. Returns the show's address. [progress] gets 0..100 while it sends.
