@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crate fixes, 16 Dec</title>
+<meta name="claude:search" content="A visual explainer of three fixes to a phone music app: a synth sound's Character knob, a swing control in a step sequencer, and a bug where turning the phone lost changes. Move sliders to see a waveform and a note grid change, read before-and-after line charts of loudness and brightness, and follow two step-by-step sequences. Like a changelog with interactive diagrams.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&amp;display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1114);--ink:light-dark(#121417,#eceef1);--soft:light-dark(#5b616b,#a3a9b3);--line:light-dark(#e3e5e9,#262a31);--card:light-dark(#f6f7f9,#171a1f);--top:light-dark(#1d3f8f,#13285c);--now:light-dark(#257de0,#338ced);--was:light-dark(#f47230,#e76624);--hit:light-dark(#2e9e6a,#3cb57c);--bad:#d0453a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+header{background:var(--top);color:#fff}
+h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0 0 12px;font-stretch:112%;font-weight:800}
+header p{margin:0 0 6px;max-width:66ch;color:#dfe6f7}
+.fixes{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:22px}
+.fixes a{display:block;color:#fff;text-decoration:none;border:1px solid rgba(255,255,255,.3);border-radius:10px;padding:12px 14px}
+.fixes b{display:block;font-size:19px;font-stretch:108%}
+.fixes span{color:#dfe6f7;font-size:15px}
+section{border-bottom:1px solid var(--line)}
+h2{font-size:clamp(26px,4vw,36px);line-height:1.08;margin:0 0 8px;font-stretch:108%}
+h3{font-size:19px;margin:0 0 6px}
+.lead{max-width:70ch;margin:0 0 20px;color:var(--soft)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;align-items:start}
+.card{background:var(--card);border-radius:12px;padding:16px}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0 0 14px}
+.ctl label{font-weight:700}
+input[type=range]{flex:1 1 220px;height:44px;accent-color:var(--now)}
+input[type=range]:focus-visible{outline:3px solid var(--now);outline-offset:2px}
+.val{font-weight:800;font-size:20px;min-width:4.5em}
+.wave{display:grid;grid-template-columns:3.6em minmax(0,1fr);gap:4px 10px;align-items:center;margin-bottom:10px}
+.wave small{grid-column:2}
+.wave svg{width:100%;height:84px;display:block;background:var(--bg);border-radius:8px}
+.wave small{color:var(--soft);font-size:14px;line-height:1.3}
+.wave b{font-size:15px}
+.big{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.big div{background:var(--bg);border-radius:8px;padding:10px 12px}
+.big b{display:block;font-size:20px;line-height:1.1;font-stretch:108%}
+.big span{color:var(--soft);font-size:14px}
+.chart svg{width:100%;height:230px;display:block;overflow:visible}
+.key{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--soft);margin:4px 0 8px}
+.key i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:14px;line-height:1.35;box-shadow:0 4px 14px rgba(0,0,0,.12);white-space:nowrap}
+.chart{position:relative}
+details{margin-top:16px}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:14px;width:100%}
+td,th{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+td:first-child,th:first-child{text-align:left}
+.grid{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:6px 10px;align-items:center}
+.grid small{color:var(--soft);font-size:14px;line-height:1.25}
+.grid svg{width:100%;height:46px;display:block}
+.note{font-size:15px;color:var(--soft);margin:12px 0 0}
+ol.steps{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ol.steps li{display:grid;grid-template-columns:2em minmax(0,1fr);gap:8px;background:var(--bg);border-radius:8px;padding:10px 12px;border-left:5px solid var(--line)}
+ol.steps li b{color:var(--soft)}
+ol.steps li.bad{border-left-color:var(--bad)}
+ol.steps li.ok{border-left-color:var(--hit)}
+.card.was h3{color:var(--bad)}.card.now h3{color:var(--hit)}
+footer{background:var(--card)}
+footer p{max-width:70ch;margin:0 0 8px}
+code{font-size:15px;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:no-preference){.note-bar{transition:x .15s,width .15s}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>What changed on 16 Dec</h1>
+<p>Three fixes from your test round, built and checked in the cloud build, not released yet. They come in the next version; their retest round is A12.</p>
+<div class="fixes">
+<a href="#lead"><b>Lead's Character</b><span>Now heard all along the knob, at the same loudness</span></a>
+<a href="#swing"><b>Swing</b><span>Worked, but only moves notes on the in-between squares. Now the screen says so</span></a>
+<a href="#turn"><b>Turning the phone</b><span>No longer loses your pattern or tune</span></a>
+</div>
+</div></header>
+
+<section class="band" id="lead"><div class="wrap">
+<h2>Lead: Character now changes the sound, not the volume</h2>
+<p class="lead">Before, the first half of the slider barely changed anything, and the far right mostly made it quieter. Now the wave gets thinner evenly as you move it, and the level makes up for it. Move the slider to compare.</p>
+<div class="two">
+<div class="card">
+<div class="ctl"><label for="ch">Character</label><input id="ch" type="range" min="0" max="10" step="1" value="5"><span class="val" id="chv">middle</span></div>
+<div class="wave"><b>Before</b><svg id="w0" aria-label="Lead wave before"></svg><small id="w0t"></small></div>
+<div class="wave"><b>Now</b><svg id="w1" aria-label="Lead wave now"></svg><small id="w1t"></small></div>
+<div class="big">
+<div><b id="b-loud"></b><span>loudness change from Character at 0</span></div>
+<div><b id="b-bright"></b><span>brightness (share of sound above 1 kHz)</span></div>
+</div>
+<p class="note">The wave is Lead's square, one note, drawn to scale: its height shows how loud it plays.</p>
+</div>
+<div>
+<div class="chart card"><h3>Loudness as you turn Character</h3>
+<div class="key"><span><i style="background:var(--was)"></i>Before</span><span><i style="background:var(--now)"></i>Now</span></div>
+<svg id="c-loud" aria-label="Loudness against Character, before and now"></svg></div>
+<div class="chart card" style="margin-top:16px"><h3>Brightness as you turn Character</h3>
+<div class="key"><span><i style="background:var(--was)"></i>Before</span><span><i style="background:var(--now)"></i>Now</span></div>
+<svg id="c-bright" aria-label="Brightness against Character, before and now"></svg></div>
+</div>
+</div>
+<details><summary>The measured numbers</summary>
+<div class="scroll"><table id="tbl"><thead><tr><th>Character</th><th>Loudness before (dB)</th><th>Loudness now (dB)</th><th>Brightness before</th><th>Brightness now</th></tr></thead><tbody></tbody></table></div>
+<p class="note">Measured on the build machine from the app's own synth code: middle C, Tone in the middle, one second. Now is 2 dB quieter overall, in line with the other nine sounds; its loudest moment anywhere (any note, Tone or Character) is −7 dB, like the others.</p>
+</details>
+</div></section>
+
+<section class="band" id="swing"><div class="wrap">
+<h2>Swing only moves notes that start on the in-between squares</h2>
+<p class="lead">Swing pushes the 2nd and 4th square of each beat a little late. New notes are 2 squares long, so a tapped tune, and chords on 1, 5, 9 and 13, mostly start on squares Swing never moves. That's why 50% was hard to hear. Slide it and watch which notes move.</p>
+<div class="card">
+<div class="ctl"><label for="sw">Swing</label><input id="sw" type="range" min="0" max="50" step="5" value="50"><span class="val" id="swv">50%</span></div>
+<div class="grid" id="sgrid"></div>
+<p class="note">One bar, 16 squares; each beat's first square is shaded. Green notes are moved by Swing; grey ones stay put. The line under Swing in the app now says this, and A11 step 15 says to put notes on the in-between squares first.</p>
+</div>
+</div></section>
+
+<section class="band" id="turn"><div class="wrap">
+<h2>Turning the phone no longer loses your changes</h2>
+<p class="lead">When the phone turned, Android rebuilt the song screen from the saved file, but the last save hadn't finished yet. Now the screen isn't rebuilt at all, and opening a song waits for its last save.</p>
+<div class="two">
+<div class="card was"><h3>Before</h3>
+<ol class="steps">
+<li><b>1</b><span>You add notes. Crate saves 1.5 s after your last change.</span></li>
+<li><b>2</b><span>You turn the phone. The old screen closes and starts saving.</span></li>
+<li class="bad"><b>3</b><span>The new screen opens and reads the song file straight away: the older copy, without your last changes.</span></li>
+<li class="bad"><b>4</b><span>When you change anything, the new screen saves its older copy over your work. Undo is gone too.</span></li>
+</ol></div>
+<div class="card now"><h3>Now</h3>
+<ol class="steps">
+<li><b>1</b><span>You add notes, as before.</span></li>
+<li class="ok"><b>2</b><span>You turn the phone. The same screen just lays itself out sideways: notes, the picked clip, Undo and the loop all stay.</span></li>
+<li class="ok"><b>3</b><span>If you press Back and open the song straight away, it waits for the last save to land, then opens your latest version.</span></li>
+<li class="ok"><b>4</b><span>The Editor's edit screen also stays put when turned (the kit screen already did).</span></li>
+</ol></div>
+</div>
+</div></section>
+
+<footer class="band"><div class="wrap">
+<p><b>Where it is:</b> branch <code>claude/lead-swing</code>, built and tested in the cloud. Not released: your phone is still on v0.1.64, so avoid turning it while you're in a song for now.</p>
+<p>When you say go, it's released as the next version, and A12 (about 10 minutes) on your test page checks all three.</p>
+</div></footer>
+
+<script>
+{
+const D=[[0,-16.01,11.1,-17.95,11.1],[.1,-16.03,11.1,-17.95,12.0],[.2,-16.10,11.3,-17.96,13.1],[.3,-16.21,11.6,-17.96,14.4],[.4,-16.38,12.0,-17.97,15.8],[.5,-16.60,12.7,-17.98,17.4],[.6,-16.88,13.5,-17.99,19.4],[.7,-17.24,14.6,-17.99,21.7],[.8,-17.70,16.2,-18.00,24.5],[.9,-18.26,18.5,-18.00,28.1],[1,-18.99,22.2,-18.00,32.5]];
+const NS='http://www.w3.org/2000/svg';
+const $=id=>document.getElementById(id);
+const fmt=(v,d=1)=>{const r=+v.toFixed(d);return (r>0?'+':r<0?'−':'')+Math.abs(r).toFixed(d)};
+const wOld=c=>.5-.35*c, wNew=c=>.5-.4*Math.sqrt(c);
+const lvOld=()=>.2, lvNew=w=>.16/(2*Math.sqrt(w*(1-w)));
+
+function drawWave(svg,w,lv,col){
+  const W=svg.clientWidth||300,H=84,mid=H/2,sc=H*.42/0.45; // 0.45 = tallest peak drawn
+  const hi=(2-2*w)*.8*lv*sc, lo=-2*w*.8*lv*sc, cyc=3, cw=W/cyc;
+  let d='M0 '+(mid-hi);
+  for(let i=0;i<cyc;i++){const x=i*cw;d+=` L${x+w*cw} ${mid-hi} L${x+w*cw} ${mid-lo} L${x+cw} ${mid-lo} L${x+cw} ${mid-hi}`}
+  svg.innerHTML=`<line x1="0" x2="${W}" y1="${mid}" y2="${mid}" stroke="var(--line)" stroke-width="1"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>`;
+}
+function lead(){
+  const k=+$('ch').value,c=k/10,r=D[k];
+  $('chv').textContent=k==0?'clean':k==10?'full':k==5?'middle':Math.round(c*100)+'%';
+  drawWave($('w0'),wOld(c),lvOld(),'var(--was)');
+  drawWave($('w1'),wNew(c),lvNew(wNew(c)),'var(--now)');
+  $('w0t').textContent=`${fmt(r[1]-D[0][1])} dB, ${r[2]}% bright`;
+  $('w1t').textContent=`${fmt(r[3]-D[0][3])} dB, ${r[4]}% bright`;
+  $('b-loud').textContent=`${fmt(r[1]-D[0][1])} dB → ${fmt(r[3]-D[0][3])} dB`;
+  $('b-bright').textContent=`${r[2]}% → ${r[4]}%`;
+}
+function chart(svg,iWas,iNow,lo,hi,unit,tick){
+  const W=svg.clientWidth||320,H=230,L=44,R=52,T=10,B=34;
+  const x=c=>L+c*(W-L-R), y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+  let g='';
+  for(let v=lo;v<=hi+1e-9;v+=tick){g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="13" fill="var(--soft)">${Math.round(v*10)/10}</text>`}
+  [0,.5,1].forEach(c=>g+=`<text x="${x(c)}" y="${H-12}" text-anchor="middle" font-size="13" fill="var(--soft)">${c==0?'clean':c==1?'full':'middle'}</text>`);
+  const line=(i,col)=>`<path d="${D.map((r,j)=>(j?'L':'M')+x(r[0])+' '+y(r[i])).join(' ')}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  const ends=[[iWas,'Before','var(--was)'],[iNow,'Now','var(--now)']].map(([i,n])=>({n,v:D[10][i]}));
+  if(Math.abs(y(ends[0].v)-y(ends[1].v))<16){const s=ends[0].v>ends[1].v?1:-1;ends[0].dy=-8*s;ends[1].dy=8*s}
+  g+=line(iWas,'var(--was)')+line(iNow,'var(--now)');
+  ends.forEach(e=>g+=`<text x="${W-R+6}" y="${y(e.v)+4+(e.dy||0)}" font-size="13" fill="var(--ink)">${e.n}</text>`);
+  g+=`<line id="${svg.id}-x" y1="${T}" y2="${H-B}" stroke="var(--soft)" stroke-width="1" visibility="hidden"/><rect x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent"/>`;
+  svg.innerHTML=g;
+  const tip=svg.parentNode.querySelector('.tip')||svg.parentNode.appendChild(Object.assign(document.createElement('div'),{className:'tip',hidden:true}));
+  const hair=$(svg.id+'-x');
+  svg.onpointermove=e=>{const b=svg.getBoundingClientRect(),c=Math.max(0,Math.min(1,(e.clientX-b.left-L)/(W-L-R))),r=D[Math.round(c*10)];
+    hair.setAttribute('x1',x(r[0]));hair.setAttribute('x2',x(r[0]));hair.setAttribute('visibility','visible');
+    tip.hidden=false;tip.innerHTML=`<b>Character ${Math.round(r[0]*100)}%</b><br>Before ${r[iWas]}${unit}<br>Now ${r[iNow]}${unit}`;
+    const pb=svg.parentNode.getBoundingClientRect();let tx=e.clientX-pb.left+12;if(tx>pb.width-150)tx-=170;tip.style.left=tx+'px';tip.style.top=(e.clientY-pb.top-20)+'px'};
+  svg.onpointerleave=()=>{tip.hidden=true;hair.setAttribute('visibility','hidden')};
+}
+function charts(){chart($('c-loud'),1,3,-20,-15,' dB',1);chart($('c-bright'),2,4,0,35,'%',5)}
+
+const rows=[['Your tune','2-square notes on 1, 3, 5…',[[0,2],[2,2],[4,2],[8,2],[10,2],[12,4]]],['Chords','on 1, 5, 9, 13',[[0,2],[4,2],[8,2],[12,2]]],['In-between','notes on 2, 4, 6…',[[1,1],[3,1],[5,1],[7,1],[9,1],[11,1],[13,1],[15,1]]]];
+function swing(){
+  const s=+$('sw').value/100;$('swv').textContent=s?Math.round(s*100)+'%':'none';
+  const t=g=>g+(g%2==1?s:0);
+  $('sgrid').innerHTML=rows.map(([n,sub,notes])=>`<small><b style="color:var(--ink)">${n}</b><br>${sub}</small><svg data-n='${JSON.stringify(notes)}'></svg>`).join('');
+  document.querySelectorAll('#sgrid svg').forEach(svg=>{
+    const W=svg.clientWidth||300,sq=W/16,notes=JSON.parse(svg.dataset.n);let g='';
+    for(let i=0;i<16;i++)g+=`<rect x="${i*sq+1}" y="2" width="${sq-2}" height="42" rx="3" fill="var(--${i%4==0?'line':'card'})" stroke="var(--line)"/>`;
+    notes.forEach(([a,l])=>{const x0=t(a)*sq,x1=Math.min(16,t(a+l))*sq,moved=a%2==1&&s>0;
+      g+=`<rect class="note-bar" x="${x0+2}" y="12" width="${Math.max(4,x1-x0-4)}" height="22" rx="4" fill="${moved?'var(--hit)':'var(--soft)'}"/>`});
+    svg.innerHTML=g});
+}
+const tb=document.querySelector('#tbl tbody');
+tb.innerHTML=D.map(r=>`<tr><td>${Math.round(r[0]*100)}%</td><td>${r[1].toFixed(1)}</td><td>${r[3].toFixed(1)}</td><td>${r[2]}%</td><td>${r[4]}%</td></tr>`).join('');
+$('ch').addEventListener('input',lead);$('sw').addEventListener('input',swing);
+const ro=new ResizeObserver(()=>{lead();charts();swing()});ro.observe(document.body);
+lead();charts();swing();
+}
+</script>
+</body>
+</html>
