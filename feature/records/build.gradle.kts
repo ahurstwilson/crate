@@ -15,6 +15,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:ui"))
     implementation(project(":core:storage"))
     implementation(project(":core:bugreport"))
     implementation(libs.androidx.core.ktx)

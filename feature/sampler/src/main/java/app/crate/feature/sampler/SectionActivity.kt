@@ -16,7 +16,7 @@ import app.crate.core.bugreport.CrateActivity
 import app.crate.feature.recorder.Entry
 import app.crate.feature.recorder.RecordingStore
 import app.crate.feature.recorder.Tracklist
-import app.crate.feature.recorder.Ui
+import app.crate.core.ui.Ui
 import app.crate.feature.recorder.WavPlayer
 import java.io.File
 import kotlin.concurrent.thread

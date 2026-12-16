@@ -22,6 +22,7 @@ include(":core:audio")      // C++ audio engine on Oboe, gear status, 30 s audio
 include(":core:storage")    // the user's folder, project files, safe saving
 include(":core:bugreport")  // bug report button, shake, crash capture
 include(":core:push")       // Ableton Push 2 over USB MIDI: pads, lights
+include(":core:ui")         // the look: colours, text, buttons, cards, knobs (one place for every screen)
 // The six tools (empty for now; each is built in its own session)
 include(":feature:records")
 include(":feature:recorder")

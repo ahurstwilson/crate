@@ -15,6 +15,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:ui"))
     implementation(project(":core:audio"))
     implementation(project(":core:storage"))
     implementation(project(":core:bugreport"))

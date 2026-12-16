@@ -15,6 +15,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:ui"))
     implementation(project(":core:audio"))
     api(libs.androidx.activity.ktx)
     implementation(libs.androidx.core.ktx)

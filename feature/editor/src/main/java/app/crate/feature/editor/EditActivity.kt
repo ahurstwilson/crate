@@ -17,7 +17,7 @@ import android.widget.TextView
 import android.widget.Toast
 import app.crate.core.bugreport.CrateActivity
 import app.crate.feature.recorder.Tracklist
-import app.crate.feature.recorder.Ui
+import app.crate.core.ui.Ui
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 import kotlin.math.floor

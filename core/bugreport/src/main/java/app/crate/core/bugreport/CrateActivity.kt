@@ -2,7 +2,8 @@ package app.crate.core.bugreport
 
 import android.app.AlertDialog
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
+import android.graphics.Typeface
+import app.crate.core.ui.Look
 import android.os.Bundle
 import android.view.Gravity
 import android.view.ViewGroup
@@ -20,6 +21,11 @@ import androidx.core.view.updateLayoutParams
 abstract class CrateActivity : ComponentActivity() {
     protected val bugReporter by lazy { BugReporter(this) }
     private val shake by lazy { ShakeDetector(this) { bugReporter.start() } }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        Look.init(this)
+        super.onCreate(savedInstanceState)
+    }
 
     override fun onPostCreate(savedInstanceState: Bundle?) {
         super.onPostCreate(savedInstanceState)
@@ -40,28 +46,32 @@ abstract class CrateActivity : ComponentActivity() {
         super.onPause()
     }
 
+    /** The red Bug button, in the top right corner of every screen. */
     private fun addBugButton() {
         val density = resources.displayMetrics.density
-        val margin = (16 * density).toInt()
+        val margin = (8 * density).toInt()
         val button = Button(this).apply {
             text = "🐞 Bug"
             contentDescription = "Report a bug"
             isAllCaps = false
             setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                cornerRadius = 28 * density
-                setColor(Color.parseColor("#C62828"))
-            }
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            background = Look.box(this@CrateActivity, Look.red, 22)
+            minHeight = (44 * density).toInt(); minimumHeight = minHeight
+            minWidth = (76 * density).toInt(); minimumWidth = minWidth
+            setPadding((14 * density).toInt(), 0, (14 * density).toInt(), 0)
+            stateListAnimator = null
             elevation = 6 * density
             setOnClickListener { bugReporter.start() }
         }
         addContentView(button, FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END,
+            ViewGroup.LayoutParams.WRAP_CONTENT, (44 * density).toInt(), Gravity.TOP or Gravity.END,
         ))
         ViewCompat.setOnApplyWindowInsetsListener(button) { v, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             v.updateLayoutParams<FrameLayout.LayoutParams> {
-                setMargins(margin, margin, margin + bars.right, margin + bars.bottom)
+                setMargins(margin, margin + bars.top, margin + bars.right, margin)
             }
             insets
         }

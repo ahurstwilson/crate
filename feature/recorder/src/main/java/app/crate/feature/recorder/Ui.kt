@@ -1,6 +1,7 @@
 package app.crate.feature.recorder
 
 import android.content.Context
+import app.crate.core.ui.Look
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -16,102 +17,6 @@ import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import kotlin.math.log10
-
-/** Small layout helpers shared by the Recorder and Crate screens. */
-class Ui(private val context: Context) {
-    fun dp(v: Int) = (v * context.resources.displayMetrics.density).toInt()
-
-    /** A scrolling page with room at the bottom for the bug button, clear of the system bars. */
-    fun page(vararg views: View): View {
-        val col = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(20), dp(20), dp(96))
-            views.forEach { addView(it) }
-        }
-        val scroll = ScrollView(context).apply { addView(col) }
-        ViewCompat.setOnApplyWindowInsetsListener(scroll) { v, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            insets
-        }
-        return scroll
-    }
-
-    fun column(vararg views: View) = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        views.forEach { addView(it) }
-    }
-
-    fun row(vararg views: View) = LinearLayout(context).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        views.forEach { addView(it, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)) }
-    }
-
-    fun title(s: String) = TextView(context).apply {
-        text = s
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f)
-        typeface = Typeface.DEFAULT_BOLD
-    }
-
-    fun heading(s: String) = TextView(context).apply {
-        text = s
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-        typeface = Typeface.DEFAULT_BOLD
-        setPadding(0, dp(16), 0, dp(6))
-    }
-
-    fun text(s: String = "", size: Float = 15f, alpha: Float = 1f) = TextView(context).apply {
-        text = s
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
-        this.alpha = alpha
-    }
-
-    fun big(s: String = "") = TextView(context).apply {
-        text = s
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 44f)
-        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-        gravity = Gravity.CENTER_HORIZONTAL
-    }
-
-    fun button(label: String, onClick: () -> Unit) = Button(context).apply {
-        text = label
-        isAllCaps = false
-        setOnClickListener { onClick() }
-    }
-
-    /** The big round-cornered red (or grey) button. */
-    fun bigButton(label: String, color: Int, onClick: () -> Unit) = Button(context).apply {
-        text = label
-        isAllCaps = false
-        setTextColor(Color.WHITE)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
-        typeface = Typeface.DEFAULT_BOLD
-        background = GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(color) }
-        minHeight = dp(72)
-        setOnClickListener { onClick() }
-    }
-
-    fun card(vararg content: View) = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        val p = dp(14)
-        setPadding(p, p, p, p)
-        background = GradientDrawable().apply {
-            cornerRadius = dp(14).toFloat()
-            setStroke(dp(1), 0x55888888)
-        }
-        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            .apply { topMargin = dp(12) }
-        content.forEach { addView(it) }
-    }
-
-    fun gap(h: Int = 8) = View(context).apply { minimumHeight = dp(h) }
-
-    companion object {
-        const val RED = 0xFFC62828.toInt()
-        const val GREY = 0xFF555555.toInt()
-    }
-}
 
 /** dB of full scale for a 0..1 peak. */
 internal fun db(peak: Float): Double = if (peak <= 1e-6f) -120.0 else 20 * log10(peak.toDouble())
@@ -148,19 +53,19 @@ internal class MeterView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
         val barH = (height - 20 * density) / 2 - 4 * density
-        val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 11 * density; color = 0xFF888888.toInt() }
+        val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 11 * density; color = Look.help }
         for (i in 0..1) {
             val top = i * (barH + 6 * density)
-            paint.color = 0x33888888
+            paint.color = Look.well
             canvas.drawRoundRect(0f, top, w, top + barH, 6f, 6f, paint)
             val x = levels[i] * w
             paint.color = when {
-                levels[i] > position(0.708f) -> 0xFFE53935.toInt() // above -3 dB
-                levels[i] > position(0.251f) -> 0xFFFFB300.toInt() // above -12 dB
-                else -> 0xFF43A047.toInt()
+                levels[i] > position(0.708f) -> Look.red // above -3 dB
+                levels[i] > position(0.251f) -> Look.amber // above -12 dB
+                else -> Look.green
             }
             canvas.drawRoundRect(0f, top, x, top + barH, 6f, 6f, paint)
-            paint.color = if (holds[i] >= 1f) 0xFFE53935.toInt() else 0xFFCCCCCC.toInt()
+            paint.color = if (holds[i] >= 1f) Look.red else Look.text
             val hx = holds[i] * w
             canvas.drawRect(hx - 2 * density, top, hx, top + barH, paint)
             canvas.drawText(if (i == 0) "L" else "R", 4 * density, top + barH - 4 * density, label)
@@ -170,10 +75,10 @@ internal class MeterView(context: Context) : View(context) {
         for (d in listOf(-48, -24, -12, -6, 0)) {
             val x = ((d + 48) / 48f) * w
             label.textAlign = when (d) { -48 -> Paint.Align.LEFT; 0 -> Paint.Align.RIGHT; else -> Paint.Align.CENTER }
-            label.color = if (d == -6) 0xFF43A047.toInt() else 0xFF888888.toInt()
+            label.color = if (d == -6) Look.green else Look.help
             canvas.drawText(if (d == -6) "−6 target" else "$d", x, y, label)
             if (d == -6) {
-                paint.color = 0xAA43A047.toInt()
+                paint.color = Look.alpha(Look.green, 0xAA)
                 canvas.drawRect(x - density, 0f, x + density, 2 * barH + 6 * density, paint)
             }
         }

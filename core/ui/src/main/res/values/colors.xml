@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Crate's colours: the one place to change them. The theme (themes.xml) and the code (Look.kt)
+  both read these, so a change here reaches every screen, button, knob, pad and the piano.
+  Look 1 "Tidy dark" from the design page, with look 2's amber for knobs.
+-->
+<resources>
+    <!-- Surfaces, darkest first -->
+    <color name="crate_bg">#FF121418</color>          <!-- the screen -->
+    <color name="crate_well">#FF0F1115</color>        <!-- behind joined choices, timelines, grids -->
+    <color name="crate_card">#FF1B1F26</color>        <!-- cards -->
+    <color name="crate_control">#FF272C36</color>     <!-- buttons, knob faces, empty pads -->
+    <color name="crate_control_pressed">#FF343B48</color>
+    <color name="crate_picked">#FF2E3644</color>      <!-- the picked choice, filled -->
+    <color name="crate_line">#FF333A46</color>        <!-- thin lines, knob tracks -->
+    <!-- Text -->
+    <color name="crate_text">#FFE9ECF1</color>
+    <color name="crate_help">#FFA7AFBB</color>        <!-- help lines and labels -->
+    <color name="crate_dim">#FF6B7380</color>         <!-- switched off, empty -->
+    <!-- Meanings -->
+    <color name="crate_blue">#FF4C7DFF</color>        <!-- home -->
+    <color name="crate_blue_dark">#FF2F4F9E</color>   <!-- home pad -->
+    <color name="crate_amber">#FFFFB020</color>       <!-- what's playing, knob arcs -->
+    <color name="crate_amber_soft">#FFFFD27A</color>
+    <color name="crate_red">#FFC9372C</color>         <!-- Bug, Record, problems -->
+    <color name="crate_green">#FF3DBE6E</color>       <!-- good, together -->
+</resources>

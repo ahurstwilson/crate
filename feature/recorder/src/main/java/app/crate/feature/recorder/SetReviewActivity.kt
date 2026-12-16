@@ -1,5 +1,7 @@
 package app.crate.feature.recorder
 
+import app.crate.core.ui.Look
+import app.crate.core.ui.Ui
 import android.content.Context
 import android.content.Intent
 import android.graphics.Canvas
@@ -349,7 +351,7 @@ class SetReviewActivity : CrateActivity() {
             val w = width.toFloat()
             val h = height.toFloat()
             paint.style = Paint.Style.FILL
-            paint.color = 0x22888888
+            paint.color = Look.well
             canvas.drawRect(0f, 0f, w, h, paint)
             if (steps.isEmpty()) return
             val maxMs = maxOf(80.0, steps.maxOf { it.apartMs })
@@ -357,21 +359,21 @@ class SetReviewActivity : CrateActivity() {
             fun x(ms: Long) = ms / endMs * w
             fun y(apart: Double) = (h - 6 * density - (apart / maxMs * (h - 12 * density))).toFloat()
             // The "together" line.
-            paint.color = 0x553DBE5B
+            paint.color = Look.alpha(Look.green, 0x55)
             paint.strokeWidth = 1 * density
             canvas.drawLine(0f, y(SetReview.TOGETHER_MS), w, y(SetReview.TOGETHER_MS), paint)
             paint.strokeWidth = 2 * density
-            paint.color = 0x88FFFFFF.toInt()
+            paint.color = Look.alpha(Look.text, 0x88)
             for (i in 1 until steps.size) canvas.drawLine(x(steps[i - 1].atMs), y(steps[i - 1].apartMs), x(steps[i].atMs), y(steps[i].apartMs), paint)
             for (s in steps) {
                 paint.color = when {
-                    s.apartMs < SetReview.TOGETHER_MS -> 0xFF3DBE5B.toInt()
-                    s.apartMs < 40 -> 0xFFF0A030.toInt()
-                    else -> 0xFFE04040.toInt()
+                    s.apartMs < SetReview.TOGETHER_MS -> Look.green
+                    s.apartMs < 40 -> Look.amber
+                    else -> Look.red
                 }
                 canvas.drawCircle(x(s.atMs), y(s.apartMs), 4 * density, paint)
             }
-            paint.color = 0xAAFFFFFF.toInt()
+            paint.color = Look.alpha(Look.text, 0xAA)
             paint.textSize = 11 * density
             canvas.drawText("${maxMs.toInt()} ms apart", 4 * density, 12 * density, paint)
         }

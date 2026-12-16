@@ -22,7 +22,7 @@ import app.crate.core.bugreport.CrateActivity
 import app.crate.feature.editor.EditStore
 import app.crate.feature.editor.SourceReader
 import app.crate.feature.recorder.Tracklist
-import app.crate.feature.recorder.Ui
+import app.crate.core.ui.Ui
 import app.crate.feature.sampler.Kit
 import app.crate.feature.sampler.KitStore
 import app.crate.feature.sampler.Notes

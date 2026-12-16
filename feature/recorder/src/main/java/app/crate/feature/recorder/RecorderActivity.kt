@@ -1,5 +1,6 @@
 package app.crate.feature.recorder
 
+import app.crate.core.ui.Ui
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
@@ -121,31 +122,38 @@ class RecorderActivity : CrateActivity() {
     private fun build() = ui.page(
         ui.title("Recorder"),
         ui.text("Records to your folder as it goes, so a crash loses seconds, not the set. Carries on with the screen off.", 14f, 0.7f),
-        ui.row(*listOf(Recording.MIXER, Recording.MIC, Recording.APPS).map { s ->
-            ui.button(Recording.sourceName(s)) { chooseSource(s) }.also { sourceButtons[s] = it }
-        }.toTypedArray()),
-        ui.text("", 14f, 0.8f).also { deviceText = it },
-        ui.gap(12),
-        ui.big("00:00:00").also { clockText = it },
-        ui.text("WAV · 24-bit · 48 kHz", 13f, 0.6f).also { formatText = it; it.gravity = android.view.Gravity.CENTER_HORIZONTAL },
-        ui.gap(8),
-        MeterView(this).also { meter = it },
-        ui.text("", 14f).also { adviceText = it },
-        ui.text("", 14f).also { guideText = it },
-        ui.text("", 14f).also { problemText = it; it.setTextColor(Ui.RED) },
-        ui.gap(8),
-        ui.bigButton("● Record", Ui.RED) { recordPressed() }.also { recordButton = it },
-        ui.column(
-            ui.row(
-                ui.button("Now playing…") { nowPlaying() },
-                ui.button("Marker") { addMarker() },
-            ),
-            ui.button("Next") { nextTrack() }.also { nextButton = it },
-            ui.heading("Tracklist").also { trackHeading = it },
-            ui.column().also { trackList = it },
-        ).also { liveBox = it },
-        ui.text("", 14f).also { savedText = it },
-        ui.button("Open it") { RecorderService.lastFinished?.let { RecordingActivity.open(this, it) } }.also { openSavedButton = it },
+        ui.card(
+            ui.choices(*listOf(Recording.MIXER, Recording.MIC, Recording.APPS).map { s ->
+                ui.button(Recording.sourceName(s)) { chooseSource(s) }.also { sourceButtons[s] = it }
+            }.toTypedArray()),
+            ui.text("", 14f, 0.8f).also { deviceText = it },
+        ),
+        ui.card(
+            ui.big("00:00:00").also { clockText = it },
+            ui.text("WAV · 24-bit · 48 kHz", 13f, 0.6f).also { formatText = it; it.gravity = android.view.Gravity.CENTER_HORIZONTAL },
+            ui.gap(8),
+            MeterView(this).also { meter = it },
+            ui.text("", 14f).also { adviceText = it },
+            ui.text("", 14f).also { guideText = it },
+            ui.text("", 14f).also { problemText = it; it.setTextColor(Ui.RED) },
+            ui.gap(8),
+            ui.bigButton("● Record", Ui.RED) { recordPressed() }.also { recordButton = it },
+        ),
+        ui.card(
+            ui.column(
+                ui.row(
+                    ui.button("Now playing…") { nowPlaying() },
+                    ui.button("Marker") { addMarker() },
+                ),
+                ui.button("Next") { nextTrack() }.also { nextButton = it },
+                ui.heading("Tracklist").also { trackHeading = it; it.setPadding(0, ui.dp(12), 0, ui.dp(6)) },
+                ui.column().also { trackList = it },
+            ).also { liveBox = it },
+        ),
+        ui.card(
+            ui.text("", 14f).also { savedText = it },
+            ui.button("Open it") { RecorderService.lastFinished?.let { RecordingActivity.open(this, it) } }.also { openSavedButton = it },
+        ),
         ui.gap(12),
         ui.button("Your recordings (Crate)") { startActivity(Intent(this, LibraryActivity::class.java)) },
     )
@@ -185,10 +193,7 @@ class RecorderActivity : CrateActivity() {
 
     private fun showSource() {
         val current = RecorderService.live?.source ?: source
-        sourceButtons.forEach { (s, b) ->
-            b.alpha = if (s == current) 1f else 0.45f
-            b.text = (if (s == current) "✓ " else "") + Recording.sourceName(s)
-        }
+        sourceButtons.forEach { (s, b) -> Ui.mark(b, s == current) }
         val live = RecorderService.live
         deviceText.text = when {
             live != null -> "Recording from: ${live.device}"

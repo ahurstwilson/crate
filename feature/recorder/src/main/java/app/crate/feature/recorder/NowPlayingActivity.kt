@@ -1,5 +1,6 @@
 package app.crate.feature.recorder
 
+import app.crate.core.ui.Ui
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context

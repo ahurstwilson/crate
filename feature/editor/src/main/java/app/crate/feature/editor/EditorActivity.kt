@@ -12,7 +12,7 @@ import app.crate.core.bugreport.CrateActivity
 import app.crate.feature.recorder.RecorderService
 import app.crate.feature.recorder.RecordingStore
 import app.crate.feature.recorder.Tracklist
-import app.crate.feature.recorder.Ui
+import app.crate.core.ui.Ui
 import app.crate.feature.sampler.Decoder
 import app.crate.feature.sampler.SourceWav
 import java.io.File

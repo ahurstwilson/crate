@@ -19,7 +19,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import app.crate.core.bugreport.CrateActivity
-import app.crate.feature.recorder.Ui
+import app.crate.core.ui.Ui
 import kotlin.concurrent.thread
 
 /**

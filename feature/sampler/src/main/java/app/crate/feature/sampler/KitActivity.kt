@@ -36,7 +36,7 @@ import app.crate.feature.records.Analysis
 import app.crate.feature.records.RecordsRepo
 import app.crate.feature.recorder.RecorderService
 import app.crate.feature.recorder.Tracklist
-import app.crate.feature.recorder.Ui
+import app.crate.core.ui.Ui
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 import kotlin.math.abs
