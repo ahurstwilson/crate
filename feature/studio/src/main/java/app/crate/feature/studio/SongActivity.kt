@@ -1416,7 +1416,7 @@ class SongActivity : CrateActivity() {
         val copy = song.copy()
         ShowPlan.voiceTrack(copy)?.mute = true
         val render = SongRender(copy) { f, a, n -> readers[f]?.read(a, n) ?: FloatArray(n * 2) }
-        val from = (cursor * song.framesPerBeat).roundToLong().coerceIn(0, maxOf(0, render.length))
+        val from = (cursor * song.framesPerBeat).roundToLong().coerceAtLeast(0)
         // Talking over the end of the show is fine: it keeps going for up to 10 minutes of silence.
         val length = maxOf(render.length, from) + Song.RATE * 600L
         try {
