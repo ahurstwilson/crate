@@ -8,6 +8,7 @@ import app.crate.core.storage.SafeFiles
 import app.crate.core.storage.StorageFolder
 import app.crate.feature.editor.SourceReader
 import app.crate.feature.records.TokenVault
+import app.crate.feature.recorder.Entry
 import app.crate.feature.recorder.Leveller
 import app.crate.feature.recorder.Limiter
 import app.crate.feature.recorder.LoudnessMeter
@@ -45,8 +46,8 @@ class ShowPublisher(context: Context) {
             val rate = c.sampleRate.coerceAtLeast(1)
             val lines = rec.recording.sorted().filter { it.isMusic }.map { e ->
                 val (artist, songName) = when (e.kind) {
-                    app.crate.feature.recorder.Entry.TRACK -> e.artist to e.title
-                    app.crate.feature.recorder.Entry.RECORD -> e.artist to e.record.ifBlank { e.title }
+                    Entry.TRACK -> e.artist to e.title
+                    Entry.RECORD -> e.artist to e.record.ifBlank { e.title }
                     else -> e.title.split(" – ", " - ", limit = 2).let { if (it.size == 2) it[0].trim() to it[1].trim() else "" to e.title }
                 }
                 ShowTracklist.Line(e.atMs, artist, songName, e.record)
