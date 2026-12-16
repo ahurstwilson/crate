@@ -26,6 +26,8 @@ class Song(
     val tracks: MutableList<Track> = ArrayList(),
     /** For naming the next clip's sound file. */
     var nextFile: Int = 1,
+    /** Set for a radio show (Studio → New show): its crossfade and music-dip settings. Null for a song. */
+    var show: ShowSettings? = null,
 ) {
     val framesPerBeat: Double get() = RATE * 60.0 / bpm
     val framesPerBar: Double get() = framesPerBeat * beatsPerBar
@@ -41,6 +43,7 @@ class Song(
         .put("formatVersion", 1)
         .put("bpm", bpm).put("beatsPerBar", beatsPerBar).put("nextFile", nextFile)
         .put("tracks", JSONArray().apply { tracks.forEach { put(it.toJson()) } })
+        .apply { show?.let { put("show", it.toJson()) } }
 
     fun copy(): Song = fromJson(toJson())
 
@@ -54,6 +57,7 @@ class Song(
             beatsPerBar = o.optInt("beatsPerBar", 4),
             tracks = o.optJSONArray("tracks").let { a -> if (a == null) ArrayList() else MutableList(a.length()) { Track.fromJson(a.getJSONObject(it)) } },
             nextFile = o.optInt("nextFile", 1),
+            show = o.optJSONObject("show")?.let(ShowSettings::fromJson),
         )
 
         fun fromData(s: String) = fromJson(JSONObject(s))
@@ -111,6 +115,13 @@ class Clip(
     var from: String = "",
     /** If set, this clip is a pad pattern: it plays its pads' sounds, not [file]. */
     var pattern: Pattern? = null,
+    /** Where in [file] the clip starts, in its frames (a track out of a recording). */
+    var startFrame: Long = 0,
+    /** Fade in and out, in seconds (crossfades in a show); 0 = just the 2 ms that stops clicks. */
+    var fadeIn: Double = 0.0,
+    var fadeOut: Double = 0.0,
+    /** An older take kept for later: it isn't played. */
+    var off: Boolean = false,
 ) {
     /** How much faster than recorded it plays (1 = as recorded). */
     fun tempoRatio(song: Song): Double = if (pattern == null && follow && bpm > 0) song.bpm / bpm else 1.0
@@ -128,12 +139,19 @@ class Clip(
     fun beats(song: Song): Double = beatsPerPass(song) * repeats
     fun end(song: Song): Double = at + beats(song)
 
-    fun copy() = Clip(file, name, sampleRate, frames, bpm, at, repeats, gain, follow, from, pattern?.copy())
+    fun copy() = Clip(file, name, sampleRate, frames, bpm, at, repeats, gain, follow, from, pattern?.copy(), startFrame, fadeIn, fadeOut, off)
 
     fun toJson(): JSONObject = JSONObject()
         .put("file", file).put("name", name).put("sampleRate", sampleRate).put("frames", frames).put("bpm", bpm)
         .put("at", at).put("repeats", repeats).put("gain", gain.toDouble()).put("follow", follow).put("from", from)
         .apply { pattern?.let { put("pattern", it.toJson()) } }
+        .apply {
+            // Only shows use these: songs save exactly as before.
+            if (startFrame != 0L) put("startFrame", startFrame)
+            if (fadeIn > 0) put("fadeIn", fadeIn)
+            if (fadeOut > 0) put("fadeOut", fadeOut)
+            if (off) put("off", true)
+        }
 
     companion object {
         fun fromJson(o: JSONObject) = Clip(
@@ -142,6 +160,8 @@ class Clip(
             repeats = o.optInt("repeats", 1).coerceAtLeast(1), gain = o.optDouble("gain", 1.0).toFloat(),
             follow = o.optBoolean("follow", true), from = o.optString("from"),
             pattern = o.optJSONObject("pattern")?.let(Pattern::fromJson),
+            startFrame = o.optLong("startFrame", 0), fadeIn = o.optDouble("fadeIn", 0.0), fadeOut = o.optDouble("fadeOut", 0.0),
+            off = o.optBoolean("off"),
         )
     }
 }
@@ -167,6 +187,10 @@ class SongRender(
     private val fade = Song.RATE * 0.002
     private val fx = java.util.IdentityHashMap<Pedal, PedalFx>()
     private var trackBuf = FloatArray(0)
+    private var musicBuf = FloatArray(0)
+    private var voiceBuf = FloatArray(0)
+    /** In a show, the music dips under the voice track. */
+    private val ducker: Ducker? = song.show?.let { sh -> song.tracks.indexOfFirst { it.name == ShowSettings.VOICE }.takeIf { it >= 0 }?.let { Ducker(sh, it) } }
     val length: Long = ceil(song.beats * fpb).toLong() + tail()
 
     /** How long the last echoes and reverb ring on after the last clip ends, in frames. */
@@ -186,10 +210,25 @@ class SongRender(
 
     /** [frames] frames of the mix from song frame [at], interleaved stereo. */
     fun render(at: Long, frames: Int): FloatArray {
-        val out = FloatArray(frames * 2)
+        val mixOut = FloatArray(frames * 2)
         val desk = song.tracks.indices.map { mix?.invoke(it) ?: song.tracks[it] }
         val anySolo = desk.any { it.solo }
+        // A show: everything but the voice goes into its own buffer, to be dipped under the voice.
+        val duck = ducker?.let { d ->
+            val voice = song.tracks[d.voiceTrack]
+            val ahead = d.lookahead
+            if (voiceBuf.size < (frames + ahead) * 2) voiceBuf = FloatArray((frames + ahead) * 2)
+            java.util.Arrays.fill(voiceBuf, 0, (frames + ahead) * 2, 0f)
+            val vm = desk[d.voiceTrack]
+            if (!(vm.mute || (anySolo && !vm.solo))) for (clip in voice.clips) mixClip(clip, at + ahead, frames, voiceBuf, clip.gain, clip.gain)
+            d.gains(voiceBuf, frames)
+        }
+        if (duck != null) {
+            if (musicBuf.size < frames * 2) musicBuf = FloatArray(frames * 2)
+            java.util.Arrays.fill(musicBuf, 0, frames * 2, 0f)
+        }
         for ((i, track) in song.tracks.withIndex()) {
+            val out = if (duck != null && i != ducker!!.voiceTrack) musicBuf else mixOut
             val m = desk[i]
             val pedals = m.pedals
             if (m.mute || (anySolo && !m.solo)) { pedals.forEach { fx.remove(it) }; continue }
@@ -213,13 +252,22 @@ class SongRender(
             }
         }
         if (fx.size > 64) fx.keys.retainAll(desk.flatMap { it.pedals }.toSet()) // forget pedals taken away
-        for (i in out.indices) out[i] = softClip(out[i])
-        return out
+        if (duck != null) for (n in 0 until frames) {
+            mixOut[2 * n] += musicBuf[2 * n] * duck[n]
+            mixOut[2 * n + 1] += musicBuf[2 * n + 1] * duck[n]
+        }
+        for (i in mixOut.indices) mixOut[i] = softClip(mixOut[i])
+        return mixOut
     }
+
+    /** How far the music is dipped at the end of the last block (1 = not at all), for the screen. */
+    val dipNow: Float get() = ducker?.gain ?: 1f
 
     private fun mixClip(clip: Clip, at: Long, frames: Int, out: FloatArray, gl: Float, gr: Float) {
         clip.pattern?.let { PatternPlay(song, clip, it).mix(at, frames, out, gl, gr, read); return }
-        if (clip.frames < 4) return
+        if (clip.frames < 4 || clip.off) return
+        val fadeInF = clip.fadeIn * Song.RATE
+        val fadeOutF = clip.fadeOut * Song.RATE
         val start = (clip.at * fpb).roundToLong()
         val pass = clip.passFrames(song)
         val end = start + (pass * clip.repeats).roundToLong()
@@ -236,13 +284,16 @@ class SongRender(
             val p0 = (t - passStart) * speed
             val srcA = floor(p0).toLong() - 1
             val srcLen = ceil(count * speed).toInt() + 4
-            val data = read(clip.file, srcA, srcLen)
+            val data = read(clip.file, clip.startFrame + srcA, srcLen)
             for (i in 0 until count) {
                 val p = p0 + i * speed - srcA
                 val idx = p.toInt()
                 val fr = (p - idx).toFloat()
                 val inPass = t + i - passStart
-                val g = minOf(1.0, inPass / fade, (pass - inPass) / fade).coerceAtLeast(0.0).toFloat()
+                var g = minOf(1.0, inPass / fade, (pass - inPass) / fade).coerceAtLeast(0.0).toFloat()
+                // Crossfades: equal-power curves, so two records crossing keep the same loudness.
+                if (fadeInF > 0 && inPass < fadeInF) g *= sin(inPass / fadeInF * Math.PI / 2).toFloat()
+                if (fadeOutF > 0 && pass - inPass < fadeOutF) g *= sin((pass - inPass) / fadeOutF * Math.PI / 2).coerceAtLeast(0.0).toFloat()
                 if (g <= 0f) continue
                 val o = ((t + i - at) * 2).toInt()
                 for (c in 0 until 2) {

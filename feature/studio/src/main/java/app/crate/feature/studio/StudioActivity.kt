@@ -30,7 +30,8 @@ class StudioActivity : CrateActivity() {
             ui.text("Layer your edits, kit pads and sound files on up to 8 tracks, all at one tempo, then mix them down to a WAV. " +
                 "Each clip keeps its own copy of the sound, so nothing it came from is changed.", 14f, 0.7f),
             ui.gap(8),
-            ui.button("New song") { newSong() },
+            ui.row(ui.button("New song") { newSong() }, ui.button("New show") { newSong(show = true) }),
+            ui.text("A show is for a radio show: recordings from the Recorder end to end, with your voice on top.", 12f, 0.6f),
             status,
             ui.heading("Your songs"),
             listBox,
@@ -60,24 +61,25 @@ class StudioActivity : CrateActivity() {
         items.forEach { item ->
             val s = item.song
             val ms = (s.beats * 60_000 / s.bpm).toLong()
+            val kind = if (s.show != null) "Show" else "${"%.1f".format(s.bpm)} BPM"
             listBox.addView(ui.card(
                 ui.text(item.name, 17f),
-                ui.text("${"%.1f".format(s.bpm)} BPM · ${s.tracks.size} tracks · ${s.clipCount} clips · ${Tracklist.time(ms)} · ${date.format(Date(item.project.savedAt))}", 13f, 0.7f),
+                ui.text("$kind · ${s.tracks.size} tracks · ${s.clipCount} clips · ${Tracklist.time(ms)} · ${date.format(Date(item.project.savedAt))}", 13f, 0.7f),
             ).apply { setOnClickListener { SongActivity.open(this@StudioActivity, item.folderName) } })
         }
     }
 
-    private fun newSong() {
+    private fun newSong(show: Boolean = false) {
         if (busy) return
         if (!store.hasFolder()) { status.text = "Choose a folder on Crate's first screen first."; return }
-        val suggested = "Song " + SimpleDateFormat("d MMM", Locale.UK).format(Date())
+        val suggested = (if (show) "Show " else "Song ") + SimpleDateFormat("d MMM", Locale.UK).format(Date())
         val edit = EditText(this).apply { setText(suggested); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES }
-        AlertDialog.Builder(this).setTitle("Name the song").setView(edit)
+        AlertDialog.Builder(this).setTitle(if (show) "Name the show" else "Name the song").setView(edit)
             .setPositiveButton("Make it") { _, _ ->
                 val name = edit.text.toString().trim().ifBlank { suggested }
                 busy = true
                 thread(name = "song-make") {
-                    val result = runCatching { store.create(name) }
+                    val result = runCatching { if (show) store.createShow(name) else store.create(name) }
                     runOnUiThread {
                         busy = false
                         if (isDestroyed) return@runOnUiThread

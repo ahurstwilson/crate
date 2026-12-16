@@ -158,6 +158,7 @@ class SongActivity : CrateActivity() {
 
     override fun onStop() {
         main.removeCallbacks(tick)
+        if (live != null) { if (liveDelayTest != null) { live?.stop(); live = null; liveDelayTest = null } else stopLink() }
         stopPlaying()
         preview.stop()
         flushSave()
@@ -356,6 +357,7 @@ class SongActivity : CrateActivity() {
         content.addView(ui.row(playButton, ui.button("⏮ Start") { setCursor(0.0) }, ui.button("− Zoom") { timeline.zoomBy(0.5f) }, ui.button("+ Zoom") { timeline.zoomBy(2f) }))
         content.addView(ui.row(undoButton, redoButton, snapButton))
         content.addView(timeText)
+        buildShow()
 
         content.addView(ui.heading("Picked clip"))
         content.addView(clipBox)
@@ -381,11 +383,14 @@ class SongActivity : CrateActivity() {
         content.addView(ui.text("Effects for the picked track. Its sound goes through the pedals from the top down, then the track's volume and pan. " +
             "Tap On / Off like a footswitch. Knobs and switches are heard while it plays or loops.", 12f, 0.6f))
 
-        content.addView(ui.heading("Tempo"))
-        content.addView(tempoText)
-        content.addView(ui.row(ui.button("−1") { setBpm(song.bpm - 1) }, ui.button("−0.1") { setBpm(song.bpm - 0.1) },
-            ui.button("+0.1") { setBpm(song.bpm + 0.1) }, ui.button("+1") { setBpm(song.bpm + 1) }))
-        content.addView(ui.text("Clips that know their tempo play faster or slower to match the song, like a record: faster also means a little higher.", 12f, 0.6f))
+        // A show plays everything as recorded, so it has no tempo to set.
+        if (song.show == null) {
+            content.addView(ui.heading("Tempo"))
+            content.addView(tempoText)
+            content.addView(ui.row(ui.button("−1") { setBpm(song.bpm - 1) }, ui.button("−0.1") { setBpm(song.bpm - 0.1) },
+                ui.button("+0.1") { setBpm(song.bpm + 0.1) }, ui.button("+1") { setBpm(song.bpm + 1) }))
+            content.addView(ui.text("Clips that know their tempo play faster or slower to match the song, like a record: faster also means a little higher.", 12f, 0.6f))
+        }
 
         content.addView(ui.heading("Song"))
         content.addView(ui.row(ui.button("Rename") { rename() }, ui.button("Export WAV") { export() }))
@@ -728,6 +733,7 @@ class SongActivity : CrateActivity() {
             p.rows.getOrNull(pickedRow)?.let { r -> rowVolume.show("${(r.volume * 100).roundToInt()}%") }
         }
         pedalSliders.forEach { (sl, text) -> sl.show(text()) }
+        showShow()
         mark(muteButton, t?.mute == true)
         mark(soloButton, t?.solo == true)
         timeline.invalidate()
@@ -740,6 +746,14 @@ class SongActivity : CrateActivity() {
             return "${c.name} (${if (tune) "a tune" else "a pad pattern"})\nAt bar ${(c.at / song.beatsPerBar).toInt() + 1}" +
                 (if (c.at % song.beatsPerBar != 0.0) ", beat ${(c.at % song.beatsPerBar).roundToInt() + 1}" else "") +
                 ", $bars long. " + if (tune) "Its notes are below, under \"Tune\"." else "Its steps are below, under \"Pattern\"."
+        }
+        if (song.show != null) {
+            val at = (c.at * 60_000 / song.bpm).toLong()
+            val len = (c.beats(song) * 60_000 / song.bpm).toLong()
+            val what = when (c.from) { "recording" -> "from the Recorder, played from the recording itself"; "voice" -> "your voice"; else -> "from ${c.from}" }
+            return "${c.name} ($what)\nStarts at ${Tracklist.time(at)}, ${Tracklist.time(len)} long." +
+                (if (c.off) " An older take: it isn't played." else "") +
+                (if (c.fadeIn > 0.5 || c.fadeOut > 0.5) " Fades in over %.0f s and out over %.0f s.".format(c.fadeIn, c.fadeOut) else "")
         }
         val from = when (c.from) { "edit" -> "an edit"; "kit" -> "a kit pad"; "file" -> "a sound file"; else -> c.from }
         val lengthText = if (c.repeats > 1) "${bars(c.beats(song))} bars (${bars(c.beatsPerPass(song))} × ${c.repeats})" else "${bars(c.beats(song))} bars"
@@ -1127,6 +1141,7 @@ class SongActivity : CrateActivity() {
         for ((ti, t) in copy.tracks.withIndex()) for ((ci, c) in t.clips.withIndex()) {
             if (c.pattern != null) c.pattern = live.tracks[ti].clips[ci].pattern
         }
+        copy.show = live.show // the dip knobs are heard while it plays
         val render = SongRender(copy, { i -> live.tracks.getOrNull(i) }) { f, a, n -> readers[f]?.read(a, n) ?: FloatArray(n * 2) }
         if (cursor * song.framesPerBeat >= render.length) { cursor = 0.0; timeline.cursor = 0.0 }
         player.play(render, (cursor * song.framesPerBeat).roundToLong()) { main.post { showPlaying() } }
@@ -1251,6 +1266,279 @@ class SongActivity : CrateActivity() {
         }
     }
 
+    // ---------------------------------------------------------------- show mode
+
+    private lateinit var showText: TextView
+    private lateinit var crossfadeKnob: Slider
+    private lateinit var dipKnob: Slider
+    private lateinit var backUpKnob: Slider
+    private lateinit var recordLinkButton: Button
+    private lateinit var linkText: TextView
+    private lateinit var delayText: TextView
+    private lateinit var takesText: TextView
+    private lateinit var nextTakeButton: Button
+    private var live: LiveTake? = null
+    private var liveFile: androidx.documentfile.provider.DocumentFile? = null
+    private var liveWav: app.crate.core.storage.GrowingWav? = null
+    private var livePfd: android.os.ParcelFileDescriptor? = null
+    private var liveDelayTest: FloatArray? = null
+    private var liveDelayFill = 0
+    private var micThen: (() -> Unit)? = null
+    private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        val then = micThen; micThen = null
+        if (ok) then?.invoke() else toast("Crate needs the mic to record your voice.")
+    }
+
+    private fun withMic(then: () -> Unit) {
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) then()
+        else { micThen = then; askMic.launch(android.Manifest.permission.RECORD_AUDIO) }
+    }
+
+    private fun buildShow() {
+        val sh = song.show ?: return
+        showText = ui.text("", 14f)
+        crossfadeKnob = Slider("Crossfade", 20, { (song.show?.crossfadeSec ?: 0.0).roundToInt() }, home = ShowSettings.CROSSFADE.toInt()) { v ->
+            song.show?.crossfadeSec = v.toDouble(); ShowPlan.lineUp(song); timeline.invalidate()
+        }
+        dipKnob = Slider("Music dips", 24, { (song.show?.dipDb ?: 0.0).roundToInt() }, home = ShowSettings.DIP.toInt()) { v -> song.show?.dipDb = v.toDouble() }
+        backUpKnob = Slider("Back up", 48, { (((song.show?.backUpSec ?: 1.5) - 0.2) * 10).roundToInt() }, home = ((ShowSettings.BACK_UP - 0.2) * 10).roundToInt()) { v ->
+            song.show?.backUpSec = 0.2 + v / 10.0
+        }
+        recordLinkButton = ui.bigButton("● Record a link", Ui.RED) { if (live != null && liveDelayTest == null) stopLink() else withMic { recordLink() } }
+        linkText = ui.text("", 14f)
+        delayText = ui.text("", 13f, 0.8f)
+        takesText = ui.text("", 14f)
+        nextTakeButton = ui.button("Use the next take") { nextTake() }
+        content.addView(ui.heading("Show"))
+        content.addView(showText)
+        content.addView(ui.row(ui.button("+ Add recordings") { addRecordings() }, ui.button("Line them up again") { change { ShowPlan.lineUp(song) } }))
+        content.addView(ui.knobs(crossfadeKnob.view, dipKnob.view, backUpKnob.view))
+        content.addView(ui.text("Crossfade: how long one recording blends into the next. Music dips: how far the music goes down while you talk. " +
+            "Back up: how long the music takes to come back after you stop. Double tap a knob for the suggested value. " +
+            "Dips and back up are heard while it plays; a new crossfade lines the recordings up again.", 12f, 0.6f))
+        content.addView(recordLinkButton)
+        content.addView(linkText)
+        content.addView(ui.text("Put the cursor where you want to start talking, wear headphones (so the mic doesn't hear the music), then tap Record a link. " +
+            "The show plays from the cursor while you talk; tap Stop when you're done. It goes on the Voice track.", 12f, 0.6f))
+        content.addView(ui.row(ui.button("Measure the delay") { withMic { measureDelay() } }))
+        content.addView(delayText)
+        content.addView(takesText)
+        content.addView(nextTakeButton)
+        content.addView(ui.text("Record a link again over the same spot to make a new take: the old one is kept (greyed out on the timeline). " +
+            "Tap a link on the Voice track, then Use the next take to go through its takes.", 12f, 0.6f))
+        if (sh.crossfadeSec < 0) sh.crossfadeSec = ShowSettings.CROSSFADE
+    }
+
+    private fun showShow() {
+        val sh = song.show ?: return
+        if (!::showText.isInitialized) return
+        val music = ShowPlan.musicTrack(song)?.clips.orEmpty()
+        val voice = ShowPlan.voiceTrack(song)?.clips.orEmpty()
+        val ms = (song.beats * 60_000 / song.bpm).toLong()
+        showText.text = if (music.isEmpty()) "No music yet: tap + Add recordings to pick some from the Recorder." else
+            "${music.size} recording" + (if (music.size == 1) "" else "s") + " end to end · ${Tracklist.time(ms)} · " +
+                "${voice.count { !it.off }} link" + (if (voice.count { !it.off } == 1) "" else "s")
+        crossfadeKnob.show("${sh.crossfadeSec.roundToInt()} s")
+        dipKnob.show(if (sh.dipDb < 0.5) "no dip" else "${sh.dipDb.roundToInt()} dB down")
+        backUpKnob.show("%.1f s".format(sh.backUpSec))
+        val d = delayMs()
+        delayText.text = if (d == null) "Recording delay: not measured yet. Measure it once (with headphones on) so your voice lines up with the music." else
+            "Recording delay: ${d.roundToInt()} ms (measured). Links are moved by that much to line up."
+        val c = clip()
+        val takes = if (c != null && track() === ShowPlan.voiceTrack(song)) ShowPlan.takes(song, c) else emptyList()
+        takesText.text = when {
+            takes.size > 1 -> "This link has ${takes.size} takes: playing take ${takes.indexOfFirst { !it.off } + 1}."
+            takes.size == 1 -> "This link has one take."
+            else -> "Tap a link on the Voice track to see its takes."
+        }
+        nextTakeButton.isEnabled = takes.size > 1
+        if (live == null) {
+            recordLinkButton.text = "● Record a link"
+            Ui.RED.let { (recordLinkButton.background as? android.graphics.drawable.GradientDrawable)?.setColor(it) }
+        }
+    }
+
+    private fun delayMs(): Double? = getSharedPreferences(PREFS, MODE_PRIVATE).getFloat(KEY_DELAY, Float.NaN).toDouble().takeIf { !it.isNaN() }
+
+    private fun addRecordings() {
+        if (busy) return
+        busy = true
+        statusText.text = "Reading your recordings…"
+        thread(name = "show-sources") {
+            val list = runCatching { store.showSources() }
+            runOnUiThread {
+                busy = false
+                if (isDestroyed) return@runOnUiThread
+                statusText.text = ""
+                list.onFailure { toast("Couldn't read the recordings: ${it.message}") }.onSuccess { sources ->
+                    if (sources.isEmpty()) return@onSuccess toast("No recordings yet: make some in the Recorder.")
+                    val labels = sources.map { (if (it.whole) "" else "    ") + it.label + "\n" + (if (it.whole) "" else "    ") + it.detail }.toTypedArray()
+                    val picked = BooleanArray(sources.size)
+                    AlertDialog.Builder(this).setTitle("Tick what goes in the show")
+                        .setMultiChoiceItems(labels, picked) { _, i, on -> picked[i] = on }
+                        .setPositiveButton("Add") { _, _ ->
+                            val parts = sources.filterIndexed { i, _ -> picked[i] }.map { it.part }
+                            if (parts.isNotEmpty()) addParts(parts)
+                        }.setNegativeButton("Cancel", null).show()
+                }
+            }
+        }
+    }
+
+    private fun addParts(parts: List<ShowPlan.Part>) {
+        val current = item ?: return
+        thread(name = "show-readers") {
+            val probe = Song().apply { tracks += Track("x", clips = parts.map { Clip(it.file, it.name, it.sampleRate, it.frames, 0.0) }.toMutableList()) }
+            runCatching { store.readers(current, probe, readers) }
+            runOnUiThread {
+                change { ShowPlan.add(song, parts) }
+                statusText.text = "Added ${parts.size}: they play one after another, in the order you ticked them."
+                timeline.fitAll()
+            }
+        }
+    }
+
+    private fun nextTake() {
+        val c = clip() ?: return
+        change {
+            val on = ShowPlan.nextTake(song, c)
+            ShowPlan.voiceTrack(song)?.let { v -> pickedClip = v.clips.indexOf(on) }
+        }
+    }
+
+    /** Plays the show from the cursor (without the voice track) and records the mic onto a new take. */
+    private fun recordLink() {
+        val current = item ?: return
+        if (live != null) return
+        if (ShowPlan.voiceTrack(song) == null) return toast("This show has no Voice track.")
+        stopPlaying()
+        flushSave()
+        val copy = song.copy()
+        ShowPlan.voiceTrack(copy)?.mute = true
+        val render = SongRender(copy) { f, a, n -> readers[f]?.read(a, n) ?: FloatArray(n * 2) }
+        val from = (cursor * song.framesPerBeat).roundToLong().coerceIn(0, maxOf(0, render.length))
+        // Talking over the end of the show is fine: it keeps going for up to 10 minutes of silence.
+        val length = maxOf(render.length, from) + Song.RATE * 600L
+        try {
+            val file = store.newVoiceFile(current, song)
+            val pfd = store.openForWriting(file)
+            val wav = app.crate.core.storage.GrowingWav(java.io.FileOutputStream(pfd.fileDescriptor).channel, Song.RATE, 1)
+            liveFile = file; livePfd = pfd; liveWav = wav
+            val take = LiveTake(this, { a, n -> if (a >= render.length) FloatArray(n * 2) else render.render(a, n) }, from, length) { buf, n ->
+                runCatching { wav.write(buf, n) }
+            }
+            live = take
+            take.start { main.post { if (live === take) stopLink() } }
+        } catch (e: Throwable) {
+            Log.e(SongStore.TAG, "Couldn't start recording", e)
+            closeLive()
+            return toast("Couldn't start recording: ${e.message}")
+        }
+        recordLinkButton.text = "■ Stop"
+        (recordLinkButton.background as? android.graphics.drawable.GradientDrawable)?.setColor(Ui.GREY)
+        main.post(liveTick)
+    }
+
+    private val liveTick = object : Runnable {
+        override fun run() {
+            val t = live ?: return
+            val pos = t.position
+            timeline.playhead = pos / song.framesPerBeat
+            val level = (t.micLevel * 10).toInt().coerceIn(0, 10)
+            if (liveDelayTest == null) linkText.text = "Recording: ${Tracklist.time(t.micFrames * 1000 / Song.RATE)} · show at ${Tracklist.time(pos * 1000 / Song.RATE)}\nMic " + "▮".repeat(level) + "▯".repeat(10 - level)
+            main.postDelayed(this, 50)
+        }
+    }
+
+    private fun closeLive() {
+        runCatching { liveWav?.close() }
+        runCatching { livePfd?.close() }
+        liveWav = null; livePfd = null
+    }
+
+    private fun stopLink() {
+        val t = live ?: return
+        val current = item ?: return
+        t.stop()
+        live = null
+        main.removeCallbacks(liveTick)
+        timeline.playhead = -1.0
+        closeLive()
+        val file = liveFile
+        liveFile = null
+        val frames = t.micFrames
+        val offset = t.offset
+        if (file == null || frames < Song.RATE / 2) {
+            file?.delete()
+            linkText.text = "Too short to keep (under half a second)."
+            showShow(); return
+        }
+        if (offset == null) Log.w(SongStore.TAG, "No timing measured: placing the take at the cursor")
+        // Where it goes: the timing the phone measured, less the delay measured with the clicks.
+        val d = ((delayMs() ?: 0.0) * Song.RATE / 1000).roundToLong()
+        val placeAt = (offset ?: (cursor * song.framesPerBeat).roundToLong()) - d
+        val start = maxOf(0L, -placeAt)
+        val name = "Link ${(ShowPlan.voiceTrack(song)?.clips?.size ?: 0) + 1}"
+        val clip = Clip(file.name ?: "", name, Song.RATE, frames - start, 0.0, at = maxOf(0L, placeAt) / song.framesPerBeat,
+            follow = false, from = "voice", startFrame = start)
+        thread(name = "show-take") {
+            runCatching { store.readers(current, Song().apply { tracks += Track("x", clips = mutableListOf(clip)) }, readers) }
+            runOnUiThread {
+                change {
+                    ShowPlan.addTake(song, clip)
+                    val v = ShowPlan.voiceTrack(song)
+                    pickedTrack = song.tracks.indexOf(v)
+                    pickedClip = v?.clips?.indexOf(clip) ?: -1
+                }
+                linkText.text = "Kept: ${Tracklist.time(clip.frames * 1000 / Song.RATE)} on the Voice track." +
+                    (if (t.error != null) " (It stopped early: ${t.error}.)" else "") +
+                    (if (delayMs() == null) " Measure the delay once so links line up exactly." else "")
+                flushSave()
+            }
+        }
+    }
+
+    /** Plays 8 clicks a second apart while recording; you say "ta" along with each. */
+    private fun measureDelay() {
+        if (live != null) return
+        stopPlaying()
+        val rate = Song.RATE
+        val clicks = TaDelay.clickFrames(rate)
+        val length = clicks.last() + rate
+        val mic = FloatArray(length.toInt() + rate * 2)
+        liveDelayTest = mic; liveDelayFill = 0
+        val take = try {
+            LiveTake(this, { a, n -> TaDelay.clickSound(rate, clicks, a, n) }, 0, length) { buf, n ->
+                val room = minOf(n, mic.size - liveDelayFill)
+                if (room > 0) { System.arraycopy(buf, 0, mic, liveDelayFill, room); liveDelayFill += room }
+            }
+        } catch (e: Throwable) { liveDelayTest = null; return toast("Couldn't start: ${e.message}") }
+        live = take
+        delayText.text = "Say \"ta\" along with each click (8 clicks, a second apart)…"
+        runCatching { take.start { main.post { finishDelay(take, clicks) } } }.onFailure { e ->
+            live = null; liveDelayTest = null; toast("Couldn't start: ${e.message}")
+        }
+    }
+
+    private fun finishDelay(take: LiveTake, clicks: List<Long>) {
+        if (live !== take) return
+        take.stop()
+        live = null
+        val mic = liveDelayTest ?: return
+        liveDelayTest = null
+        val offset = take.offset
+        if (offset == null) { delayText.text = "Couldn't time the mic against the clicks: try again."; return }
+        val res = TaDelay.measure(mic.copyOf(liveDelayFill), Song.RATE, clicks.map { it - offset })
+        if (!res.ok || res.delayMs !in -100.0..600.0) {
+            delayText.text = "Heard ${res.heard} of ${res.of} \"ta\"s" + (if (res.heard >= 5) ", but they were spread out" else "") +
+                ": try again, saying \"ta\" clearly on each click, close to the phone."
+            return
+        }
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putFloat(KEY_DELAY, res.delayMs.toFloat()).apply()
+        showShow()
+        delayText.text = delayText.text.toString() + " Heard ${res.heard} of ${res.of}."
+    }
+
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 
     /** A copy of these settings with [block] applied (a tune's sound is replaced, never changed in place). */
@@ -1258,6 +1546,9 @@ class SongActivity : CrateActivity() {
 
     companion object {
         private const val EXTRA_FOLDER = "folder"
+        private const val PREFS = "studio"
+        /** The recording delay measured with the clicks, in ms (the same phone and headphones each time). */
+        private const val KEY_DELAY = "showDelayMs"
         /** The last save started for each song folder, so opening it again waits for it. */
         private val pendingSaves = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.Future<*>>()
         /** How long new notes are, in squares (16th notes): a quarter beat up to a whole bar. */

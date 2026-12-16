@@ -181,7 +181,11 @@ class TimelineView(context: Context) : View(context) {
             val x = xOf(bar * bpb.toDouble())
             if (x > w) break
             if (x >= 0) {
-                canvas.drawText("${bar + 1}", x + 2 * density, rulerH - 6 * density, small)
+                val mark = if (song.show != null) {
+                    val sec = (bar * bpb * 60.0 / song.bpm).toLong()
+                    "%d:%02d".format(sec / 60, sec % 60)
+                } else "${bar + 1}"
+                canvas.drawText(mark, x + 2 * density, rulerH - 6 * density, small)
                 paint.color = Look.line
                 paint.strokeWidth = 1f
                 canvas.drawLine(x, rulerH, x, height.toFloat(), paint)
@@ -195,15 +199,26 @@ class TimelineView(context: Context) : View(context) {
             paint.color = if (ti == pickedTrack) Look.control else Look.well
             canvas.drawRect(0f, top + 1, w, top + laneH - 1, paint)
             val muted = t.mute || (song.tracks.any { it.solo } && !t.solo)
-            for ((ci, c) in t.clips.withIndex()) {
+            // Older takes (off) first, so the ones playing are drawn on top.
+            for ((ci, c) in t.clips.withIndex().sortedBy { if (it.value.off) 0 else 1 }) {
                 val a = xOf(c.at)
                 val z = xOf(c.end(song))
                 if (z < 0 || a > w) continue
                 val r = RectF(a + 1, top + 4 * density, z - 1, top + laneH - 4 * density)
                 paint.style = Paint.Style.FILL
-                paint.color = colour(ti)
-                paint.alpha = if (muted) 70 else 230
+                paint.color = if (c.off) Look.dim else colour(ti)
+                paint.alpha = if (muted || c.off) 70 else 230
                 canvas.drawRoundRect(r, 6 * density, 6 * density, paint)
+                // Crossfades: a darker wedge where it fades in and out.
+                if (c.fadeIn > 0.5 || c.fadeOut > 0.5) {
+                    paint.color = Look.alpha(Look.bg, 0x66)
+                    val inPx = (xOf(c.at + c.fadeIn * song.bpm / 60) - a).toFloat()
+                    val outPx = (z - xOf(c.end(song) - c.fadeOut * song.bpm / 60)).toFloat()
+                    val path = android.graphics.Path()
+                    if (inPx > 2) { path.moveTo(r.left, r.top); path.lineTo(r.left + inPx, r.top); path.lineTo(r.left, r.bottom); path.close() }
+                    if (outPx > 2) { path.moveTo(r.right, r.top); path.lineTo(r.right - outPx, r.top); path.lineTo(r.right, r.bottom); path.close() }
+                    canvas.drawPath(path, paint)
+                }
                 // Where each repeat starts.
                 if (c.repeats > 1) {
                     paint.color = Look.alpha(Look.text, 0x88)
@@ -295,7 +310,9 @@ class TimelineView(context: Context) : View(context) {
         val t = laneAt(y)
         if (t !in song.tracks.indices) return -1 to -1
         val beat = beatAt(x)
-        val c = song.tracks[t].clips.indexOfLast { beat >= it.at && beat < it.end(song) }
+        val clips = song.tracks[t].clips
+        val c = clips.indexOfLast { beat >= it.at && beat < it.end(song) && !it.off }.takeIf { it >= 0 }
+            ?: clips.indexOfLast { beat >= it.at && beat < it.end(song) }
         return t to c
     }
 

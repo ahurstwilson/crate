@@ -10,6 +10,9 @@ import app.crate.core.storage.Project
 import app.crate.core.storage.ProjectStore
 import app.crate.core.storage.SafeFiles
 import app.crate.core.storage.StorageFolder
+import app.crate.feature.recorder.Recording
+import app.crate.feature.recorder.RecordingStore
+import app.crate.feature.recorder.Tracklist
 import app.crate.feature.editor.EditRender
 import app.crate.feature.editor.EditStore
 import app.crate.feature.editor.SourceReader
@@ -52,7 +55,8 @@ class SongStore(context: Context) {
 
     /** Safe save, last 20 versions kept. The project lists every clip's sound file. */
     fun save(item: Item, song: Song): Item {
-        val files = song.tracks.flatMap { t -> t.clips.flatMap { it.files() } }
+        // Music in a show plays straight from the recording: it isn't one of the song's own files.
+        val files = song.tracks.flatMap { t -> t.clips.flatMap { it.files() } }.filter { !isRecording(it) }
         val all = (item.project.audioFiles + files).distinct()
         return Item(item.handle, projects.save(item.handle, item.project.copy(audioFiles = all, data = song.toJson().toString())), item.song)
     }
@@ -76,7 +80,13 @@ class SongStore(context: Context) {
         }.onFailure { Log.e(TAG, "Couldn't read ${handle.folderName}", it) }.getOrNull()
     }.sortedByDescending { it.project.savedAt }
 
-    fun clipUri(item: Item, file: String): Uri? = item.handle.dir.findFile(ProjectStore.AUDIO)?.findFile(file)?.uri
+    fun clipUri(item: Item, file: String): Uri? {
+        if (isRecording(file)) {
+            val (folder, name) = file.removePrefix(REC).split('/', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+            return projects.find(folder)?.dir?.findFile(ProjectStore.AUDIO)?.findFile(name)?.uri
+        }
+        return item.handle.dir.findFile(ProjectStore.AUDIO)?.findFile(file)?.uri
+    }
 
     /** Opens a reader for each clip's sound (for playing). Missing files are left out (they play silence). */
     fun readers(item: Item, song: Song, into: MutableMap<String, SourceReader>) {
@@ -86,6 +96,65 @@ class SongStore(context: Context) {
             runCatching { into[file] = SourceReader.open(app, uri) }.onFailure { Log.e(TAG, "Couldn't open $file", it) }
         }
     }
+
+    // ---------------------------------------------------------------- shows
+
+    /** A show: a song with the show's settings and its Music and Voice tracks. */
+    fun createShow(name: String): Item {
+        val song = ShowSettings.newShow()
+        val (handle, project) = projects.create(name, Song.TOOL, song.toJson().toString())
+        projects.audioDir(handle)
+        Log.i(TAG, "Show made: ${handle.folderName}")
+        return Item(handle, project, song)
+    }
+
+    /** Something from the Recorder that can go in a show: a whole recording, or one track of its tracklist. */
+    class ShowSource(val label: String, val detail: String, val part: ShowPlan.Part, val whole: Boolean)
+
+    /**
+     * Every finished recording, newest first: the whole of it, then each track of its tracklist
+     * (from where the track starts to where the next one does). The evened-out copy is used if
+     * there is one, as it's what you'd publish.
+     */
+    fun showSources(): List<ShowSource> {
+        val list = ArrayList<ShowSource>()
+        val recs = runCatching { RecordingStore(app).list() }.onFailure { Log.e(TAG, "Couldn't read the recordings", it) }.getOrDefault(emptyList())
+        for (rec in recs) {
+            val r = rec.recording
+            if (r.state == Recording.RECORDING) continue
+            val audio = rec.handle.dir.findFile(ProjectStore.AUDIO) ?: continue
+            val fileName = r.levelledFile.takeIf { it.isNotEmpty() && audio.findFile(it) != null } ?: r.file
+            val doc = audio.findFile(fileName) ?: continue
+            val info = runCatching { SourceReader.open(app, doc.uri).use { it.info } }.getOrNull() ?: continue
+            if (info.frames <= 0) continue
+            val file = REC + rec.folderName + "/" + fileName
+            val rate = info.sampleRate
+            val totalMs = info.frames * 1000 / rate
+            list += ShowSource(rec.name, "the whole recording · ${Tracklist.time(totalMs)}",
+                ShowPlan.Part(rec.name, file, 0, info.frames, rate), true)
+            val music = r.sorted().filter { it.isMusic }
+            for ((i, e) in music.withIndex()) {
+                val a = (e.atMs * rate / 1000).coerceIn(0, info.frames)
+                val z = music.getOrNull(i + 1)?.let { (it.atMs * rate / 1000).coerceIn(a, info.frames) } ?: info.frames
+                if (z - a < rate) continue
+                val name = e.describe().ifBlank { "Track ${i + 1}" }
+                list += ShowSource(name, "from ${rec.name} · ${Tracklist.time(e.atMs)} · ${Tracklist.time((z - a) * 1000 / rate)}",
+                    ShowPlan.Part(name, file, a, z - a, rate), false)
+            }
+        }
+        return list
+    }
+
+    /** A new voice take's file in the song's audio folder, ready to be written as it records. */
+    fun newVoiceFile(item: Item, song: Song): DocumentFile {
+        val audio = projects.audioDir(item.handle)
+        var name = song.newFileName()
+        while (audio.findFile(name) != null) name = song.newFileName()
+        return audio.createFile("application/octet-stream", name) ?: throw IOException("Couldn't create $name")
+    }
+
+    /** Opens a file of the song's for writing (for recording a take into it). */
+    fun openForWriting(file: DocumentFile) = app.contentResolver.openFileDescriptor(file.uri, "rw") ?: throw IOException("Couldn't open ${file.name}")
 
     // ---------------------------------------------------------------- new clips
 
@@ -281,5 +350,9 @@ class SongStore(context: Context) {
     companion object {
         const val TAG = "CrateStudio"
         const val MAX_FILE_MINUTES = 10
+        /** A clip's file that is a recording, played where it is: "rec:<its folder>/<its file>". */
+        const val REC = "rec:"
+
+        fun isRecording(file: String) = file.startsWith(REC)
     }
 }
