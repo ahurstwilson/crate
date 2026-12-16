@@ -1,0 +1,19 @@
+name: Look shots (throwaway)
+on:
+  push:
+    branches: ["claude/look-shots"]
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v5
+      - run: ./gradlew --no-daemon :feature:sampler:testDebugUnitTest --tests '*ShotTest*' || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: |
+            feature/sampler/build/shots
+            feature/sampler/build/reports/tests
