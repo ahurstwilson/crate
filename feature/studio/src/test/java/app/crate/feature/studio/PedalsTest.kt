@@ -95,7 +95,7 @@ class PedalsTest {
         val (s, read) = song(click(0.1), 120.0, Pedal(PedalKind.ECHO, true, floatArrayOf(0.6f, 0.6f, 1f)))
         val out = renderAll(s, read)
         assertTrue("the song rings on for the echoes", out.size / 2 > 3 * 24000)
-        fun peakNear(f: Int) = (f - 200 until f + 600).maxOf { abs(out[2 * it]) }
+        fun peakNear(f: Int) = (maxOf(0, f - 200) until f + 600).maxOf { abs(out[2 * it]) }
         val first = peakNear(0); val one = peakNear(24000); val two = peakNear(48000)
         assertTrue("a repeat a beat later ($one)", one > 0.15f)
         assertTrue("the first repeat no louder than the sound ($first, $one)", one <= first * 1.05f)
@@ -151,15 +151,16 @@ class PedalsTest {
     @Test fun filterDarkerAndThinner() {
         val hi = sine(8000.0, 1.0, 0.3f)
         val lo = sine(100.0, 1.0, 0.3f)
+        // Change in loudness, in dB, from the middle of the sound (away from its fades).
         fun through(x: FloatArray, f: Float): Double {
             val (s, read) = song(x, 120.0, Pedal(PedalKind.FILTER, true, floatArrayOf(f, 0f, 0f)))
-            return rms(renderAll(s, read), rate / 2, rate)
+            return db(rms(renderAll(s, read), rate / 2, rate * 9 / 10), rms(x, rate / 2, rate * 9 / 10))
         }
-        assertTrue("darker takes away the top", db(through(hi, 0.1f), rms(hi)) < -20)
-        assertTrue("darker keeps the bottom", db(through(lo, 0.1f), rms(lo)) > -2)
-        assertTrue("thinner takes away the bottom", db(through(lo, 0.85f), rms(lo)) < -20)
-        assertTrue("thinner keeps the top", db(through(hi, 0.85f), rms(hi)) > -2)
-        assertEquals("the middle is off", 0.0, db(through(hi, 0.5f), rms(hi)), 0.01)
+        assertTrue("darker takes away the top", through(hi, 0.1f) < -20)
+        assertTrue("darker keeps the bottom", through(lo, 0.1f) > -2)
+        assertTrue("thinner takes away the bottom", through(lo, 0.85f) < -20)
+        assertTrue("thinner keeps the top", through(hi, 0.85f) > -2)
+        assertEquals("the middle is off", 0.0, through(hi, 0.5f), 0.001)
     }
 
     @Test fun filterWobblesInTimeWithTheBeat() {
@@ -214,19 +215,23 @@ class PedalsTest {
         for (i in one.indices) assertEquals("frame ${i / 2}", one[i], bits[i], 1e-5f)
     }
 
-    @Test fun switchingOnAndOffDoesNotClick() {
+    @Test fun switchingOnFadesIn() {
+        // Crunch on a sine (no grain): switched on part way, it fades from the plain sound to the
+        // crunched one over 10 ms (480 frames), rather than jumping (a click).
         val x = sine(200.0, 1.0, 0.5f)
-        val p = Pedal(PedalKind.LOFI, false, floatArrayOf(1f, 1f, 1f))
+        val p = Pedal(PedalKind.LOFI, false, floatArrayOf(1f, 0f, 1f))
         val (s, read) = song(x, 120.0, p)
+        val (allOn, _) = song(x, 120.0, Pedal(PedalKind.LOFI, true, floatArrayOf(1f, 0f, 1f)))
+        val ref = renderAll(allOn, read)
         val r = SongRender(s, read = read)
-        val a = r.render(0, 10_000)
+        r.render(0, 10_000)
         p.on = true
         val b = r.render(10_000, 10_000)
-        // The jump from one frame to the next stays small while it fades in over 10 ms.
-        var biggest = 0f
-        var last = a[a.size - 2]
-        for (i in 0 until 480) { biggest = maxOf(biggest, abs(b[2 * i] - last)); last = b[2 * i] }
-        assertTrue("jump $biggest", biggest < 0.1f)
+        fun dry(i: Int) = x[2 * (10_000 + i)]
+        fun on(i: Int) = ref[2 * (10_000 + i)]
+        assertEquals(dry(0), b[0], 0.01f)
+        for (i in 0 until 480) assertTrue("frame $i", abs(b[2 * i] - dry(i)) <= abs(on(i) - dry(i)) * (i + 1) / 480f + 1e-5f)
+        for (i in 480 until 2000) assertEquals(on(i), b[2 * i], 1e-5f)
     }
 
     @Test fun theSongEndsAfterTheEchoesDie() {

@@ -15,6 +15,7 @@ Every test round in one place, with what a pass looks like. Made 16 Dec 2026 for
 
 | Round | What | Needs | Time | Status |
 |---|---|---|---|---|
+| A13 | Effects pedals on Studio tracks (new, in the release after v0.1.64) | Phone, headphones; a song with a drum pattern and a tune | 25 min | Not tested yet |
 | A12 | Fixes from 16 Dec: Lead, Swing, turning the phone (new, in the release after v0.1.64) | Phone, headphones; a song with a tune | 10 min | Not tested yet |
 | A10 | Six new synth sounds (new in v0.1.64) | Phone, headphones | 10 min | Tested 16 Dec: all pass except Character on Lead, which felt weak (changed: retest in A12) |
 | A11 | Tunes and chords in Studio (new in v0.1.64) | Phone, headphones; a song (a drum pattern helps) | 25 min | Steps 1–14 pass (16 Dec). Step 15: Swing hard to hear (only moves notes on the in-between squares: retest in A12). Steps 16–20 not done yet |
@@ -37,6 +38,29 @@ Every test round in one place, with what a pass looks like. Made 16 Dec 2026 for
 ## A. Phone and headphones
 
 Nothing else needed. Do these first.
+
+### A13. Effects pedals on Studio tracks (new, in the release after v0.1.64)
+
+**Needs:** Phone, headphones; a song with a drum pattern and a tune · **Time:** about 25 min · **Status:** Not tested yet
+
+**Getting there:** First screen → Open Studio → tap a song under "Your songs". On the song screen, top to bottom: the timeline, ▶ Play / Start / Zoom, Undo / Redo / Snap, Picked clip, Pattern or Tune (while one is picked), Picked track, then the new "Pedals" part (just under + Add a track / Delete this track), then Tempo.
+
+| # | What to do | What should happen |
+|---|---|---|
+| 1 | Tap the drum pattern's lane on the timeline to pick its track. Scroll down to Pedals and tap + Add a pedal → Echo. | A card "1 · Echo" with ✓ On, ▲, ▼ and ✕, and three sliders: Time ¾ beat, Repeats 40%, Mix 35%. The line above says "On <track>: Echo". |
+| 2 | Scroll up and tap ▶ Play (or pick the pattern and ▶ Loop pattern). Scroll back down to the Echo card. | The drums have echoes, in time with the beat. |
+| 3 | While it plays: move Time through its steps (¼ beat to 2 beats), then Repeats, then Mix. | Every Time step stays in time with the beat; Repeats gives fewer or more repeats; Mix makes them quieter or louder. Each change is heard within about a quarter of a second. |
+| 4 | Tap ✓ On (it changes to Off), then tap it again. | Off: the echo goes, with no click; On: it comes back. |
+| 5 | + Add a pedal → Reverb. While it plays, move Size from left to right, then Tone and Mix. | Size goes from a small room to a huge hall; Tone darker or brighter; Mix more or less of it. |
+| 6 | Pick the tune's track. + Add a pedal → Drive. Move Drive all the way right, then Level. | Gritty and distorted, but no louder than without it. Level at the middle says "same as without"; left is quieter, right a little louder. |
+| 7 | + Add a pedal → Filter. Move Filter left, then right. Turn Resonance up. Then move Wobble up. | Left is darker, right thinner, the middle is off. Resonance adds a whistle at the edge. Wobble sweeps the sound once every beat, in time. |
+| 8 | + Add a pedal → Lo-fi. Move Crunch and Grain. | A crunchy, old-sampler sound; at none it's clean again. |
+| 9 | On the tune's track, tap ▼ on Drive so it goes under the Filter. | The cards swap; the line above shows the new order ("Filter → Drive"). The sound changes a little: the order matters. |
+| 10 | Tap ✕ on a pedal, then Undo (near the top). | The pedal goes; Undo brings it back with its knobs as they were. |
+| 11 | Tap ■ Stop. Put the cursor near the end of the song and ▶ Play. | After the last clip ends, the song plays on until the echoes and reverb have died away, then stops. |
+| 12 | Press Back to the Studio screen, open the song again. | Each track has its own pedals, in the same order, on or off, with the same knobs. |
+| 13 | Song → Export WAV → share to Drive → play it on the laptop. | The pedals are in the WAV, with the echoes and reverb dying away at the end, and no clicks or crackles. |
+| 14 | Put two or three pedals on each of four tracks and play the song. | It plays smoothly, with no stutters or gaps. |
 
 ### A12. Fixes from 16 Dec: Lead, Swing, turning the phone (new, in the release after v0.1.64)
 

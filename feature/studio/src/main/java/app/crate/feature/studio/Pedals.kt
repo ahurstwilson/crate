@@ -102,7 +102,7 @@ class PedalKind(
                 when (k) { 0 -> sided(v, "darker", "thinner", "off"); 2 -> if (v < 0.02f) "off" else pct(v); else -> pct(v) }
             },
             PedalKind(LOFI, "Lo-fi", "A crunchy, old-sampler sound.",
-                listOf("Crunch", "Grain", "Mix"), floatArrayOf(0.5f, 0.3f, 1f)) { k, v ->
+                listOf("Crunch", "Grain", "Mix"), floatArrayOf(0.7f, 0.5f, 1f)) { k, v ->
                 if (k < 2 && v < 0.02f) "none" else pct(v)
             },
         )
@@ -255,7 +255,7 @@ class PedalFx(private val kind: String, private val rate: Int = Song.RATE) {
             }
             y[c] = sum
         }
-        val mix = k[2] * 3f
+        val mix = k[2] * 1.5f
         val l = y[0]; val r = y[1]
         y[0] = d[0] + mix * l
         y[1] = d[1] + mix * r
