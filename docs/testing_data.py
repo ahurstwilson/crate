@@ -2,7 +2,7 @@
 # Each round: (id, title, needs, minutes, status, getting_there, steps)
 # Each step: (what to do, what should happen)
 
-VERSION = "v0.1.75"
+VERSION = "v0.1.85"
 DATE = "16 Dec 2026"
 
 INTRO = [
@@ -23,7 +23,7 @@ SECTIONS = [
 
 ROUNDS = [
 # ---------------------------------------------------------------- A
-("A15", "The new look (new in the next version)", "A", "Phone, headphones; a kit and a song you've made before", "20 min", "Not tested yet",
+("A15", "The new look (new in v0.1.85)", "A", "Phone, headphones; a kit and a song you've made before", "20 min", "Not tested yet",
  "Every screen has the new look: open each from the first screen (Open Records, Open Recorder, Open Sampler, Open Editor, Open Studio, Gear tests (2i2, delay, pads, other apps)). Knobs, steps 5–11: first screen → Open Sampler → under \"Your kits\", tap a kit → tap a pad; its settings are below the 16 pads. Studio knobs, steps 12–14: first screen → Open Studio → tap a song under \"Your songs\".",
  [
   ("Look at the first screen.",
@@ -58,7 +58,7 @@ ROUNDS = [
    "It sounds exactly as before."),
  ]),
 
-("A16", "Radio show builder (new in the next version)", "A", "Phone, headphones (wired or Bluetooth); two or three recordings in the Recorder (one with a tracklist helps)", "30 min", "Not tested yet",
+("A16", "Radio show builder (new in v0.1.85)", "A", "Phone, headphones (wired or Bluetooth); two or three recordings in the Recorder (one with a tracklist helps)", "30 min", "Not tested yet",
  "First screen → Open Studio → New show (next to New song, at the top) → Make it. The show opens on the song screen: the timeline (Music and Voice lanes), ▶ Play under it, then the new \"Show\" card just under Undo / Redo / Snap: + Add recordings, the three knobs, the big red ● Record a link, then Measure the delay and the takes. Export WAV is at the bottom under \"Song\".",
  [
   ("Tap + Add recordings.",
