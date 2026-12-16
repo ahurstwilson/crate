@@ -27,8 +27,8 @@ class KeysTest {
         assertTrue(Notes.SHAPES.all { it.second.size <= Notes.MAX_CHORD })
         // "Open" spreads over more than an octave.
         assertTrue(Notes.semitones(Notes.chord(0, 2).last(), false) > 12)
-        // A shape number from a newer file falls back safely.
-        assertEquals(3, Notes.chord(0, 99).size)
+        // A shape number from a newer file falls back safely (to the last shape).
+        assertEquals(2, Notes.chord(0, 99).size)
     }
 
     @Test fun noteSetHasSevenNotes() {
@@ -64,7 +64,7 @@ class KeysTest {
         assertEquals(9, Notes.pianoKey(9, 0))
         assertEquals(21, Notes.pianoKey(9, 12))
         assertEquals(1, Notes.pianoKey(9, 16)) // past the top, it wraps round
-        assertEquals(11, Notes.pianoKey(0, -1))
+        assertEquals(23, Notes.pianoKey(0, -1)) // just below home: the top B
     }
 
     @Test fun kitRemembersAPickedHomeNote() {
