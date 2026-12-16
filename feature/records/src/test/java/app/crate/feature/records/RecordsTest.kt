@@ -128,6 +128,22 @@ class DiscogsParseTest {
         assertEquals("Vinyl, LP, Album, 33 ⅓ RPM", r.format)
     }
 
+    @Test fun covers() {
+        // From the collection list (Discogs' "no picture" placeholder counts as none).
+        val with = JSONObject(item.toString()).apply { getJSONObject("basic_information").put("cover_image", "https://i.discogs.com/abc/cover.jpeg") }
+        assertEquals("https://i.discogs.com/abc/cover.jpeg", DiscogsParse.collectionItem(with).coverUrl)
+        assertEquals("", DiscogsParse.collectionItem(item).coverUrl)
+        assertEquals("", DiscogsParse.coverFrom("https://st.discogs.com/images/spacer.gif"))
+        // From a release: the primary picture, else the first.
+        val rel = JSONObject("""{"images": [{"type": "secondary", "uri": "https://i.discogs.com/2.jpeg"}, {"type": "primary", "uri": "https://i.discogs.com/1.jpeg"}]}""")
+        assertEquals("https://i.discogs.com/1.jpeg", DiscogsParse.releaseCover(rel))
+        assertEquals("", DiscogsParse.releaseCover(JSONObject("{}")))
+        // Kept with the record; records without one save as before.
+        val r = DiscogsParse.collectionItem(with)
+        assertEquals(r.coverUrl, Record.fromJson(JSONObject(r.toJson().toString())).coverUrl)
+        assertFalse(DiscogsParse.collectionItem(item).toJson().has("coverUrl"))
+    }
+
     @Test fun speeds() {
         assertEquals(Speed.S45, DiscogsParse.speedFrom(listOf("12\"", "45 RPM")))
         assertNull(DiscogsParse.speedFrom(listOf("33 ⅓ RPM", "45 RPM")))

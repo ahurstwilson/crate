@@ -15,6 +15,7 @@ Every test round in one place, with what a pass looks like. Made 16 Dec 2026 for
 
 | Round | What | Needs | Time | Status |
 |---|---|---|---|---|
+| A18 | Your records as tracks (new in the next release) | Phone, headphones, Wi-Fi (for covers); a recording with Now playing lines, one that starts with a needle drop if you have it (evened out helps); the laptop for step 9 | 30 min | Not tested yet |
 | A15 | The new look (new in v0.1.85) | Phone, headphones; a kit and a song you've made before | 20 min | Not tested yet |
 | A17 | Publishing a show to Mixcloud (new in v0.1.92) | Phone, headphones, Wi-Fi; a show from A16 made of recordings with Now playing lines; a Mixcloud account | 25 min | Not tested yet |
 | A16 | Radio show builder (new in v0.1.85) | Phone, headphones (wired or Bluetooth); two or three recordings in the Recorder (one with a tracklist helps) | 30 min | Not tested yet |
@@ -42,6 +43,30 @@ Every test round in one place, with what a pass looks like. Made 16 Dec 2026 for
 ## A. Phone and headphones
 
 Nothing else needed. Do these first.
+
+### A18. Your records as tracks (new in the next release)
+
+**Needs:** Phone, headphones, Wi-Fi (for covers); a recording with Now playing lines, one that starts with a needle drop if you have it (evened out helps); the laptop for step 9 · **Time:** about 30 min · **Status:** Not tested yet
+
+**Getting there:** First screen → Open Crate (your recordings) → tap a recording that says "· … tracks" → scroll down to "Share and export": the new Save as tracks… is its first button. (Straight after recording: Recorder → Open it.) The Save as tracks screen, top to bottom: the recording's name; Tracks (Tick all / Untick all, then a box for each track with its times, ◀ 1 s / ◀ 0.1 / 0.1 ▶ / 1 s ▶ and ▶ Before / ▶ After); Save (AIFF / FLAC / MP3 320k, Use the evened-out levels, Trim quiet…, the big blue Save button); Saved (the files and Share all).
+
+| # | What to do | What should happen |
+|---|---|---|
+| 1 | Tap Save as tracks…. | The Save as tracks screen opens. Under Tracks, one box per Now playing line (markers don't count), all ticked: "1. Artist – Title", then "0:00 → 4:12 · 4:12 long" and the record's name and year. The first says "Starts at 0:00.0 (the beginning)"; the others "Cut at … · at your tap". |
+| 2 | On track 2, tap ▶ Before, then ▶ After. | Before plays the 4 seconds up to the cut and stops by itself; After plays the 4 seconds from the cut. Together they tell you if the cut is in the right place. |
+| 3 | Move track 2's cut: tap 1 s ▶ or ◀ 1 s, then 0.1 ▶ / ◀ 0.1 to fine-tune, until After starts where you want the record to start. | Each tap moves the cut, plays the new start, and the line says "… s after your tap" (or before). Track 1's end time moves with it. It won't move past the track before or after ("It can't move further that way"). |
+| 4 | Press Back to the recording, then tap Save as tracks… again. | Your moved cut is still there. (The tracklist's own times on the recording's screen haven't changed.) |
+| 5 | Tap Untick all, then tick two tracks (the first track of the set, and one from the middle of the mix). | The big button says "Save 2 tracks as AIFF". |
+| 6 | Look at Save. | AIFF is filled. "Use the evened-out levels" is ticked if you've run Even out levels on this recording, or greyed out with a line saying you can run it first. "Trim quiet and the needle drop…" is ticked. |
+| 7 | On Wi-Fi, tap Save 2 tracks as AIFF. Keep the screen open. | "Finding covers…", then "Saving 1 of 2: Artist – Title… %", then "Saved 2 files to Exports/<recording>/". Under Saved, each file's name with its BPM (if you tapped one), year, "cover ✓" (or "no cover"), any trimming, and its size (about 10 MB a minute). |
+| 8 | In the phone's Files app, open Music/Crate/Exports/<recording name>. | Two files named "Artist – Title.aiff". No .part files left behind. |
+| 9 | Back in Crate, tap Share all (to Drive…) → Drive → pick a folder. On the laptop, download one and open it in VLC (or Rekordbox, iTunes, or Windows' file Properties → Details). | It plays. Artist, title, album (the record), year, BPM and the cover show. |
+| 10 | Listen to the start and end of the first track of the set, then the start and end of the one from the mix. | The first starts at the music: no needle thump and no long quiet before it. Neither file clicks at either end; the mixed one starts and ends mid-blend, where you set the cut. |
+| 11 | Pick FLAC and save the same two again; then MP3 320k. | Files with the same names, ending .flac and .mp3, appear next to the AIFFs. FLAC is about half to two-thirds the AIFF's size; MP3 much smaller (about 2.4 MB a minute). MP3 and FLAC take longer to make than AIFF. Saving again replaces files with the same name. |
+| 12 | If the recording is evened out: untick Use the evened-out levels, save one track as AIFF, and compare it with the evened-out one. | Unticked: the track as it was recorded (may be quieter or louder than the others). Ticked: about as loud as the rest of the set. ▶ Before / ▶ After play whichever you've picked. |
+| 13 | Tick all and tap Save. Part way through, tap ■ Stop. | It stops soon after. Files already finished are kept; the one being made is left out (no half-made file). |
+| 14 | Go back and play the recording on its screen. | It's unchanged, and so are its tracklist times. |
+| 15 | If a CDJ or Rekordbox is to hand: copy the AIFFs to a USB stick and browse it on the player (or import them into Rekordbox). | Titles and artists show; the cover shows where the player shows artwork. (A proper Rekordbox USB comes later.) |
 
 ### A15. The new look (new in v0.1.85)
 
