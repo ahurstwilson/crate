@@ -59,7 +59,7 @@ ROUNDS = [
  ]),
 
 ("A17", "Publishing a show to Mixcloud (new in the next version)", "A", "Phone, headphones, Wi-Fi; a show from A16 made of recordings with Now playing lines; a Mixcloud account", "25 min", "Not tested yet",
- "First screen → Open Studio → tap your show under \"Your songs\" → scroll down the Show card, past Use the next take, to the new Publish to Mixcloud… button. The Publish screen, top to bottom: Mixcloud page (name, description, tags, picture), Tracklist, MP3, Upload. Getting a token (step 6) is on mixcloud.com in a browser.",
+ "First screen → Open Studio → tap your show under \"Your songs\" → scroll down the Show card, past Use the next take, to the new Publish to Mixcloud… button. The Publish screen, top to bottom: Mixcloud page (name, description, tags, picture), Tracklist, MP3, Upload. Getting a token (step 7) is on mixcloud.com in a browser.",
  [
   ("Tap Publish to Mixcloud….",
    "The Publish screen opens with the show's name filled in."),

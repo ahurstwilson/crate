@@ -71,7 +71,7 @@ Nothing else needed. Do these first.
 
 **Needs:** Phone, headphones, Wi-Fi; a show from A16 made of recordings with Now playing lines; a Mixcloud account · **Time:** about 25 min · **Status:** Not tested yet
 
-**Getting there:** First screen → Open Studio → tap your show under "Your songs" → scroll down the Show card, past Use the next take, to the new Publish to Mixcloud… button. The Publish screen, top to bottom: Mixcloud page (name, description, tags, picture), Tracklist, MP3, Upload. Getting a token (step 6) is on mixcloud.com in a browser.
+**Getting there:** First screen → Open Studio → tap your show under "Your songs" → scroll down the Show card, past Use the next take, to the new Publish to Mixcloud… button. The Publish screen, top to bottom: Mixcloud page (name, description, tags, picture), Tracklist, MP3, Upload. Getting a token (step 7) is on mixcloud.com in a browser.
 
 | # | What to do | What should happen |
 |---|---|---|
