@@ -1,5 +1,6 @@
 package app.crate.feature.studio
 
+import app.crate.feature.recorder.Mp3Writer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

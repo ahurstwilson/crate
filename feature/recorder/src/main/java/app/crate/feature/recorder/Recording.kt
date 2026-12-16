@@ -144,6 +144,11 @@ class Entry(
     var instanceId: Long = 0,
     /** The track's BPM when it was picked, 0 if not known. */
     var bpm: Double = 0.0,
+    /**
+     * "Save as tracks": how far the cut at the start of this track was moved by ear, in ms
+     * (− earlier, + later). 0 = at the Now playing tap. Saved only when moved.
+     */
+    var cutMs: Long = 0,
 ) {
     val isMusic: Boolean get() = kind == TRACK || kind == RECORD || kind == TYPED
 
@@ -177,6 +182,7 @@ class Entry(
         .put("position", position)
         .put("instanceId", instanceId)
         .put("bpm", bpm)
+        .apply { if (cutMs != 0L) put("cutMs", cutMs) }
 
     fun copy() = fromJson(toJson())
 
@@ -196,6 +202,7 @@ class Entry(
             position = o.optString("position"),
             instanceId = o.optLong("instanceId"),
             bpm = o.optDouble("bpm", 0.0).takeIf { !it.isNaN() } ?: 0.0,
+            cutMs = o.optLong("cutMs"),
         )
     }
 }

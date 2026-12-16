@@ -73,6 +73,9 @@ class RecordingActivity : CrateActivity() {
         changed()
     }
 
+    /** Save as tracks keeps moved cuts in the recording: read it again when it closes. */
+    private val tracks = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { reload() }
+
     /** Set review can add records to the tracklist: read the recording again when it closes. */
     private val review = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { reload() }
 
@@ -136,6 +139,8 @@ class RecordingActivity : CrateActivity() {
             levelText,
             hearButton,
             ui.heading("Share and export"),
+            ui.button("Save as tracks…") { item?.let { player?.pause(); tracks.launch(Intent(this, TracksActivity::class.java).putExtra("folder", it.folderName)) } },
+            ui.text("One file per record (AIFF, FLAC or MP3), cut at your Now playing taps, with the details and cover inside.", 13f, 0.6f),
             ui.button("Share the tracklist (for Mixcloud)") { shareTracklist() },
             ui.button("Share the recording (WAV)") { shareWav() },
             shareLevelledButton,

@@ -109,7 +109,19 @@ object DiscogsParse {
             },
             speed = speedFrom(descriptions),
             addedAt = o.optString("date_added"),
+            coverUrl = coverFrom(info.optString("cover_image")),
         )
+    }
+
+    /** Discogs' cover address, leaving out its "no picture" placeholder. */
+    fun coverFrom(url: String): String =
+        url.trim().takeIf { it.startsWith("https://") && !it.contains("spacer.gif") } ?: ""
+
+    /** The main picture of a release (its "primary" image, or the first), or "". */
+    fun releaseCover(release: JSONObject): String {
+        val images = release.optJSONArray("images").objects()
+        val pick = images.firstOrNull { it.optString("type") == "primary" } ?: images.firstOrNull()
+        return coverFrom(pick?.optString("uri") ?: "")
     }
 
     /** "33 ⅓ RPM" → 33, "45 RPM" → 45. Records listing both, or neither, get null. */
@@ -200,6 +212,7 @@ object DiscogsParse {
         existing.catNo = fresh.catNo
         existing.format = fresh.format
         existing.addedAt = fresh.addedAt
+        if (fresh.coverUrl.isNotEmpty()) existing.coverUrl = fresh.coverUrl
         if (existing.speed == null) existing.speed = fresh.speed
         existing.inDiscogs = true
     }

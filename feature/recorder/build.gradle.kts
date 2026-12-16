@@ -20,6 +20,7 @@ dependencies {
     implementation(project(":core:storage"))
     implementation(project(":core:bugreport"))
     implementation(project(":feature:records")) // "now playing" picks from your Records list
+    implementation(libs.jump3r) // MP3s (Save as tracks; Studio uses it too, for Mixcloud)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.ktx)
     testImplementation(libs.junit)

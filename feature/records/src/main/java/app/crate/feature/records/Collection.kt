@@ -63,6 +63,8 @@ class Record(
     var inDiscogs: Boolean = true,
     var tracklistLoaded: Boolean = false,
     val tracks: MutableList<Track> = ArrayList(),
+    /** The cover picture's address on Discogs, or "" if not known yet (records imported before 0.1.9x). */
+    var coverUrl: String = "",
 ) {
     val name: String get() = "$artist – $title"
     val tappedCount: Int get() = tracks.count { it.bpm > 0 }
@@ -81,6 +83,7 @@ class Record(
         .put("inDiscogs", inDiscogs)
         .put("tracklistLoaded", tracklistLoaded)
         .put("tracks", JSONArray().apply { tracks.forEach { put(it.toJson()) } })
+        .apply { if (coverUrl.isNotEmpty()) put("coverUrl", coverUrl) }
 
     companion object {
         fun fromJson(o: JSONObject) = Record(
@@ -97,6 +100,7 @@ class Record(
             inDiscogs = o.optBoolean("inDiscogs", true),
             tracklistLoaded = o.optBoolean("tracklistLoaded"),
             tracks = o.optJSONArray("tracks").objects().map(Track::fromJson).toMutableList(),
+            coverUrl = o.optString("coverUrl"),
         )
     }
 }
