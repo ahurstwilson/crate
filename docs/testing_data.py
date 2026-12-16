@@ -47,7 +47,7 @@ ROUNDS = [
   ("Listen to the start and end of the first track of the set, then the start and end of the one from the mix.",
    "The first starts at the music: no needle thump and no long quiet before it. Neither file clicks at either end; the mixed one starts and ends mid-blend, where you set the cut."),
   ("Pick FLAC and save the same two again; then MP3 320k.",
-   "Files with the same names, ending .flac and .mp3, appear next to the AIFFs. FLAC is about half to two-thirds the AIFF's size; MP3 much smaller (about 2.4 MB a minute). MP3 and FLAC take longer to make than AIFF. Saving again replaces files with the same name."),
+   "Files with the same names, ending .flac and .mp3, appear next to the AIFFs. FLAC is smaller than the AIFF (note how much); MP3 much smaller (about 2.4 MB a minute). MP3 and FLAC take longer to make than AIFF. Saving again replaces files with the same name."),
   ("If the recording is evened out: untick Use the evened-out levels, save one track as AIFF, and compare it with the evened-out one.",
    "Unticked: the track as it was recorded (may be quieter or louder than the others). Ticked: about as loud as the rest of the set. ▶ Before / ▶ After play whichever you've picked."),
   ("Tick all and tap Save. Part way through, tap ■ Stop.",
