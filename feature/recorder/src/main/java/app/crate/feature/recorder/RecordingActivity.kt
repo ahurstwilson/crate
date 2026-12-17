@@ -141,6 +141,8 @@ class RecordingActivity : CrateActivity() {
             ui.heading("Share and export"),
             ui.button("Save as tracks…") { item?.let { player?.pause(); tracks.launch(Intent(this, TracksActivity::class.java).putExtra("folder", it.folderName)) } },
             ui.text("One file per record (AIFF, FLAC or MP3), cut at your Now playing taps, with the details and cover inside.", 13f, 0.6f),
+            ui.button("Split into stems…") { item?.let { player?.pause(); StemsActivity.open(this, it.folderName) } },
+            ui.text("A first try: one track split into drums, bass, vocals and other, on the phone.", 13f, 0.6f),
             ui.button("Share the tracklist (for Mixcloud)") { shareTracklist() },
             ui.button("Share the recording (WAV)") { shareWav() },
             shareLevelledButton,

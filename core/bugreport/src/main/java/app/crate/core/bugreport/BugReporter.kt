@@ -32,7 +32,7 @@ import kotlin.concurrent.thread
 /**
  * Makes a bug report zip and hands it to the Android share sheet (Drive, Gmail, etc).
  * In the zip: note.txt, info.txt (version, device, gear state), log.txt, screenshot.png,
- * last-30-seconds.wav, and crash details if there was a crash. Nothing is sent automatically.
+ * last-30-seconds.wav, trials.txt (timings of trial runs, see [TrialLog]) and crash details if there was a crash. Nothing is sent automatically.
  */
 class BugReporter(private val activity: Activity) {
     private var busy = false
@@ -100,6 +100,7 @@ class BugReporter(private val activity: Activity) {
                         }.toByteArray())
                     }
                     entry("log.txt") { it.write(readLog()) }
+                    TrialLog.read(app)?.let { text -> entry("trials.txt") { it.write(text.toByteArray()) } }
                     screenshot?.let { bmp -> entry("screenshot.png") { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) } }
                     entry("last-30-seconds.wav") { writeWav(it, AudioEngine.lastAudio()) }
                     crash?.let { c ->

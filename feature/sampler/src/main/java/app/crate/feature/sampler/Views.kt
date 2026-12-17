@@ -314,7 +314,13 @@ internal class PadGridView(context: Context) : View(context) {
     private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = 15 * density; typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER
     }
-    private val held = HashMap<Int, Int>() // pointer id -> pad
+    private val held = HashMap<Int, Int>() // pointer id -> pad (Pads mode)
+    private val slides = PadSlides()        // Notes mode: fingers can slide between pads
+    private val slideOut = object : PadSlides.Out {
+        var timeNanos = 0L
+        override fun down(pad: Int) { listener?.onPadDown(pad, timeNanos) }
+        override fun up(pad: Int) { listener?.onPadUp(pad) }
+    }
     private val gap = 6 * density
 
     init {
@@ -343,7 +349,7 @@ internal class PadGridView(context: Context) : View(context) {
             val rowFromTop = 3 - n / 4
             val r = RectF(col * cw + gap / 2, rowFromTop * ch + gap / 2, (col + 1) * cw - gap / 2, (rowFromTop + 1) * ch - gap / 2)
             notes?.let { home ->
-                val down = held.containsValue(n)
+                val down = slides.isHeld(n)
                 val isHome = home.getOrElse(n) { false }
                 when {
                     down -> drawPad(canvas, r, Look.amber, Look.amberSoft, glow = Look.amber)
@@ -396,6 +402,7 @@ internal class PadGridView(context: Context) : View(context) {
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (notes != null) return noteTouch(e)
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 parent?.requestDisallowInterceptTouchEvent(true)
@@ -415,6 +422,49 @@ internal class PadGridView(context: Context) : View(context) {
             MotionEvent.ACTION_CANCEL -> {
                 held.values.forEach { listener?.onPadUp(it) }
                 held.clear()
+                invalidate()
+            }
+        }
+        return true
+    }
+
+    /** The pad under a sliding finger; it stays on [current] until it's [stick] past that pad's edge, so a finger on a border doesn't flicker. */
+    private fun slidePad(x: Float, y: Float, current: Int): Int {
+        if (current >= 0) {
+            val cw = width / 4f
+            val ch = height / 4f
+            val col = current % 4
+            val rowFromTop = 3 - current / 4
+            val stick = 8 * density
+            if (x >= col * cw - stick && x < (col + 1) * cw + stick && y >= rowFromTop * ch - stick && y < (rowFromTop + 1) * ch + stick) return current
+        }
+        return padAt(x, y)
+    }
+
+    /** Notes mode: as Pads mode, and a finger sliding onto another pad lets go of the old note and plays the new one. */
+    private fun noteTouch(e: MotionEvent): Boolean {
+        slideOut.timeNanos = e.eventTime * 1_000_000L
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                parent?.requestDisallowInterceptTouchEvent(true)
+                val i = e.actionIndex
+                slides.land(e.getPointerId(i), padAt(e.getX(i), e.getY(i)), slideOut)
+                invalidate()
+            }
+            MotionEvent.ACTION_MOVE -> {
+                var changed = false
+                for (i in 0 until e.pointerCount) {
+                    val finger = e.getPointerId(i)
+                    changed = slides.move(finger, slidePad(e.getX(i), e.getY(i), slides.padOf(finger)), slideOut) or changed
+                }
+                if (changed) invalidate()
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                slides.lift(e.getPointerId(e.actionIndex), slideOut)
+                invalidate()
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                slides.liftAll(slideOut)
                 invalidate()
             }
         }

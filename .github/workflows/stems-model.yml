@@ -8,6 +8,11 @@ on:
   push:
     paths: ["tools/stems/**", ".github/workflows/stems-model.yml"]
   workflow_dispatch:
+    inputs:
+      replace:
+        description: "Replace the model file already on the release (phones will download it again)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -41,4 +46,9 @@ jobs:
               --title "Stems model (htdemucs, for the stems trial)" \
               --notes "Not an app release. Demucs v4 htdemucs by Meta (MIT), as one ONNX file for Crate's stems trial. Crate downloads htdemucs.onnx into Crate/Models/ the first time you split a track."
           fi
-          gh release upload stems-model-1 out/htdemucs.onnx out/model.json out/test_mix.npy out/test_stems.npy --clobber
+          # The phone checks the file against model.json: once published, it's only replaced on purpose.
+          if gh release view stems-model-1 --json assets --jq '.assets[].name' | grep -qx htdemucs.onnx && [ "${{ inputs.replace }}" != "true" ]; then
+            echo "The model is already published; checked again but left as it is."
+          else
+            gh release upload stems-model-1 out/htdemucs.onnx out/model.json out/test_mix.npy out/test_stems.npy --clobber
+          fi
