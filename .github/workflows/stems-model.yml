@@ -1,0 +1,44 @@
+name: Stems model
+
+# Makes the stems model file (Demucs v4 "htdemucs", 4 stems) in the form Crate
+# runs on the phone, checks it against the real Demucs, and puts it on the
+# release "stems-model-1" (a pre-release, so it never becomes the "latest" app
+# release). Crate downloads it from there once, into the Crate folder.
+on:
+  push:
+    paths: ["tools/stems/**", ".github/workflows/stems-model.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Install Demucs and ONNX tools
+        run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu torch==2.5.1 torchaudio==2.5.1
+          pip install demucs==4.0.1 onnx==1.17.0 onnxruntime==1.20.1 "numpy<2.2"
+
+      - name: Make and check the model file
+        run: python tools/stems/export_htdemucs.py --out out
+
+      - name: Put it on the stems-model-1 release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l out
+          if ! gh release view stems-model-1 >/dev/null 2>&1; then
+            gh release create stems-model-1 --prerelease --latest=false \
+              --title "Stems model (htdemucs, for the stems trial)" \
+              --notes "Not an app release. Demucs v4 htdemucs by Meta (MIT), as one ONNX file for Crate's stems trial. Crate downloads htdemucs.onnx into Crate/Models/ the first time you split a track."
+          fi
+          gh release upload stems-model-1 out/htdemucs.onnx out/model.json out/test_mix.npy out/test_stems.npy --clobber
