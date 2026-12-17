@@ -115,6 +115,8 @@ def main():
     assert list(model.sources) == ref.SOURCES and model.samplerate == ref.SR
     assert int(model.segment * model.samplerate) == ref.SEG
     core = Core(model).eval()
+    # The fused attention fast path has no ONNX form; the plain path gives the same answer.
+    torch.backends.mha.set_fastpath_enabled(False)
 
     rng = np.random.default_rng(0)
     piece = (rng.standard_normal((2, ref.SEG)) * 0.1).astype(np.float32)
