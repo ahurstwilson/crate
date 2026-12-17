@@ -16,7 +16,8 @@
         <activity android:name=".RecordingActivity" android:exported="false" />
         <activity android:name=".SetReviewActivity" android:exported="false" />
         <activity android:name=".TracksActivity" android:exported="false" />
-        <activity android:name=".StemsActivity" android:exported="false" />
+        <!-- Turning the phone mustn't restart the screen: that would stop a split. -->
+        <activity android:name=".StemsActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
         <service
             android:name=".RecorderService"
             android:exported="false"
