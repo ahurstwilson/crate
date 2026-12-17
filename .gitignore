@@ -13,3 +13,4 @@ captures/
 *.p12
 *.b64
 keystore.properties
+__pycache__/
