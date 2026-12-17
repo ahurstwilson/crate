@@ -34,6 +34,12 @@ android {
         }
     }
 
+    // Native code is kept packed in the APK (the stems trial's ONNX Runtime is large), so the
+    // download stays small; Android unpacks it once when the app is installed.
+    packaging {
+        jniLibs { useLegacyPackaging = true }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false

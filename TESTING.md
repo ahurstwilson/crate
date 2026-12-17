@@ -15,6 +15,8 @@ Every test round in one place, with what a pass looks like. Made 17 Dec 2026 for
 
 | Round | What | Needs | Time | Status |
 |---|---|---|---|---|
+| A19 | Stems trial: split a track into drums, bass, vocals and other (new in the next release) | Phone, headphones, Wi-Fi for the one-time download (174 MB); the charger for step 8; a recording with Now playing lines, and one without | 30 min | Not tested yet |
+| A20 | Sliding between pads in Notes mode (new in the next release) | Phone, headphones; a kit with a synth pad (♪) or a slice with a note in it | 10 min | Not tested yet |
 | A18 | Your records as tracks (new in v0.1.98) | Phone, headphones, Wi-Fi (for covers); a recording with Now playing lines, one that starts with a needle drop if you have it (evened out helps); the laptop for step 9 | 30 min | Not tested yet |
 | A15 | The new look (new in v0.1.85) | Phone, headphones; a kit and a song you've made before | 20 min | Not tested yet |
 | A17 | Publishing a show to Mixcloud (new in v0.1.92) | Phone, headphones, Wi-Fi; a show from A16 made of recordings with Now playing lines; a Mixcloud account | 25 min | Not tested yet |
@@ -43,6 +45,46 @@ Every test round in one place, with what a pass looks like. Made 17 Dec 2026 for
 ## A. Phone and headphones
 
 Nothing else needed. Do these first.
+
+### A19. Stems trial: split a track into drums, bass, vocals and other (new in the next release)
+
+**Needs:** Phone, headphones, Wi-Fi for the one-time download (174 MB); the charger for step 8; a recording with Now playing lines, and one without · **Time:** about 30 min · **Status:** Not tested yet
+
+**Getting there:** First screen → Open Crate (your recordings) → tap a recording → scroll down to "Share and export": the new Split into stems… is the second button there, under Save as tracks…. The Split into stems screen, top to bottom: the recording's name; The stems model (Ready ✓, or Download the stems model); Pick a track (one button per track, ● on the picked one) or, with no tracklist, Pick a stretch; Split (2 cores / 4 cores / 6 cores, the big blue Split into stems button, then the progress); Listen (Drums / Bass / Vocals / Other, then All four / Original, ▶ Play, ◀ 10 s, 10 s ▶, the bar and the files).
+
+| # | What to do | What should happen |
+|---|---|---|
+| 1 | Open a recording with a tracklist and tap Split into stems…. | The Split into stems screen opens. Under The stems model: "Not downloaded yet: about 174 MB, once…" and a Download the stems model (174 MB) button. Under Pick a track, one button per track ("● 1. Artist – Title · 5:12" for the picked one, ○ for the rest). The big button is greyed out until the model is there. |
+| 2 | On Wi-Fi, tap Download the stems model (174 MB). Keep the screen open. | "Downloading… 1% of 174 MB" counts up (a minute or a few, depending on the Wi-Fi), then "Ready ✓ (Models/htdemucs.onnx in your Crate folder, 174 MB)". In the Files app, Music/Crate/Models/ has htdemucs.onnx and model.json, and no .part file. |
+| 3 | Pick a track of about 5 minutes with drums, bass and a voice (●). Leave 4 cores picked. Note the time on the clock, and how warm the phone feels. | The picked track has the ●. 4 cores is filled. |
+| 4 | Tap Split into stems. Don't leave the screen; let the screen stay on. | "Opening the model…", then "Splitting: piece 2 of 52… About 4 min 10 s left" and under it the time so far and the phone's temperature ("phone 33.0 °C, cool, battery 80%"). The time left settles after a few pieces. The screen doesn't go dark. Write down roughly how long it says. |
+| 5 | Wait for it to finish (a 5-minute track might take 3–8 minutes: that's what we're finding out). | "Saving drums…" and the rest, then "Done in 4 min 31 s for 5:12 of music (0.9× the track's length)" and the phone's temperature before, after and at its warmest. Note the time it took, the temperatures, and how warm the phone feels. |
+| 6 | Under Listen, tap Drums (it starts playing), then Bass, Vocals, Other, using ◀ 10 s / 10 s ▶ or the bar to try the busiest part. | Each one plays on its own and switching keeps the place. Drums: just the drums (some cymbal or hi-hat may be thin). Bass: the bassline. Vocals: the voice, perhaps with a little of the rest leaking in. Other: everything else (keys, guitar, pads, strings). Note how clean each one sounds, as a mark out of 5. |
+| 7 | Tap All four, then Original, a few times in the same place. | All four together sound like the original: if anything's missing or sounds watery, note what (that's what the split lost). Vinyl crackle and hiss usually end up in Other. |
+| 8 | Plug the phone in. Pick another track, tap 6 cores, and split it. Then the same with 2 cores on a short track if you have time. | With 6 cores: quicker, the phone warmer (note both). With 2: slower and cooler. Each one's time is noted. |
+| 9 | While a split is running, tap ■ Stop. | "Stopping…", then "Stopped after … Nothing was saved for this track." No half-made files in the folder. The phone goes back to normal. |
+| 10 | In the Files app, open Music/Crate/Exports/<recording name>/stems/. | One folder per track split ("Artist – Title"), each with drums.wav, bass.wav, other.wav and vocals.wav (about 15 MB a minute each). No .part files. |
+| 11 | Open a recording without a tracklist (or a test recording) → Split into stems…. | Pick a stretch instead of Pick a track: "From 0:00 to 1:00", ◀ 1 min / ◀ 10 s / 10 s ▶ / 1 min ▶, and 30 s / 1 min / 3 min / 5 min. Move it to some music, pick 1 min and split: the files go in stems/Stretch 0-30 to 1-30/ (or the times you picked). |
+| 12 | Go back to a track you split earlier. | Under Listen, it can be played straight away, without splitting again. |
+| 13 | Play the recording on its own screen. | It's unchanged. |
+| 14 | Tap the red Bug button, add the note "stems timings", and save it to Drive. | The bug report zip has trials.txt in it, with a line per split: the track, how long it took, the cores, and the phone's temperature and battery before and after. (This is how the timings get back to Claude.) |
+
+### A20. Sliding between pads in Notes mode (new in the next release)
+
+**Needs:** Phone, headphones; a kit with a synth pad (♪) or a slice with a note in it · **Time:** about 10 min · **Status:** Not tested yet
+
+**Getting there:** First screen → Open Sampler → under "Your kits", tap a kit → pick a synth pad (♪) → scroll up to Pads (above the 16 pads) and tap Notes. The 16 pads are then notes, lowest at the bottom left.
+
+| # | What to do | What should happen |
+|---|---|---|
+| 1 | In Notes mode, put a finger on the bottom left pad and slide it slowly to the right, along the bottom row, without lifting. | Each pad plays its note as the finger reaches it, and the one before stops. The pad under your finger glows amber; the others don't. |
+| 2 | Slide up and down a column, then quickly across the whole grid, and lift. | You can run up and down the notes. The last note stops when you lift. No notes are left hanging. |
+| 3 | Rest a finger on the line between two pads and wiggle it a little. | It stays on one note: it doesn't flicker between the two. It only moves on once the finger is clearly on the next pad. |
+| 4 | Slide a finger off the edge of the pads, then back on. | Off the pads the note stops; coming back on plays the pad you land on. |
+| 5 | Two fingers: hold one still on a pad and slide the other along a row. Then slide both at once in different directions. | Each finger works on its own: the held note keeps playing while the other runs along; sliding both, each plays its own notes, and each pad under a finger glows. |
+| 6 | Slide one finger onto the pad the other finger is holding, then away again. | The held note keeps playing the whole time (it isn't cut off or played twice). |
+| 7 | Tap Chords, then slide along a row. | Each pad's chord plays as you reach it and the one before stops. |
+| 8 | Tap Pads (back to Pads mode) and slide a finger across the pads. | As before: only the pad you first touched plays. Sliding across doesn't set off the others. |
 
 ### A18. Your records as tracks (new in v0.1.98)
 
