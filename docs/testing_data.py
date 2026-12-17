@@ -2,8 +2,8 @@
 # Each round: (id, title, needs, minutes, status, getting_there, steps)
 # Each step: (what to do, what should happen)
 
-VERSION = "v0.1.92"
-DATE = "16 Dec 2026"
+VERSION = "v0.1.98"
+DATE = "17 Dec 2026"
 
 INTRO = [
     "Install the latest version first (" + VERSION + "): on the Pixel, open github.com/ahurstwilson/crate/releases/latest → Assets → the .apk → Update.",
@@ -23,7 +23,7 @@ SECTIONS = [
 
 ROUNDS = [
 # ---------------------------------------------------------------- A
-("A18", "Your records as tracks (new in the next release)", "A", "Phone, headphones, Wi-Fi (for covers); a recording with Now playing lines, one that starts with a needle drop if you have it (evened out helps); the laptop for step 9", "30 min", "Not tested yet",
+("A18", "Your records as tracks (new in v0.1.98)", "A", "Phone, headphones, Wi-Fi (for covers); a recording with Now playing lines, one that starts with a needle drop if you have it (evened out helps); the laptop for step 9", "30 min", "Not tested yet",
  "First screen → Open Crate (your recordings) → tap a recording that says \"· … tracks\" → scroll down to \"Share and export\": the new Save as tracks… is its first button. (Straight after recording: Recorder → Open it.) The Save as tracks screen, top to bottom: the recording's name; Tracks (Tick all / Untick all, then a box for each track with its times, ◀ 1 s / ◀ 0.1 / 0.1 ▶ / 1 s ▶ and ▶ Before / ▶ After); Save (AIFF / FLAC / MP3 320k, Use the evened-out levels, Trim quiet…, the big blue Save button); Saved (the files and Share all).",
  [
   ("Tap Save as tracks….",
