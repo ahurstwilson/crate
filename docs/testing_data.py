@@ -2,7 +2,7 @@
 # Each round: (id, title, needs, minutes, status, getting_there, steps)
 # Each step: (what to do, what should happen)
 
-VERSION = "v0.1.98"
+VERSION = "v0.1.107"
 DATE = "17 Dec 2026"
 
 INTRO = [
@@ -23,7 +23,7 @@ SECTIONS = [
 
 ROUNDS = [
 # ---------------------------------------------------------------- A
-("A19", "Stems trial: split a track into drums, bass, vocals and other (new in the next release)", "A", "Phone, headphones, Wi-Fi for the one-time download (174 MB); the charger for step 8; a recording with Now playing lines, and one without", "30 min", "Not tested yet",
+("A19", "Stems trial: split a track into drums, bass, vocals and other (new in v0.1.107)", "A", "Phone, headphones, Wi-Fi for the one-time download (174 MB); the charger for step 8; a recording with Now playing lines, and one without", "30 min", "Not tested yet",
  "First screen → Open Crate (your recordings) → tap a recording → scroll down to \"Share and export\": the new Split into stems… is the second button there, under Save as tracks…. The Split into stems screen, top to bottom: the recording's name; The stems model (Ready ✓, or Download the stems model); Pick a track (one button per track, ● on the picked one) or, with no tracklist, Pick a stretch; Split (2 cores / 4 cores / 6 cores, the big blue Split into stems button, then the progress); Listen (Drums / Bass / Vocals / Other, then All four / Original, ▶ Play, ◀ 10 s, 10 s ▶, the bar and the files).",
  [
   ("Open a recording with a tracklist and tap Split into stems….",
@@ -56,7 +56,7 @@ ROUNDS = [
    "The bug report zip has trials.txt in it, with a line per split: the track, how long it took, the cores, and the phone's temperature and battery before and after. (This is how the timings get back to Claude.)"),
  ]),
 
-("A20", "Sliding between pads in Notes mode (new in the next release)", "A", "Phone, headphones; a kit with a synth pad (♪) or a slice with a note in it", "10 min", "Not tested yet",
+("A20", "Sliding between pads in Notes mode (new in v0.1.107)", "A", "Phone, headphones; a kit with a synth pad (♪) or a slice with a note in it", "10 min", "Not tested yet",
  "First screen → Open Sampler → under \"Your kits\", tap a kit → pick a synth pad (♪) → scroll up to Pads (above the 16 pads) and tap Notes. The 16 pads are then notes, lowest at the bottom left.",
  [
   ("In Notes mode, put a finger on the bottom left pad and slide it slowly to the right, along the bottom row, without lifting.",

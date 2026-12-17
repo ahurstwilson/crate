@@ -1,10 +1,10 @@
 # Crate test checklist
 
-Every test round in one place, with what a pass looks like. Made 17 Dec 2026 for v0.1.98. The PDF version is `docs/Crate test checklist.pdf` (rebuilt from the same list). Keep this up to date: when a round is done, change its status; when something is built, add its round.
+Every test round in one place, with what a pass looks like. Made 17 Dec 2026 for v0.1.107. The PDF version is `docs/Crate test checklist.pdf` (rebuilt from the same list). Keep this up to date: when a round is done, change its status; when something is built, add its round.
 
 ## How to use it
 
-- Install the latest version first (v0.1.98): on the Pixel, open github.com/ahurstwilson/crate/releases/latest → Assets → the .apk → Update.
+- Install the latest version first (v0.1.107): on the Pixel, open github.com/ahurstwilson/crate/releases/latest → Assets → the .apk → Update.
 - Work down a round step by step. Tick Pass, Fail or Skip, and jot a word or two in Notes when something surprises you.
 - "What should happen" is what a pass looks like. If it's close but not quite, tick Fail and say what you saw: that's the useful part.
 - When something breaks: tap the red Bug button (on every screen) or shake the phone firmly three times, add a note, and save it to Drive.
@@ -15,8 +15,8 @@ Every test round in one place, with what a pass looks like. Made 17 Dec 2026 for
 
 | Round | What | Needs | Time | Status |
 |---|---|---|---|---|
-| A19 | Stems trial: split a track into drums, bass, vocals and other (new in the next release) | Phone, headphones, Wi-Fi for the one-time download (174 MB); the charger for step 8; a recording with Now playing lines, and one without | 30 min | Not tested yet |
-| A20 | Sliding between pads in Notes mode (new in the next release) | Phone, headphones; a kit with a synth pad (♪) or a slice with a note in it | 10 min | Not tested yet |
+| A19 | Stems trial: split a track into drums, bass, vocals and other (new in v0.1.107) | Phone, headphones, Wi-Fi for the one-time download (174 MB); the charger for step 8; a recording with Now playing lines, and one without | 30 min | Not tested yet |
+| A20 | Sliding between pads in Notes mode (new in v0.1.107) | Phone, headphones; a kit with a synth pad (♪) or a slice with a note in it | 10 min | Not tested yet |
 | A18 | Your records as tracks (new in v0.1.98) | Phone, headphones, Wi-Fi (for covers); a recording with Now playing lines, one that starts with a needle drop if you have it (evened out helps); the laptop for step 9 | 30 min | Not tested yet |
 | A15 | The new look (new in v0.1.85) | Phone, headphones; a kit and a song you've made before | 20 min | Not tested yet |
 | A17 | Publishing a show to Mixcloud (new in v0.1.92) | Phone, headphones, Wi-Fi; a show from A16 made of recordings with Now playing lines; a Mixcloud account | 25 min | Not tested yet |
@@ -46,7 +46,7 @@ Every test round in one place, with what a pass looks like. Made 17 Dec 2026 for
 
 Nothing else needed. Do these first.
 
-### A19. Stems trial: split a track into drums, bass, vocals and other (new in the next release)
+### A19. Stems trial: split a track into drums, bass, vocals and other (new in v0.1.107)
 
 **Needs:** Phone, headphones, Wi-Fi for the one-time download (174 MB); the charger for step 8; a recording with Now playing lines, and one without · **Time:** about 30 min · **Status:** Not tested yet
 
@@ -69,7 +69,7 @@ Nothing else needed. Do these first.
 | 13 | Play the recording on its own screen. | It's unchanged. |
 | 14 | Tap the red Bug button, add the note "stems timings", and save it to Drive. | The bug report zip has trials.txt in it, with a line per split: the track, how long it took, the cores, and the phone's temperature and battery before and after. (This is how the timings get back to Claude.) |
 
-### A20. Sliding between pads in Notes mode (new in the next release)
+### A20. Sliding between pads in Notes mode (new in v0.1.107)
 
 **Needs:** Phone, headphones; a kit with a synth pad (♪) or a slice with a note in it · **Time:** about 10 min · **Status:** Not tested yet
 
