@@ -45,7 +45,7 @@ ROUNDS = [
   ("While a split is running, tap ■ Stop.",
    "\"Stopping…\", then \"Stopped after … Nothing was saved for this track.\" No half-made files in the folder. The phone goes back to normal."),
   ("In the Files app, open Music/Crate/Exports/<recording name>/stems/.",
-   "One folder per track split (\"Artist – Title\"), each with drums.wav, bass.wav, other.wav and vocals.wav (about 15 MB a minute each). No .part files."),
+   "One folder per track split (\"Artist – Title\"), each with drums.wav, bass.wav, other.wav and vocals.wav (about 17 MB a minute each). No .part files."),
   ("Open a recording without a tracklist (or a test recording) → Split into stems….",
    "Pick a stretch instead of Pick a track: \"From 0:00 to 1:00\", ◀ 1 min / ◀ 10 s / 10 s ▶ / 1 min ▶, and 30 s / 1 min / 3 min / 5 min. Move it to some music, pick 1 min and split: the files go in stems/Stretch 0-30 to 1-30/ (or the times you picked)."),
   ("Go back to a track you split earlier.",
