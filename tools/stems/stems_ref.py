@@ -114,11 +114,14 @@ def separate(run, mix, progress=None):
     total = np.zeros(length)
     offsets = list(range(0, length, stride))
     for i, off in enumerate(offsets):
-        piece = x[:, off:off + SEG]
-        n = piece.shape[-1]
-        if n < SEG:
-            piece = np.pad(piece, ((0, 0), (0, SEG - n)))
-        y = run_piece(run, piece)[:, :, :n]
+        n = min(SEG, length - off)
+        # A short last piece is centred, with the sound just before it in front (as demucs does).
+        lead = (SEG - n) // 2
+        start = off - lead
+        piece = np.zeros((2, SEG))
+        a, b = max(0, start), min(length, start + SEG)
+        piece[:, a - start:b - start] = x[:, a:b]
+        y = run_piece(run, piece)[:, :, lead:lead + n]
         out[:, :, off:off + n] += w[:n] * y
         total[off:off + n] += w[:n]
         if progress:
