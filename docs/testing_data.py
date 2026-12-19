@@ -23,7 +23,7 @@ SECTIONS = [
 
 ROUNDS = [
 # ---------------------------------------------------------------- A
-("A19", "Stems trial: split a track into drums, bass, vocals and other (new in v0.1.107)", "A", "Phone, headphones, Wi-Fi for the one-time download (174 MB); the charger for step 8; a recording with Now playing lines, and one without", "30 min", "Tried 19 Dec on v0.1.113: the split worked and the stems were saved, then it crashed while the phone was charging (fixed in v0.1.118). About 4 min for a 6:47 track, phone a little warm. Sound could be better (later)",
+("A19", "Stems trial: split a track into drums, bass, vocals and other (new in v0.1.107)", "A", "Phone, headphones, Wi-Fi for the one-time download (174 MB); the charger for step 8; a recording with Now playing lines, and one without", "30 min", "Tried 19 Dec on v0.1.113: the split worked and the stems were saved, then it crashed while the phone was charging (fixed in v0.1.118: no crash on v0.1.120, 19 Dec). About 4 min for a 6:47 track, phone a little warm. Sound could be better (later)",
  "First screen → Open Crate (your recordings) → tap a recording → scroll down to \"Share and export\": the new Split into stems… is the second button there, under Save as tracks…. The Split into stems screen, top to bottom: the recording's name; The stems model (Ready ✓, or Download the stems model); Pick a track (one button per track, ● on the picked one) or, with no tracklist, Pick a stretch; Split (2 cores / 4 cores / 6 cores, the big blue Split into stems button, then the progress); Listen (Drums / Bass / Vocals / Other, then All four / Original, ▶ Play, ◀ 10 s, 10 s ▶, the bar and the files).",
  [
   ("Open a recording with a tracklist and tap Split into stems….",
