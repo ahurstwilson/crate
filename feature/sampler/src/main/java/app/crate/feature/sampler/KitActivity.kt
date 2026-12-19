@@ -11,6 +11,7 @@ import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.text.InputType
 import android.util.Log
@@ -136,6 +137,9 @@ class KitActivity : CrateActivity() {
     private var visible = false
     private var push: Push2? = null
     private var pushConnected = false
+    /** The phone was locked while playing from Push 2, so the sound and Push 2 carry on. */
+    private var locked = false
+    private var watchingDevices = false
     /** The Push 2 line's text, kept so it survives the screen being built after Push connects. */
     private var pushState = "Looking for Push 2…"
     private var lastStatusCheck = 0L
@@ -178,7 +182,11 @@ class KitActivity : CrateActivity() {
     override fun onStart() {
         super.onStart()
         visible = true
-        getSystemService(AudioManager::class.java).registerAudioDeviceCallback(deviceWatch, main)
+        locked = false
+        if (!watchingDevices) {
+            getSystemService(AudioManager::class.java).registerAudioDeviceCallback(deviceWatch, main)
+            watchingDevices = true
+        }
         if (stereo.isNotEmpty()) { ensureLoadedInEngine(); startSound() }
         startPush()
         main.post(tick)
@@ -189,16 +197,33 @@ class KitActivity : CrateActivity() {
         uprightWatch = null
         visible = false
         main.removeCallbacks(tick)
-        getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(deviceWatch)
         flushSave()
+        // Phone locked while playing from Push 2: keep the sound and Push 2 going (PushService
+        // keeps Crate awake). Leaving the kit or going to another screen stops them as before.
+        val screenOff = !getSystemService(PowerManager::class.java).isInteractive
+        if (screenOff && pushConnected && soundOn && !isFinishing && !isChangingConfigurations) {
+            locked = true
+            Log.i(KitStore.TAG, "Phone locked: kit keeps playing from Push 2")
+        } else stopAll()
+        super.onStop()
+    }
+
+    /** Stops the sound and lets go of Push 2. */
+    private fun stopAll() {
+        locked = false
+        if (watchingDevices) {
+            getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(deviceWatch)
+            watchingDevices = false
+        }
         stopSound()
         push?.stop()
         push = null
         pushConnected = false
-        super.onStop()
+        PushService.stop(this)
     }
 
     override fun onDestroy() {
+        stopAll()
         io.shutdown()
         work.shutdown()
         super.onDestroy()
@@ -230,7 +255,7 @@ class KitActivity : CrateActivity() {
                     mono = m
                     build()
                     // Push 2 may have connected while the kit was loading: light it for this kit.
-                    if (pushConnected) lightAll()
+                    if (pushConnected) { lightAll(); PushService.start(this, item?.name) } // the kit's name in the notification
                     ensureLoadedInEngine()
                     if (visible) startSound()
                     scheduleSave()
@@ -255,7 +280,7 @@ class KitActivity : CrateActivity() {
     }
 
     private fun startSound() {
-        if (soundOn || soundStarting || !visible) return
+        if (soundOn || soundStarting || !(visible || locked)) return
         if (RecorderService.live != null) {
             soundText.text = "The Recorder is recording, so the Sampler is silent until it stops (they share the sound)."
             return
@@ -269,7 +294,7 @@ class KitActivity : CrateActivity() {
                 if (error == null) {
                     soundOn = true
                     soundText.text = "Playing through: " + (out?.productName ?: "the phone (speaker or headphones)")
-                    if (!visible) stopSound()
+                    if (!visible && !locked) stopSound()
                 } else soundText.text = "Couldn't start the sound: $error"
             }
         }
@@ -282,7 +307,7 @@ class KitActivity : CrateActivity() {
     }
 
     private fun restartSound() {
-        if (!visible || stereo.isEmpty()) return
+        if (!(visible || locked) || stereo.isEmpty()) return
         if (soundOn) { soundOn = false; thread { AudioEngine.stopStreams(); runOnUiThread { startSound() } } } else startSound()
     }
 
@@ -344,9 +369,12 @@ class KitActivity : CrateActivity() {
                             "Note button: switch between pads and notes. Octave up/down: higher or lower notes. Scale button: chords on or off."
                     else text
                     if (::pushText.isInitialized) pushText.text = pushState
-                    // While Push 2 is in use, keep the screen on: a locked phone stops the pads.
+                    // While Push 2 is in use, keep the screen from locking by itself.
                     if (connected) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    // Lets the kit keep playing if the phone is locked (started now, while the screen is on).
+                    if (connected) PushService.start(this@KitActivity, item?.name) else PushService.stop(this@KitActivity)
+                    if (!connected && locked) stopAll() // unplugged while locked
                     if (connected) lightAll()
                 }
             }

@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Keeps a kit playing from Push 2 with the phone locked (PushService). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <application>
         <activity android:name=".SamplerActivity" android:exported="false" />
         <activity android:name=".SoundsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".SectionActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".KitActivity" android:exported="false" android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
+        <service android:name=".PushService" android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
     </application>
 </manifest>
