@@ -610,7 +610,7 @@ ROUNDS = [
    "A score and \"slips by a beat every N seconds\" that matches what you heard."),
  ]),
 
-("C3", "Recording a real set, and set review", "C", "Decks, WARM2, 2i2, phone", "45 min", "Waiting for the decks",
+("C3", "Recording a real set, and set review", "C", "Decks, WARM2, 2i2, phone", "45 min", "Started 19 Dec: the graphs show (the user wants to understand them better before marking). A two-record recording, tapping only the first: the second record (a different tempo) wasn't spotted. Levels didn't need evening out (retest later)",
  "First screen → Open Recorder → Mixer (2i2).",
  [
   ("Record a set of 4–5 records, tapping Now playing… as each goes on. Let one blend drift on purpose.",

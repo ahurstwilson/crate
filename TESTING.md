@@ -38,7 +38,7 @@ Every test round in one place, with what a pass looks like. Made 17 Dec 2026 for
 | B1 | 2i2: sound out and in | Phone, hub, 2i2, headphones on the 2i2; laptop + jack cable | 20 min | Recorder with the 2i2 all passed (15 Dec). The rest not tested |
 | C1 | Gear: round trip and the FX loop | Phone, hub, 2i2, WARM2, 2 × RCA to 6.35 mm cables | 25 min | Not tested yet |
 | C2 | Records at the decks | Decks, WARM2, 2i2, phone | 30 min | Waiting for the decks |
-| C3 | Recording a real set, and set review | Decks, WARM2, 2i2, phone | 45 min | Waiting for the decks |
+| C3 | Recording a real set, and set review | Decks, WARM2, 2i2, phone | 45 min | Started 19 Dec: the graphs show (the user wants to understand them better before marking). A two-record recording, tapping only the first: the second record (a different tempo) wasn't spotted. Levels didn't need evening out (retest later) |
 | D1 | Push 2: gear test | Push 2 with its power supply, hub, phone | 15 min | Tested 19 Dec: pads, lights, soft and hard hits, buttons all work (timing number not noted). Pads stopped when the phone locked (fixed in v0.1.109: the screen stays on with Push 2) |
 | D2 | Push 2: Sampler | Push 2, phone, headphones | 20 min | Tested 19 Dec on v0.1.111: all work. Knob order didn't match the screen, and locking the phone by hand left some pads lit (both changed in v0.1.113) |
 
@@ -499,7 +499,7 @@ When the turntables and mixer are back.
 
 ### C3. Recording a real set, and set review
 
-**Needs:** Decks, WARM2, 2i2, phone · **Time:** about 45 min · **Status:** Waiting for the decks
+**Needs:** Decks, WARM2, 2i2, phone · **Time:** about 45 min · **Status:** Started 19 Dec: the graphs show (the user wants to understand them better before marking). A two-record recording, tapping only the first: the second record (a different tempo) wasn't spotted. Levels didn't need evening out (retest later)
 
 **Getting there:** First screen → Open Recorder → Mixer (2i2).
 
