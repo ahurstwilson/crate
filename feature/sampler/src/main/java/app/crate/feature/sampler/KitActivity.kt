@@ -136,6 +136,8 @@ class KitActivity : CrateActivity() {
     private var visible = false
     private var push: Push2? = null
     private var pushConnected = false
+    /** The Push 2 line's text, kept so it survives the screen being built after Push connects. */
+    private var pushState = "Looking for Push 2…"
     private var lastStatusCheck = 0L
 
     private val deviceWatch = object : AudioDeviceCallback() {
@@ -227,6 +229,8 @@ class KitActivity : CrateActivity() {
                     stereo = sound
                     mono = m
                     build()
+                    // Push 2 may have connected while the kit was loading: light it for this kit.
+                    if (pushConnected) lightAll()
                     ensureLoadedInEngine()
                     if (visible) startSound()
                     scheduleSave()
@@ -333,12 +337,13 @@ class KitActivity : CrateActivity() {
             override fun onState(text: String, connected: Boolean) {
                 main.post {
                     pushConnected = connected
-                    if (::pushText.isInitialized) pushText.text = if (connected && text.startsWith("Push 2 connected"))
+                    pushState = if (connected && text.startsWith("Push 2 connected"))
                         "Push 2 connected: its 64 pads are all four banks (A bottom left, B bottom right, C top left, D top right). " +
                             "The first six knobs above the screen: pitch, filter, attack, release, volume, pan of the last pad played; " +
                             "knobs 7 and 8: a synth pad's tone and character.\n" +
                             "Note button: switch between pads and notes. Octave up/down: higher or lower notes. Scale button: chords on or off."
                     else text
+                    if (::pushText.isInitialized) pushText.text = pushState
                     // While Push 2 is in use, keep the screen on: a locked phone stops the pads.
                     if (connected) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -761,7 +766,7 @@ class KitActivity : CrateActivity() {
             moreButton.text = if (open) "Less ▾" else "More ▸"
         }
 
-        pushText = ui.text("Looking for Push 2…", 13f, 0.7f)
+        pushText = ui.text(pushState, 13f, 0.7f)
         exportText = ui.text("", 13f, 0.8f)
 
         content.addView(soundText)

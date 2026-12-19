@@ -21,7 +21,7 @@ import java.util.concurrent.Executors
  *
  * Events arrive on a MIDI thread: keep listeners quick (play the sound, post UI work).
  */
-class Push2(context: Context, private val listener: Listener) {
+class Push2(context: Context, target: Listener) {
     interface Listener {
         /** [row] 0 is the bottom row, [col] 0 the left. [timeNanos] on the System.nanoTime() clock. */
         fun onPadDown(row: Int, col: Int, velocity: Int, timeNanos: Long)
@@ -34,6 +34,14 @@ class Push2(context: Context, private val listener: Listener) {
         fun onOtherMessage(hex: String) {}
         /** Plain-language state: found, not found, unplugged… */
         fun onState(text: String, connected: Boolean)
+    }
+
+    /** Passes everything on, and puts each state line in the log too (for bug reports). */
+    private val listener: Listener = object : Listener by target {
+        override fun onState(text: String, connected: Boolean) {
+            Log.i(TAG, "State: $text")
+            target.onState(text, connected)
+        }
     }
 
     private val midi: MidiManager? = context.getSystemService(MidiManager::class.java)
@@ -201,7 +209,8 @@ class Push2(context: Context, private val listener: Listener) {
         const val OCTAVE_UP = 55
         const val SCALE = 58
         const val LIT = 127
-        const val DIM = 10
+        /** Push 2's white palette: 16 is its "dark grey" (10 was nearly black, so it looked off). */
+        const val DIM = 16
     }
 
     /** A few colours from Push 2's built-in palette. */
