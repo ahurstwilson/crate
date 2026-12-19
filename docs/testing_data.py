@@ -643,7 +643,7 @@ ROUNDS = [
    "Each shows its number on screen (for later mapping)."),
  ]),
 
-("D2", "Push 2: Sampler", "D", "Push 2, phone, headphones", "20 min", "Tested 19 Dec on v0.1.111: all work. Knob order didn't match the screen, and locking the phone by hand left some pads lit (both changed in the next release)",
+("D2", "Push 2: Sampler", "D", "Push 2, phone, headphones", "20 min", "Tested 19 Dec on v0.1.111: all work. Knob order didn't match the screen, and locking the phone by hand left some pads lit (both changed in v0.1.113)",
  "First screen → Open Sampler → open a kit (Push 2 connects by itself).",
  [
   ("Play all 64 pads.",

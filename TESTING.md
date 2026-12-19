@@ -40,7 +40,7 @@ Every test round in one place, with what a pass looks like. Made 17 Dec 2026 for
 | C2 | Records at the decks | Decks, WARM2, 2i2, phone | 30 min | Waiting for the decks |
 | C3 | Recording a real set, and set review | Decks, WARM2, 2i2, phone | 45 min | Waiting for the decks |
 | D1 | Push 2: gear test | Push 2 with its power supply, hub, phone | 15 min | Tested 19 Dec: pads, lights, soft and hard hits, buttons all work (timing number not noted). Pads stopped when the phone locked (fixed in v0.1.109: the screen stays on with Push 2) |
-| D2 | Push 2: Sampler | Push 2, phone, headphones | 20 min | Tested 19 Dec on v0.1.111: all work. Knob order didn't match the screen, and locking the phone by hand left some pads lit (both changed in the next release) |
+| D2 | Push 2: Sampler | Push 2, phone, headphones | 20 min | Tested 19 Dec on v0.1.111: all work. Knob order didn't match the screen, and locking the phone by hand left some pads lit (both changed in v0.1.113) |
 
 ## A. Phone and headphones
 
@@ -532,7 +532,7 @@ When the Push 2 and its power supply are to hand.
 
 ### D2. Push 2: Sampler
 
-**Needs:** Push 2, phone, headphones · **Time:** about 20 min · **Status:** Tested 19 Dec on v0.1.111: all work. Knob order didn't match the screen, and locking the phone by hand left some pads lit (both changed in the next release)
+**Needs:** Push 2, phone, headphones · **Time:** about 20 min · **Status:** Tested 19 Dec on v0.1.111: all work. Knob order didn't match the screen, and locking the phone by hand left some pads lit (both changed in v0.1.113)
 
 **Getting there:** First screen → Open Sampler → open a kit (Push 2 connects by itself).
 
