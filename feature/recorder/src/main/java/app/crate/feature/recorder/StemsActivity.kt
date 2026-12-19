@@ -284,7 +284,7 @@ class StemsActivity : CrateActivity() {
             val trial = "Stems: \"$name\" from ${current.name}, ${Tracklist.time(musicMs)} of music, $n cores: " + result.fold(
                 { "done in ${duration(it.tookMs)} (split ${duration(it.splitMs)}, ${it.pieces} pieces, %.2f× the music's length)".format(it.tookMs.toDouble() / musicMs) },
                 { if (it is InterruptedException) "stopped after ${duration(tookMs)}" else "failed after ${duration(tookMs)}: ${it.message}" },
-            ) + ". Before: $before. After: $after. Warmest: %.1f °C.".format(hottest)
+            ) + ". Before: $before. After: $after. Warmest: ${"%.1f".format(hottest)} °C." // the number alone: \"$before\" can hold a %
             TrialLog.add(this, trial)
             Log.i(StemsModel.TAG, trial)
             runOnUiThread {

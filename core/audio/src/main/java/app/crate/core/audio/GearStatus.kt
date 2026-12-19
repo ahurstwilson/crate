@@ -87,7 +87,7 @@ class GearStatusReader(private val context: Context) {
                         else -> "class ${i.interfaceClass}"
                     }
                 }.distinct().joinToString("/").ifEmpty { "nothing listed" }
-                "$name (%04x:%04x, offers: $offers)".format(d.vendorId, d.productId)
+                "$name (${"%04x:%04x".format(d.vendorId, d.productId)}, offers: $offers)"
             }.sorted()
         }.getOrElse { problems += "USB list: ${it.message}"; emptyList() }
 
