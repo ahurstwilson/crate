@@ -16,7 +16,7 @@ import androidx.core.view.updateLayoutParams
 
 /**
  * Base for every Crate screen: adds the bug report button, shake-to-report,
- * and offers last time's crash (once per app start).
+ * offers last time's crash (once per app start), and keeps the screen on.
  */
 abstract class CrateActivity : ComponentActivity() {
     protected val bugReporter by lazy { BugReporter(this) }
@@ -30,6 +30,10 @@ abstract class CrateActivity : ComponentActivity() {
     override fun onPostCreate(savedInstanceState: Bundle?) {
         super.onPostCreate(savedInstanceState)
         addBugButton()
+        // While Crate is on screen the phone never locks by itself: only the side button locks it
+        // (the user asked, 19 Dec: recording, playing). Set on the screen's top view, so screens
+        // that switch the window's own keep-on flag off after a job don't undo it.
+        window.decorView.keepScreenOn = true
         if (!crashChecked) {
             crashChecked = true
             CrashStore.pending(this)?.let(::offerCrash)
