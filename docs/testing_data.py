@@ -630,7 +630,7 @@ ROUNDS = [
  ]),
 
 # ---------------------------------------------------------------- D
-("D1", "Push 2: gear test", "D", "Push 2 with its power supply, hub, phone", "15 min", "Not tested yet",
+("D1", "Push 2: gear test", "D", "Push 2 with its power supply, hub, phone", "15 min", "Tested 19 Dec: pads, lights, soft and hard hits, buttons all work (timing number not noted). Pads stopped when the phone locked (fixed in v0.1.109: the screen stays on with Push 2)",
  "Push 2 on its own power, USB into the hub. First screen → Gear tests → Connect Push 2.",
  [
   ("Connect Push 2.",
@@ -643,13 +643,13 @@ ROUNDS = [
    "Each shows its number on screen (for later mapping)."),
  ]),
 
-("D2", "Push 2: Sampler", "D", "Push 2, phone, headphones", "20 min", "Not tested yet",
+("D2", "Push 2: Sampler", "D", "Push 2, phone, headphones", "20 min", "Tested 19 Dec on v0.1.111: all work. Knob order didn't match the screen, and locking the phone by hand left some pads lit (both changed in the next release)",
  "First screen → Open Sampler → open a kit (Push 2 connects by itself).",
  [
   ("Play all 64 pads.",
    "A bottom left, B bottom right, C top left, D top right, lit in the bank colours, white while held; velocity works."),
   ("Turn the first six knobs after hitting a pad.",
-   "Pitch, filter, attack, release, volume, pan of the last pad played change, and the phone screen follows."),
+   "Pitch, volume, pan, filter, attack, release of the last pad played change (the same order as the knobs on the phone), and the phone screen follows."),
   ("Hit a synth pad (♪), turn knobs 7 and 8.",
    "Tone and Character change."),
   ("Note button; play; Octave up/down; Scale (chords); Session to go back.",

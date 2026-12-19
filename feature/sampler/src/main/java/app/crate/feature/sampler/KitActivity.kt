@@ -339,7 +339,7 @@ class KitActivity : CrateActivity() {
                     pushConnected = connected
                     pushState = if (connected && text.startsWith("Push 2 connected"))
                         "Push 2 connected: its 64 pads are all four banks (A bottom left, B bottom right, C top left, D top right). " +
-                            "The first six knobs above the screen: pitch, filter, attack, release, volume, pan of the last pad played; " +
+                            "The first six knobs above the screen match the knobs on this screen: pitch, volume, pan, filter, attack, release of the last pad played; " +
                             "knobs 7 and 8: a synth pad's tone and character.\n" +
                             "Note button: switch between pads and notes. Octave up/down: higher or lower notes. Scale button: chords on or off."
                     else text
@@ -596,7 +596,7 @@ class KitActivity : CrateActivity() {
         scheduleSave()
     }
 
-    /** Push 2's knobs: 1 pitch, 2 filter, 3 attack, 4 release, 5 volume, 6 pan, for the selected pad. */
+    /** Push 2's knobs, in the same order as the screen's: 1 pitch, 2 volume, 3 pan, 4 filter, 5 attack, 6 release, for the selected pad. */
     private fun knob(index: Int, delta: Int) {
         if (index in 6..7) {
             // Knobs 7 and 8: a synth pad's tone and character.
@@ -611,12 +611,11 @@ class KitActivity : CrateActivity() {
         if (index !in 0..5 || sliders.size < 6) return
         // Knobs send many small steps per turn: gather them so a turn feels right.
         val stepsPerUnit = floatArrayOf(8f, 1f, 1f, 1f, 1f, 1f)
-        val order = intArrayOf(0, 3, 4, 5, 1, 2) // pitch, filter, attack, release, volume, pan → slider index
         knobTotals[index] += delta / stepsPerUnit[index]
         val whole = knobTotals[index].toInt()
         if (whole == 0) return
         knobTotals[index] -= whole
-        sliders[order[index]].nudge(whole)
+        sliders[index].nudge(whole)
     }
 
     // ---------------------------------------------------------------- screen

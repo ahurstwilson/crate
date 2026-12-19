@@ -133,7 +133,17 @@ class Push2(context: Context, target: Listener) {
     }
 
     private fun closeDevice() {
-        runCatching { if (inputs.isNotEmpty()) { clearPads(); send(SET_LIVE_MODE) } }
+        runCatching {
+            if (inputs.isNotEmpty()) {
+                clearPads()
+                // Buttons too, so nothing is left lit that does nothing.
+                for (cc in Button.ALL) setButton(cc, 0)
+                send(SET_LIVE_MODE)
+                // Give the messages time to reach Push 2 before the port closes (closing at once
+                // dropped some, leaving a few pads lit).
+                Thread.sleep(80)
+            }
+        }
         outputs.forEach { runCatching { it.disconnect(receiver); it.close() } }
         inputs.forEach { runCatching { it.close() } }
         outputs.clear(); inputs.clear()
@@ -208,6 +218,7 @@ class Push2(context: Context, target: Listener) {
         const val OCTAVE_DOWN = 54
         const val OCTAVE_UP = 55
         const val SCALE = 58
+        val ALL = intArrayOf(NOTE, SESSION, OCTAVE_DOWN, OCTAVE_UP, SCALE)
         const val LIT = 127
         /** Push 2's white palette: 16 is its "dark grey" (10 was nearly black, so it looked off). */
         const val DIM = 16

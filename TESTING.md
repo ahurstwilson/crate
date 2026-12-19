@@ -39,8 +39,8 @@ Every test round in one place, with what a pass looks like. Made 17 Dec 2026 for
 | C1 | Gear: round trip and the FX loop | Phone, hub, 2i2, WARM2, 2 × RCA to 6.35 mm cables | 25 min | Not tested yet |
 | C2 | Records at the decks | Decks, WARM2, 2i2, phone | 30 min | Waiting for the decks |
 | C3 | Recording a real set, and set review | Decks, WARM2, 2i2, phone | 45 min | Waiting for the decks |
-| D1 | Push 2: gear test | Push 2 with its power supply, hub, phone | 15 min | Not tested yet |
-| D2 | Push 2: Sampler | Push 2, phone, headphones | 20 min | Not tested yet |
+| D1 | Push 2: gear test | Push 2 with its power supply, hub, phone | 15 min | Tested 19 Dec: pads, lights, soft and hard hits, buttons all work (timing number not noted). Pads stopped when the phone locked (fixed in v0.1.109: the screen stays on with Push 2) |
+| D2 | Push 2: Sampler | Push 2, phone, headphones | 20 min | Tested 19 Dec on v0.1.111: all work. Knob order didn't match the screen, and locking the phone by hand left some pads lit (both changed in the next release) |
 
 ## A. Phone and headphones
 
@@ -519,7 +519,7 @@ When the Push 2 and its power supply are to hand.
 
 ### D1. Push 2: gear test
 
-**Needs:** Push 2 with its power supply, hub, phone · **Time:** about 15 min · **Status:** Not tested yet
+**Needs:** Push 2 with its power supply, hub, phone · **Time:** about 15 min · **Status:** Tested 19 Dec: pads, lights, soft and hard hits, buttons all work (timing number not noted). Pads stopped when the phone locked (fixed in v0.1.109: the screen stays on with Push 2)
 
 **Getting there:** Push 2 on its own power, USB into the hub. First screen → Gear tests → Connect Push 2.
 
@@ -532,14 +532,14 @@ When the Push 2 and its power supply are to hand.
 
 ### D2. Push 2: Sampler
 
-**Needs:** Push 2, phone, headphones · **Time:** about 20 min · **Status:** Not tested yet
+**Needs:** Push 2, phone, headphones · **Time:** about 20 min · **Status:** Tested 19 Dec on v0.1.111: all work. Knob order didn't match the screen, and locking the phone by hand left some pads lit (both changed in the next release)
 
 **Getting there:** First screen → Open Sampler → open a kit (Push 2 connects by itself).
 
 | # | What to do | What should happen |
 |---|---|---|
 | 1 | Play all 64 pads. | A bottom left, B bottom right, C top left, D top right, lit in the bank colours, white while held; velocity works. |
-| 2 | Turn the first six knobs after hitting a pad. | Pitch, filter, attack, release, volume, pan of the last pad played change, and the phone screen follows. |
+| 2 | Turn the first six knobs after hitting a pad. | Pitch, volume, pan, filter, attack, release of the last pad played change (the same order as the knobs on the phone), and the phone screen follows. |
 | 3 | Hit a synth pad (♪), turn knobs 7 and 8. | Tone and Character change. |
 | 4 | Note button; play; Octave up/down; Scale (chords); Session to go back. | Notes in rows like Push's own layout, home notes blue, others dark grey, green while held; octave and chords work; Session returns to pads. |
 
