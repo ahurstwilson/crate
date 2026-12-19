@@ -655,6 +655,23 @@ ROUNDS = [
   ("Note button; play; Octave up/down; Scale (chords); Session to go back.",
    "Notes in rows like Push's own layout, home notes blue, others dark grey, green while held; octave and chords work; Session returns to pads."),
  ]),
+
+("D3", "Push 2 with the phone locked (new in the next release)", "D", "Push 2, phone, headphones (or the 2i2)", "10 min", "Not tested yet",
+ "First screen → Open Sampler → open a kit (Push 2 connects by itself).",
+ [
+  ("Pull down the phone's notifications.",
+   "\"Crate: Push 2 is playing\" and the kit's name. (If the phone asks to allow Crate's notifications, allow them.)"),
+  ("Play a few pads on Push 2, then lock the phone with its side button.",
+   "The pads stay lit and keep playing, with no gap."),
+  ("Still locked: press Note on Push 2 and play; Session to go back; turn the first knob.",
+   "Notes and pads both work; the knob changes the sound (the phone shows it when you unlock)."),
+  ("Unlock the phone.",
+   "The kit screen is as you left it; Push 2 carries on without reconnecting."),
+  ("Lock again, then unplug Push 2 from the hub; unlock.",
+   "The notification goes away; the kit's Push 2 line says Push 2 unplugged."),
+  ("Plug Push 2 back in, then go back out of the kit (Back).",
+   "Push 2 goes dark and the notification goes away."),
+ ]),
 ]
 
 STILL_OPEN = [

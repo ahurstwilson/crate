@@ -41,6 +41,7 @@ Every test round in one place, with what a pass looks like. Made 17 Dec 2026 for
 | C3 | Recording a real set, and set review | Decks, WARM2, 2i2, phone | 45 min | Waiting for the decks |
 | D1 | Push 2: gear test | Push 2 with its power supply, hub, phone | 15 min | Tested 19 Dec: pads, lights, soft and hard hits, buttons all work (timing number not noted). Pads stopped when the phone locked (fixed in v0.1.109: the screen stays on with Push 2) |
 | D2 | Push 2: Sampler | Push 2, phone, headphones | 20 min | Tested 19 Dec on v0.1.111: all work. Knob order didn't match the screen, and locking the phone by hand left some pads lit (both changed in v0.1.113) |
+| D3 | Push 2 with the phone locked (new in the next release) | Push 2, phone, headphones (or the 2i2) | 10 min | Not tested yet |
 
 ## A. Phone and headphones
 
@@ -542,6 +543,21 @@ When the Push 2 and its power supply are to hand.
 | 2 | Turn the first six knobs after hitting a pad. | Pitch, volume, pan, filter, attack, release of the last pad played change (the same order as the knobs on the phone), and the phone screen follows. |
 | 3 | Hit a synth pad (♪), turn knobs 7 and 8. | Tone and Character change. |
 | 4 | Note button; play; Octave up/down; Scale (chords); Session to go back. | Notes in rows like Push's own layout, home notes blue, others dark grey, green while held; octave and chords work; Session returns to pads. |
+
+### D3. Push 2 with the phone locked (new in the next release)
+
+**Needs:** Push 2, phone, headphones (or the 2i2) · **Time:** about 10 min · **Status:** Not tested yet
+
+**Getting there:** First screen → Open Sampler → open a kit (Push 2 connects by itself).
+
+| # | What to do | What should happen |
+|---|---|---|
+| 1 | Pull down the phone's notifications. | "Crate: Push 2 is playing" and the kit's name. (If the phone asks to allow Crate's notifications, allow them.) |
+| 2 | Play a few pads on Push 2, then lock the phone with its side button. | The pads stay lit and keep playing, with no gap. |
+| 3 | Still locked: press Note on Push 2 and play; Session to go back; turn the first knob. | Notes and pads both work; the knob changes the sound (the phone shows it when you unlock). |
+| 4 | Unlock the phone. | The kit screen is as you left it; Push 2 carries on without reconnecting. |
+| 5 | Lock again, then unplug Push 2 from the hub; unlock. | The notification goes away; the kit's Push 2 line says Push 2 unplugged. |
+| 6 | Plug Push 2 back in, then go back out of the kit (Back). | Push 2 goes dark and the notification goes away. |
 
 ## Other things to remember
 
