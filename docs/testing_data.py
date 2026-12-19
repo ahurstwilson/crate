@@ -621,7 +621,7 @@ ROUNDS = [
    "\"Played at about +1.2%\" is close to where your pitch fader was."),
   ("Look at the blend you let drift.",
    "The graph goes amber or red when you heard it come apart, and the advice (\"about −0.3% on the incoming deck\") is the right way round."),
-  ("Record a 10-minute stretch with two records, tapping only the first. Review.",
+  ("Record two records played in full (3 minutes or more each, at different tempos: don't match them), tapping Now playing… only for the first. Review.",
    "It spots the change (\"? The tempo changed here…\") and suggests the second record among up to 5."),
   ("Save … BPM to Records for a record you played at 0%.",
    "The track's BPM updates in Records."),

@@ -26,6 +26,8 @@ object SetReview {
     const val TOGETHER_MS = 20.0
     /** From this far apart it's clearly drifting. */
     const val DRIFT_MS = 25.0
+    /** Stretches with no tap shorter than this aren't checked for a record you didn't tap (was 8 min; two 3.5-minute records were missed). */
+    const val UNTAPPED_MIN_MS = 3 * 60_000L
     private const val BINS = 96
 
     /** One step of a blend: when (ms after the record went on) and how far apart the beats were (ms). */

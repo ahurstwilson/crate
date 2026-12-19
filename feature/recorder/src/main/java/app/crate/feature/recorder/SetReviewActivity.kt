@@ -178,13 +178,13 @@ class SetReviewActivity : CrateActivity() {
                 SetReview.Blend(starts[i], steps, rel)
             }
 
-            // Long stretches with no record tapped: look for a tempo change.
+            // Stretches with no record tapped (long enough for two records): look for a tempo change.
             val changes = ArrayList<SetReview.Change>()
             val bounds = listOf(0L) + starts + length
             for (k in 0 until bounds.size - 1) {
                 val a = bounds[k]
                 val b = bounds[k + 1]
-                if (b - a < 8 * 60_000) continue
+                if (b - a < SetReview.UNTAPPED_MIN_MS) continue
                 progress("Looking for records you didn't tap…")
                 val tempos = ArrayList<Pair<Long, Double>>()
                 var t = a + 30_000
