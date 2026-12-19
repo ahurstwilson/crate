@@ -15,7 +15,7 @@ Every test round in one place, with what a pass looks like. Made 17 Dec 2026 for
 
 | Round | What | Needs | Time | Status |
 |---|---|---|---|---|
-| A19 | Stems trial: split a track into drums, bass, vocals and other (new in v0.1.107) | Phone, headphones, Wi-Fi for the one-time download (174 MB); the charger for step 8; a recording with Now playing lines, and one without | 30 min | Not tested yet |
+| A19 | Stems trial: split a track into drums, bass, vocals and other (new in v0.1.107) | Phone, headphones, Wi-Fi for the one-time download (174 MB); the charger for step 8; a recording with Now playing lines, and one without | 30 min | Tried 19 Dec on v0.1.113: the split worked and the stems were saved, then it crashed while the phone was charging (fixed on the branch; the timing line was lost). Sound could be better (later) |
 | A20 | Sliding between pads in Notes mode (new in v0.1.107) | Phone, headphones; a kit with a synth pad (♪) or a slice with a note in it | 10 min | Not tested yet |
 | A18 | Your records as tracks (new in v0.1.98) | Phone, headphones, Wi-Fi (for covers); a recording with Now playing lines, one that starts with a needle drop if you have it (evened out helps); the laptop for step 9 | 30 min | Not tested yet |
 | A15 | The new look (new in v0.1.85) | Phone, headphones; a kit and a song you've made before | 20 min | Not tested yet |
@@ -49,7 +49,7 @@ Nothing else needed. Do these first.
 
 ### A19. Stems trial: split a track into drums, bass, vocals and other (new in v0.1.107)
 
-**Needs:** Phone, headphones, Wi-Fi for the one-time download (174 MB); the charger for step 8; a recording with Now playing lines, and one without · **Time:** about 30 min · **Status:** Not tested yet
+**Needs:** Phone, headphones, Wi-Fi for the one-time download (174 MB); the charger for step 8; a recording with Now playing lines, and one without · **Time:** about 30 min · **Status:** Tried 19 Dec on v0.1.113: the split worked and the stems were saved, then it crashed while the phone was charging (fixed on the branch; the timing line was lost). Sound could be better (later)
 
 **Getting there:** First screen → Open Crate (your recordings) → tap a recording → scroll down to "Share and export": the new Split into stems… is the second button there, under Save as tracks…. The Split into stems screen, top to bottom: the recording's name; The stems model (Ready ✓, or Download the stems model); Pick a track (one button per track, ● on the picked one) or, with no tracklist, Pick a stretch; Split (2 cores / 4 cores / 6 cores, the big blue Split into stems button, then the progress); Listen (Drums / Bass / Vocals / Other, then All four / Original, ▶ Play, ◀ 10 s, 10 s ▶, the bar and the files).
 
