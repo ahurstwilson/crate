@@ -28,7 +28,6 @@ import kotlin.concurrent.thread
 class StemsActivity : CrateActivity() {
     private val ui by lazy { Ui(this) }
     private val store by lazy { RecordingStore(this) }
-    private val prefs by lazy { getSharedPreferences("stems", MODE_PRIVATE) }
     private val main = Handler(Looper.getMainLooper())
 
     private var item: RecordingStore.Item? = null
@@ -38,7 +37,8 @@ class StemsActivity : CrateActivity() {
     private var chosen = 0
     private var stretchStartMs = 0L
     private var stretchLengthMs = 60_000L
-    private var threads = 4
+    /** 4 cores: on the Pixel 10, 6 were only about 6% quicker (2:47 against 2:57 for a 4:33 track) and warmer (19 Dec). */
+    private val threads = 4
     private var model: DocumentFile? = null
     @Volatile private var busy = false
     @Volatile private var stop = false
@@ -50,7 +50,6 @@ class StemsActivity : CrateActivity() {
     private lateinit var downloadButton: Button
     private lateinit var pickHeading: TextView
     private lateinit var list: LinearLayout
-    private lateinit var coreButtons: List<Button>
     private lateinit var splitButton: Button
     private lateinit var progressText: TextView
     private lateinit var resultText: TextView
@@ -77,13 +76,11 @@ class StemsActivity : CrateActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val folder = intent.getStringExtra(EXTRA_FOLDER) ?: return finish()
-        threads = prefs.getInt("threads", 4)
         nameText = ui.text("", 15f)
         modelText = ui.text("Looking for the stems model…", 15f)
         downloadButton = ui.button("Download the stems model (${StemsModel.ABOUT_MB} MB)") { download() }.apply { visibility = View.GONE }
         pickHeading = ui.heading("Pick a track")
         list = ui.column()
-        coreButtons = listOf(2, 4, 6).map { n -> ui.button("$n cores") { threads = n; prefs.edit().putInt("threads", n).apply(); showOptions() } }
         splitButton = ui.bigButton("Split into stems", Ui.BLUE) { splitOrStop() }
         progressText = ui.text("", 15f)
         resultText = ui.text("", 15f)
@@ -118,9 +115,7 @@ class StemsActivity : CrateActivity() {
             pickHeading,
             list,
             ui.heading("Split"),
-            ui.help("Uses the phone's own processor. It's timed, to find out how long a track takes; expect a few minutes, and the phone to get warm (plugged in is best). The screen stays on: stay on this screen until it's done."),
-            ui.choices(*coreButtons.toTypedArray()),
-            ui.help("More cores: quicker, but warmer."),
+            ui.help("Uses the phone's own processor: a track takes a little over half its length (a 5-minute track about 3 minutes), and the phone gets warm (plugged in is best). The screen stays on: stay on this screen until it's done."),
             splitButton,
             progressText,
             resultText,
@@ -210,7 +205,6 @@ class StemsActivity : CrateActivity() {
     }
 
     private fun showOptions() {
-        coreButtons.forEachIndexed { i, b -> Ui.mark(b, listOf(2, 4, 6)[i] == threads); b.isEnabled = !busy }
         val m = model
         modelText.text = when {
             m != null -> "Ready ✓ (Models/${StemsModel.FILE} in your Crate folder, ${Tracklist.size(m.length())})"

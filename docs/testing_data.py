@@ -24,14 +24,14 @@ SECTIONS = [
 ROUNDS = [
 # ---------------------------------------------------------------- A
 ("A19", "Stems trial: split a track into drums, bass, vocals and other (new in v0.1.107)", "A", "Phone, headphones, Wi-Fi for the one-time download (174 MB); the charger for step 8; a recording with Now playing lines, and one without", "30 min", "Tried 19 Dec on v0.1.113: the split worked and the stems were saved, then it crashed while the phone was charging (fixed in v0.1.118: no crash on v0.1.120, 19 Dec). About 4 min for a 6:47 track, phone a little warm; on v0.1.120, 2:47 for a 4:33 track at 6 cores (0.6×), phone 31.6 → 38.3 °C; the same at 4 cores 2:57. Sound could be better (later)",
- "First screen → Open Crate (your recordings) → tap a recording → scroll down to \"Share and export\": the new Split into stems… is the second button there, under Save as tracks…. The Split into stems screen, top to bottom: the recording's name; The stems model (Ready ✓, or Download the stems model); Pick a track (one button per track, ● on the picked one) or, with no tracklist, Pick a stretch; Split (2 cores / 4 cores / 6 cores, the big blue Split into stems button, then the progress); Listen (Drums / Bass / Vocals / Other, then All four / Original, ▶ Play, ◀ 10 s, 10 s ▶, the bar and the files).",
+ "First screen → Open Crate (your recordings) → tap a recording → scroll down to \"Share and export\": the new Split into stems… is the second button there, under Save as tracks…. The Split into stems screen, top to bottom: the recording's name; The stems model (Ready ✓, or Download the stems model); Pick a track (one button per track, ● on the picked one) or, with no tracklist, Pick a stretch; Split (the big blue Split into stems button, then the progress); Listen (Drums / Bass / Vocals / Other, then All four / Original, ▶ Play, ◀ 10 s, 10 s ▶, the bar and the files).",
  [
   ("Open a recording with a tracklist and tap Split into stems….",
    "The Split into stems screen opens. Under The stems model: \"Not downloaded yet: about 174 MB, once…\" and a Download the stems model (174 MB) button. Under Pick a track, one button per track (\"● 1. Artist – Title · 5:12\" for the picked one, ○ for the rest). The big button is greyed out until the model is there."),
   ("On Wi-Fi, tap Download the stems model (174 MB). Keep the screen open.",
    "\"Downloading… 1% of 174 MB\" counts up (a minute or a few, depending on the Wi-Fi), then \"Ready ✓ (Models/htdemucs.onnx in your Crate folder, 174 MB)\". In the Files app, Music/Crate/Models/ has htdemucs.onnx and model.json, and no .part file."),
-  ("Pick a track of about 5 minutes with drums, bass and a voice (●). Leave 4 cores picked. Note the time on the clock, and how warm the phone feels.",
-   "The picked track has the ●. 4 cores is filled."),
+  ("Pick a track of about 5 minutes with drums, bass and a voice (●). Note the time on the clock, and how warm the phone feels.",
+   "The picked track has the ●."),
   ("Tap Split into stems. Don't leave the screen; let the screen stay on.",
    "\"Opening the model…\", then \"Splitting: piece 2 of 52… About 4 min 10 s left\" and under it the time so far and the phone's temperature (\"phone 33.0 °C, cool, battery 80%\"). The time left settles after a few pieces. The screen doesn't go dark. Write down roughly how long it says."),
   ("Wait for it to finish (a 5-minute track might take 3–8 minutes: that's what we're finding out).",
@@ -40,8 +40,8 @@ ROUNDS = [
    "Each one plays on its own and switching keeps the place. Drums: just the drums (some cymbal or hi-hat may be thin). Bass: the bassline. Vocals: the voice, perhaps with a little of the rest leaking in. Other: everything else (keys, guitar, pads, strings). Note how clean each one sounds, as a mark out of 5."),
   ("Tap All four, then Original, a few times in the same place.",
    "All four together sound like the original: if anything's missing or sounds watery, note what (that's what the split lost). Vinyl crackle and hiss usually end up in Other."),
-  ("Plug the phone in. Pick another track, tap 6 cores, and split it. Then the same with 2 cores on a short track if you have time.",
-   "With 6 cores: quicker, the phone warmer (note both). With 2: slower and cooler. Each one's time is noted."),
+  ("Plug the phone in and split another track.",
+   "Done 19 Dec: 6 cores was only about 10 s quicker than 4 on a 4:33 track, and warmer, so it now always uses 4 cores (no choice on the screen)."),
   ("While a split is running, tap ■ Stop.",
    "\"Stopping…\", then \"Stopped after … Nothing was saved for this track.\" No half-made files in the folder. The phone goes back to normal."),
   ("In the Files app, open Music/Crate/Exports/<recording name>/stems/.",
