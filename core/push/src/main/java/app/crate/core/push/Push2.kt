@@ -115,8 +115,12 @@ class Push2(context: Context, private val listener: Listener) {
             for (i in 0 until info.outputPortCount) d.openOutputPort(i)?.let { it.connect(receiver); outputs += it }
             for (i in 0 until info.inputPortCount) d.openInputPort(i)?.let { inputs += it }
             send(SET_USER_MODE)
-            Log.i(TAG, "Push 2 open: ${info.outputPortCount} out, ${info.inputPortCount} in ports")
-            listener.onState("Push 2 connected (${name(info)}).", true)
+            Log.i(TAG, "Push 2 open: ${outputs.size}/${info.outputPortCount} out, ${inputs.size}/${info.inputPortCount} in ports")
+            if (inputs.isEmpty()) {
+                // Android lets only one screen send to Push 2 at a time.
+                listener.onState("Push 2 is held by another screen, so its lights and buttons can't be set. " +
+                    "Go back to the first screen and open this screen again, or unplug Push 2 and plug it back in.", true)
+            } else listener.onState("Push 2 connected (${name(info)}).", true)
         }, main)
     }
 
@@ -162,6 +166,8 @@ class Push2(context: Context, private val listener: Listener) {
 
     private fun message(status: Int, d1: Int, d2: Int, time: Long) {
         val type = status and 0xF0
+        // Knobs and buttons go in the log (for bug reports); pads don't, there are too many.
+        if (type == 0xB0) Log.d(TAG, "CC %d = %d".format(d1, d2))
         val pad = d1 - 36
         val isPad = pad in 0..63
         when {

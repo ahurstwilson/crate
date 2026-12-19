@@ -12,6 +12,7 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.projection.MediaProjectionManager
 import android.os.Bundle
+import android.view.WindowManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -141,6 +142,13 @@ class GearTestActivity : CrateActivity() {
 
     override fun onStop() {
         getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(deviceWatch)
+        // Let go of Push 2 when this screen goes away, so the Sampler can use it.
+        if (push != null) {
+            push?.stop()
+            push = null
+            pushText.text = "Not connected. (Let go when you left this screen: tap Connect Push 2 again.)"
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
         super.onStop()
     }
 
@@ -464,6 +472,9 @@ class GearTestActivity : CrateActivity() {
                     runOnUiThread {
                         pushText.text = text
                         note("Push 2: $text")
+                        // While Push 2 is in use, keep the screen on: a locked phone stops the pads.
+                        if (connected) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                         if (connected) {
                             AudioEngine.resetPadStats()
                             for (r in 0..7) for (c in 0..7) push?.setPad(r, c, padColours[soundFor(r, c)])

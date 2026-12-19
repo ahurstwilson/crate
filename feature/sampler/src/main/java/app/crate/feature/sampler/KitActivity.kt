@@ -15,6 +15,7 @@ import android.os.SystemClock
 import android.text.InputType
 import android.util.Log
 import android.view.OrientationEventListener
+import android.view.WindowManager
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
@@ -332,12 +333,15 @@ class KitActivity : CrateActivity() {
             override fun onState(text: String, connected: Boolean) {
                 main.post {
                     pushConnected = connected
-                    if (::pushText.isInitialized) pushText.text = if (connected)
+                    if (::pushText.isInitialized) pushText.text = if (connected && text.startsWith("Push 2 connected"))
                         "Push 2 connected: its 64 pads are all four banks (A bottom left, B bottom right, C top left, D top right). " +
                             "The first six knobs above the screen: pitch, filter, attack, release, volume, pan of the last pad played; " +
                             "knobs 7 and 8: a synth pad's tone and character.\n" +
                             "Note button: switch between pads and notes. Octave up/down: higher or lower notes. Scale button: chords on or off."
                     else text
+                    // While Push 2 is in use, keep the screen on: a locked phone stops the pads.
+                    if (connected) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     if (connected) lightAll()
                 }
             }
