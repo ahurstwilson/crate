@@ -54,13 +54,14 @@ class StemsPlayer(context: Context, stems: List<DocumentFile>, original: Documen
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
             .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build())
             .setTransferMode(AudioTrack.MODE_STREAM)
-            .setBufferSizeInBytes(rate * 2 * 4 / 10) // 100 ms, so switching is quick
+            .setBufferSizeInBytes(rate * 2 * 4 * 3 / 10) // 300 ms: 100 ms ran dry; switching still feels quick
             .build()
         track = t
         worker = thread(name = "stems-player") { run(t) }
     }
 
     private fun run(t: AudioTrack) {
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)
         runCatching {
             t.play()
             val block = 2048

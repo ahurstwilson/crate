@@ -53,7 +53,8 @@ class WavPlayer(context: Context, uri: Uri) {
                 .setChannelMask(if (info.channels == 1) AudioFormat.CHANNEL_OUT_MONO else AudioFormat.CHANNEL_OUT_STEREO)
                 .build())
             .setTransferMode(AudioTrack.MODE_STREAM)
-            .setBufferSizeInBytes(info.sampleRate * info.channels * 4 / 5) // 200 ms
+            // 1 s of room: reading the user's folder can stall for a moment, and 200 ms ran dry (crackles, 21 Dec).
+            .setBufferSizeInBytes(info.sampleRate * info.channels * 4)
             .build()
         track = t
         val from = startFrame
@@ -61,9 +62,11 @@ class WavPlayer(context: Context, uri: Uri) {
     }
 
     private fun run(t: AudioTrack, from: Long) {
+        // Play at audio priority, so other work on the phone doesn't hold the sound up.
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)
+        var started = false
         runCatching {
-            t.play()
-            val framesPerBlock = 4096
+            val framesPerBlock = 8192
             val bytes = ByteBuffer.allocate(framesPerBlock * info.bytesPerFrame).order(ByteOrder.LITTLE_ENDIAN)
             val floats = FloatArray(framesPerBlock * info.channels)
             var frame = from
@@ -87,10 +90,15 @@ class WavPlayer(context: Context, uri: Uri) {
                     val w = t.write(floats, off, count - off, AudioTrack.WRITE_NON_BLOCKING)
                     if (w < 0) error("AudioTrack write error $w")
                     off += w
-                    if (w == 0) Thread.sleep(10)
+                    if (w == 0) {
+                        // The buffer is full: start playing (first time), then wait for room.
+                        if (!started) { t.play(); started = true }
+                        Thread.sleep(10)
+                    }
                 }
                 frame += count / info.channels
             }
+            if (!started) { t.play(); started = true } // a very short file
             if (playing) {
                 // Let the end play out.
                 t.stop()
@@ -98,6 +106,9 @@ class WavPlayer(context: Context, uri: Uri) {
                     (t.playbackHeadPosition.toLong() and 0xFFFFFFFFL) < frame - from) Thread.sleep(20)
             }
         }.onFailure { Log.e(RecordingStore.TAG, "Playback failed", it) }
+        runCatching { t.underrunCount }.getOrNull()?.takeIf { it > 0 }?.let {
+            Log.w(RecordingStore.TAG, "Playback ran dry $it times (heard as crackles)")
+        }
         if (playing) {
             // Reached the end by itself.
             startFrame = 0
