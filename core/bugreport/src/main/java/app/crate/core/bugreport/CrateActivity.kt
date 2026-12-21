@@ -1,6 +1,7 @@
 package app.crate.core.bugreport
 
 import android.app.AlertDialog
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.graphics.Typeface
 import app.crate.core.ui.Look
@@ -25,6 +26,9 @@ abstract class CrateActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         Look.init(this)
         super.onCreate(savedInstanceState)
+        // Every way up, upside down too (the user asked, 21 Dec: easier with the hub's cable at the
+        // top), following the phone's own Auto-rotate switch.
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER
     }
 
     override fun onPostCreate(savedInstanceState: Bundle?) {

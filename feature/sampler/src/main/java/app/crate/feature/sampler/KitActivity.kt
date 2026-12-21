@@ -1146,10 +1146,11 @@ class KitActivity : CrateActivity() {
             uprightWatch?.disable()
             uprightWatch = object : OrientationEventListener(this) {
                 override fun onOrientationChanged(degrees: Int) {
-                    if (degrees == OrientationEventListener.ORIENTATION_UNKNOWN || degrees in 30..330) return
+                    // Upright, or upside down (the phone may be used that way round on the hub).
+                    if (degrees == OrientationEventListener.ORIENTATION_UNKNOWN || (degrees in 30..150) || (degrees in 210..330)) return
                     disable()
                     uprightWatch = null
-                    requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER // back to every way up, as all screens
                 }
             }.also { it.enable() }
         }
