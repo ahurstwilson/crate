@@ -41,7 +41,7 @@ Every test round in one place, with what a pass looks like. Made 17 Dec 2026 for
 | C3 | Recording a real set, and set review | Decks, WARM2, 2i2, phone | 45 min | Started 19 Dec: the graphs show (the user wants to understand them better before marking). A two-record recording, tapping only the first: the second record (a different tempo) wasn't spotted. Levels didn't need evening out (retest later) |
 | D1 | Push 2: gear test | Push 2 with its power supply, hub, phone | 15 min | Tested 19 Dec: pads, lights, soft and hard hits, buttons all work (timing number not noted). Pads stopped when the phone locked (fixed in v0.1.109: the screen stays on with Push 2) |
 | D2 | Push 2: Sampler | Push 2, phone, headphones | 20 min | Tested 19 Dec on v0.1.111: all work. Knob order didn't match the screen, and locking the phone by hand left some pads lit (both changed in v0.1.113) |
-| D3 | Push 2 with the phone locked (new in v0.1.118) | Push 2, phone, headphones (or the 2i2) | 10 min | Not tested yet |
+| D3 | Push 2 with the phone locked (new in v0.1.118) | Push 2, phone, headphones (or the 2i2) | 10 min | Tested 21 Dec on v0.1.126: all 7 steps work |
 
 ## A. Phone and headphones
 
@@ -546,7 +546,7 @@ When the Push 2 and its power supply are to hand.
 
 ### D3. Push 2 with the phone locked (new in v0.1.118)
 
-**Needs:** Push 2, phone, headphones (or the 2i2) · **Time:** about 10 min · **Status:** Not tested yet
+**Needs:** Push 2, phone, headphones (or the 2i2) · **Time:** about 10 min · **Status:** Tested 21 Dec on v0.1.126: all 7 steps work
 
 **Getting there:** First screen → Open Sampler → open a kit (Push 2 connects by itself).
 

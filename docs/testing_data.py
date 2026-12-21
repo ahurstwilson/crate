@@ -656,7 +656,7 @@ ROUNDS = [
    "Notes in rows like Push's own layout, home notes blue, others dark grey, green while held; octave and chords work; Session returns to pads."),
  ]),
 
-("D3", "Push 2 with the phone locked (new in v0.1.118)", "D", "Push 2, phone, headphones (or the 2i2)", "10 min", "Not tested yet",
+("D3", "Push 2 with the phone locked (new in v0.1.118)", "D", "Push 2, phone, headphones (or the 2i2)", "10 min", "Tested 21 Dec on v0.1.126: all 7 steps work",
  "First screen → Open Sampler → open a kit (Push 2 connects by itself).",
  [
   ("Pull down the phone's notifications.",
