@@ -42,6 +42,8 @@ class SetReviewActivity : CrateActivity() {
     private var player: WavPlayer? = null
     @Volatile private var closing = false
     private var analysing = false
+    /** What the check for untapped records heard, for this run only (not saved): one line per stretch checked. */
+    @Volatile private var checks: List<String> = emptyList()
 
     private lateinit var titleText: TextView
     private lateinit var infoText: TextView
@@ -110,6 +112,7 @@ class SetReviewActivity : CrateActivity() {
             return
         }
         analysing = true
+        checks = emptyList()
         listBox.removeAllViews()
         progressText.text = "Listening to the set…"
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -180,6 +183,7 @@ class SetReviewActivity : CrateActivity() {
 
             // Stretches with no record tapped (long enough for two records): look for a tempo change.
             val changes = ArrayList<SetReview.Change>()
+            val heard = ArrayList<String>()
             val bounds = listOf(0L) + starts + length
             for (k in 0 until bounds.size - 1) {
                 val a = bounds[k]
@@ -187,18 +191,26 @@ class SetReviewActivity : CrateActivity() {
                 if (b - a < SetReview.UNTAPPED_MIN_MS) continue
                 progress("Looking for records you didn't tap…")
                 val tempos = ArrayList<Pair<Long, Double>>()
+                val every = ArrayList<String>()
                 var t = a + 30_000
                 while (t + 20_000 < b) {
                     if (closing) throw InterruptedException()
                     val (bpm, sure) = SetReview.tempo(audio.mono(t, 20_000), audio.rate)
                     if (sure >= SURE) tempos += (t + 10_000) to bpm
+                    every += "${Tracklist.time(t + 10_000)} " + if (sure >= SURE) "%.0f".format(bpm) else "?"
                     t += 30_000
                 }
+                val line = "Looked for a record you didn't tap from ${Tracklist.time(a)} to ${Tracklist.time(b)}. " +
+                    "The tempo every 30 s (? = couldn't tell): ${every.joinToString(", ")}."
+                Log.i(RecordingStore.TAG, "Review: $line")
+                heard += line
                 for (at in SetReview.unmarkedChanges(tempos)) {
                     val i = tempos.indexOfFirst { it.first == at }
                     changes += SetReview.Change(at - 15_000, tempos[i - 1].second, tempos[i].second)
                 }
             }
+            if (heard.isEmpty()) heard += "No stretch without a tap was ${SetReview.UNTAPPED_MIN_MS / 60_000} minutes or longer, so it didn't look for records you didn't tap."
+            checks = heard
             return SetReview.Result(SetReview.signature(rec), measured, blends, changes)
         }
     }
@@ -249,6 +261,8 @@ class SetReviewActivity : CrateActivity() {
         res.blends.forEachIndexed { i, b -> items += (b.atMs - 1) to { blendCard(i + 1, b, res.records.getOrNull(i), res.records.getOrNull(i + 1)) } }
         res.changes.forEach { c -> items += c.atMs to { changeCard(c) } }
         items.sortedBy { it.first }.forEach { listBox.addView(it.second()) }
+        // What the untapped-record check heard (only straight after reviewing, not when reopened).
+        checks.forEach { listBox.addView(ui.card(ui.text(it, 13f, 0.7f))) }
     }
 
     private fun recordCard(m: SetReview.Measured): View {
